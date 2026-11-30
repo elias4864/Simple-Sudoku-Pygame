@@ -45,7 +45,7 @@ def reset_game():
     direction = (CELL_SIZE, 0)
     food = create_food(snake)
     score = 0
-    game_over = "won" if food is None else None
+    game_over = None
 
     return snake, direction, food, score, game_over
 
@@ -91,15 +91,12 @@ while running:
 
         if food is not None and new_head == food:
             score += 1
-            food = create_food(snake)
-            if score>=10:
+
+            if score >= 10:
                 game_over = "won"
-                message = "You Win! Score: 10"
             else:
                 food = create_food(snake)
 
-            if food is None:
-                game_over = "won"
         else:
             snake.pop()
 
@@ -135,12 +132,12 @@ while running:
 
     if game_over is not None:
         if game_over == "won":
-            message = "You Win!"
-            message_text2= message_font(message,score_text)
+            message = "You Win! Score: 10"
         else:
             message = "Game Over"
 
         message_text = message_font.render(message, True, WHITE)
+
         restart_text = small_font.render(
             "Press Enter to restart or Esc to quit",
             True,
