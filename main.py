@@ -787,7 +787,7 @@ def pruefen():
         vergangen = int(time.time() - startzeit)
         m, s = vergangen // 60, vergangen % 60
         zeit_text = f"{m:02d}:{s:02d}"
-        status_label.config(text=f"🎉 Perfekt gelöst in {zeit_text}! Gratulation!", fg="#4ADE80")
+        status_label.config(text=f"🎉 Du hast das Sudoku perfekt gelöst in {zeit_text}! Gratulation!", fg="#4ADE80")
         messagebox.showinfo("Gewonnen!", f"🎉 Herzlichen Glückwunsch!\nDu hast das Sudoku in {zeit_text} gelöst!")
     elif alles_richtig:
         if aktueller_modus == "Time Attack":
