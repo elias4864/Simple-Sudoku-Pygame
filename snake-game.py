@@ -120,6 +120,8 @@ while running:
             (segment[0], segment[1], CELL_SIZE, CELL_SIZE)
         )
 
+        #When User ist erarning 10 Food-Points he wins
+
     if food is not None:
         pygame.draw.rect(
             screen,
