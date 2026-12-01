@@ -3,6 +3,7 @@ import pygame
 #=====Hintergrund==========
 #Definierung Farbe des Spieler
 mazerunner = (255,0,0)
+p2_mazehunter_color =(0,0,255)
 
 #===== Mauern Bausteine =======
 walls = [
@@ -158,10 +159,12 @@ goalcolor =(0,255,0)
 
 #Spieler Geschwindikeit
 player_speed = 5
-
+# Zusatzt Spieler
+p2_mazehunter_speed = 5
 #Start Punkt des Spieler
 player = pygame.Rect(100,100,10,10)
 goal = pygame.Rect(700,500,30,30)
+p2_mazehunter =pygame.Rect(200,120,10,10)
 
 
 
@@ -179,8 +182,8 @@ clock = pygame.time.Clock()
 
 #Grösse des Bildschirmfenster das sich öffnet
 screen =pygame.display.set_mode((800,600))
-
-
+#Anzeige des Mazehunters
+mazehunter_visible = False
 
 #While Schleife zum Start des Spieles
 while mazerunning:
@@ -188,10 +191,15 @@ while mazerunning:
 
         if event.type == pygame.QUIT:
             mazerunning = False
+# Definierung wann der Mazehunter sichtbar wird
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_p:
+                mazehunter_visible = True
 
     screen.fill(background)
-
+#Definerung des Letzten Ortes
     old_player = player.copy()
+    old_mazehunter = p2_mazehunter.copy()
 
 
     # Bewegungen des Maze Runers bei den Verschiedenen Tasten
@@ -208,6 +216,24 @@ while mazerunning:
     if keys[pygame.K_DOWN]:
         player.y += player_speed
 
+    #Maze Hunter Bewegungen
+    if keys[pygame.K_a]:
+        p2_mazehunter.x -= p2_mazehunter_speed
+    if keys[pygame.K_d]:
+        p2_mazehunter.x += p2_mazehunter_speed
+    if keys[pygame.K_w]:
+        p2_mazehunter.y -= p2_mazehunter_speed
+    if keys[pygame.K_s]:
+        p2_mazehunter.y += p2_mazehunter_speed
+
+    #Mazehunter wird Sichtbar
+    if mazehunter_visible:
+        pygame.draw.rect(
+            screen,
+            p2_mazehunter_color,
+            p2_mazehunter
+        )
+
 
     #====Border Begrenzung=========
     if player.x > 790:
@@ -218,10 +244,24 @@ while mazerunning:
         player.y=590
     if player.y < 0 :
         player.y= 0
-
+# Was passiert wenn Spieler Genegen die Mauer Fährt
     for wall in walls:
         if player.colliderect(wall):
             player = old_player.copy()
+
+        if p2_mazehunter.colliderect(wall):
+            p2_mazehunter = old_mazehunter.copy()
+
+
+    # Border Begrenzung Maze Hunter
+    if p2_mazehunter.x > 790:
+        p2_mazehunter.x = 790
+    if p2_mazehunter.x < 0:
+        p2_mazehunter.x = 0
+    if p2_mazehunter.y > 590:
+        p2_mazehunter.y = 590
+    if p2_mazehunter.y < 0:
+        p2_mazehunter.y = 0
 
 
 
