@@ -146,7 +146,11 @@ walls = [
 ]
 
 
-
+#==Game Status für die Wiederholung====
+game_state = "playing"
+#==Hunter and Player score=====
+h_score= 0
+p_score = 0
 
 
 
@@ -177,6 +181,9 @@ pygame.init()
 font = pygame.font.SysFont(None, 50)
 #Nachricht wenn man das Ziel erreicht hat
 message = font.render("Du hast gewonnen!", True, (0, 255, 0))
+# Nachricht wenn Hunter Spieler Erwischt
+p2_message1 = font.render("Du hast verloren!", True, (0, 0, 255))
+p2_message2 = font.render("Der Hunter hat dich gefangen!", True, (0, 0, 255))
 #Bewegungs Geschwindikeit
 clock = pygame.time.Clock()
 
@@ -191,40 +198,65 @@ while mazerunning:
 
         if event.type == pygame.QUIT:
             mazerunning = False
-# Definierung wann der Mazehunter sichtbar wird
+# Neues Keydown Menü für neue events
         if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_p:
-                mazehunter_visible = True
+            if game_state == "game_over":
+# Enter um das Spiel Neuzustarten
+                if event.key == pygame.K_RETURN:
+                    player.topleft = (100, 100)
+                    p2_mazehunter.topleft = (200, 120)
+                    mazehunter_visible = False
+                    game_state = "playing"
+
+                 # Wenn Escape gedrückt wird Game Schliest sich
+                elif event.key == pygame.K_ESCAPE:
+                    mazerunning = False
+
+            elif game_state == "playing":
+                 #Wenn P gedrückt wird Hunter wird sichtbar
+                if event.key == pygame.K_p:
+                    mazehunter_visible = True
 
     screen.fill(background)
-#Definerung des Letzten Ortes
+#Logic falls Hunter oder Player in die Wand laufen
     old_player = player.copy()
     old_mazehunter = p2_mazehunter.copy()
+    if game_state == "playing":
+        # Bewegungen des Maze Runers bei den Verschiedenen Tasten
+        keys = pygame.key.get_pressed()
+        if keys[pygame.K_LEFT]:
+            player.x -= player_speed
+
+        if keys[pygame.K_RIGHT]:
+            player.x += player_speed
+
+        if keys[pygame.K_UP]:
+            player.y -= player_speed
+
+        if keys[pygame.K_DOWN]:
+            player.y += player_speed
+
+        # Maze Hunter Bewegungen
+        if keys[pygame.K_a]:
+            p2_mazehunter.x -= p2_mazehunter_speed
+        if keys[pygame.K_d]:
+            p2_mazehunter.x += p2_mazehunter_speed
+        if keys[pygame.K_w]:
+            p2_mazehunter.y -= p2_mazehunter_speed
+        if keys[pygame.K_s]:
+            p2_mazehunter.y += p2_mazehunter_speed
+
+        if player.colliderect(goal):
+            game_state = "game_over"
+            p_score += 1
+
+        elif p2_mazehunter.colliderect(player):
+            game_state = "game_over"
+            h_score += 1
+#Definerung des Letzten Ortes
 
 
-    # Bewegungen des Maze Runers bei den Verschiedenen Tasten
-    keys = pygame.key.get_pressed()
-    if keys[pygame.K_LEFT]:
-        player.x -= player_speed
 
-    if keys[pygame.K_RIGHT]:
-        player.x += player_speed
-
-    if keys[pygame.K_UP]:
-        player.y -= player_speed
-
-    if keys[pygame.K_DOWN]:
-        player.y += player_speed
-
-    #Maze Hunter Bewegungen
-    if keys[pygame.K_a]:
-        p2_mazehunter.x -= p2_mazehunter_speed
-    if keys[pygame.K_d]:
-        p2_mazehunter.x += p2_mazehunter_speed
-    if keys[pygame.K_w]:
-        p2_mazehunter.y -= p2_mazehunter_speed
-    if keys[pygame.K_s]:
-        p2_mazehunter.y += p2_mazehunter_speed
 
     #Mazehunter wird Sichtbar
     if mazehunter_visible:
@@ -282,10 +314,35 @@ while mazerunning:
             wallcolor,
             wall
         )
+        #Definierung des Gameover
+    if game_state == "game_over":
+        #Wenn Player das Ziel erreicht
+        if p_score > 0 and player.colliderect(goal):
+                end_message = font.render(
+                    "Player hat gewonnen!",
+                    True,
+                    (255, 0, 0)
+                )
+        #Wenn Hunter den Player Fängt
+        else:
+            end_message = font.render(
+            "Hunter hat gewonnen!",
+            True,
+            (0, 0, 255)
+             )
+        # Restart des Games
+        restart_message = pygame.font.SysFont(None, 35).render(
+                "Play again: ENTER   |   Quit: ESC",
+                True,
+                (255, 255, 255)
+            )
+        #Nachricht wenn dasGame Vorbei ist und dann der restart
+        screen.blit(end_message, (180, 220))
+        screen.blit(restart_message, (150, 300))
+
+        # Nachrichten wenn Spieler oder + P wenn Hunter Gewinnt
 
 
-    if player.colliderect(goal):
-        screen.blit(message, (250, 250))
     pygame.display.flip()
     clock.tick(60)
 
