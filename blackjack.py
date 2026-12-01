@@ -18,6 +18,7 @@ cards_list = [
     "farmer"
 ]
 
+#Create Desk
 
 def create_deck():
     deck = [
