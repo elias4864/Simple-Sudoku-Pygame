@@ -8,6 +8,7 @@ walls = load_walls(Path(__file__).parent.parent.parent / "maze.txt")
 # Definierung Farbe des Spieler
 mazerunner = (255, 0, 0)
 p2_mazehunter_color = (0, 0, 255)
+speed_up_color =(255,255,0)
 
 
 # ===== Mauern Bausteine =======
@@ -191,7 +192,7 @@ p2_message2 = font.render("Der Hunter hat dich gefangen!", True, (0, 0, 255))
 clock = pygame.time.Clock()
 
 # Grösse des Bildschirmfenster das sich öffnet
-screen = pygame.display.set_mode((800, 600))
+screen = pygame.display.set_mode((800, 640))
 # Anzeige des Mazehunters
 mazehunter_visible = False
 
@@ -219,6 +220,16 @@ while mazerunning:
                 mazehunter_visible = True
 
     screen.fill(background)
+    player_score_text = font.render(
+        f"Player: {p_score}", True, (255, 0, 0)
+    )
+
+    hunter_score_text = font.render(
+        f"Hunter: {h_score}", True, (0, 0, 255)
+    )
+
+    screen.blit(player_score_text, (100, 605))
+    screen.blit(hunter_score_text, (600, 605))
     # Logic falls Hunter oder Player in die Wand laufen
     old_player = player.copy()
     old_mazehunter = p2_mazehunter.copy()
