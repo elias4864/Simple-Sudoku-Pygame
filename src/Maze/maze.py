@@ -1,8 +1,15 @@
 from pathlib import Path
 from maze_loader import load_walls
 import pygame
+import random
 
-walls = load_walls(Path(__file__).parent.parent.parent / "maze.txt")
+maze_folder = Path(__file__).parent / "maze_data"
+
+maze_files = list(maze_folder.glob("*.txt"))
+
+random_maze = random.choice(maze_files)
+
+walls = load_walls(random_maze)
 
 # =====Hintergrund==========
 # Definierung Farbe des Spieler
@@ -12,144 +19,7 @@ speed_up_color =(255,255,0)
 
 
 # ===== Mauern Bausteine =======
-# walls = [
-#     pygame.Rect(10, 10, 770, 10),
-#     pygame.Rect(10, 50, 90, 10),
-#     pygame.Rect(170, 50, 50, 10),
-#     pygame.Rect(370, 50, 50, 10),
-#     pygame.Rect(450, 50, 90, 10),
-#     pygame.Rect(90, 90, 90, 10),
-#     pygame.Rect(210, 90, 50, 10),
-#     pygame.Rect(330, 90, 50, 10),
-#     pygame.Rect(450, 90, 250, 10),
-#     pygame.Rect(50, 130, 50, 10),
-#     pygame.Rect(170, 130, 170, 10),
-#     pygame.Rect(370, 130, 130, 10),
-#     pygame.Rect(690, 130, 50, 10),
-#     pygame.Rect(90, 170, 50, 10),
-#     pygame.Rect(170, 170, 50, 10),
-#     pygame.Rect(290, 170, 90, 10),
-#     pygame.Rect(410, 170, 50, 10),
-#     pygame.Rect(570, 170, 130, 10),
-#     pygame.Rect(50, 210, 50, 10),
-#     pygame.Rect(130, 210, 50, 10),
-#     pygame.Rect(250, 210, 90, 10),
-#     pygame.Rect(650, 210, 50, 10),
-#     pygame.Rect(50, 250, 50, 10),
-#     pygame.Rect(130, 250, 130, 10),
-#     pygame.Rect(330, 250, 50, 10),
-#     pygame.Rect(450, 250, 210, 10),
-#     pygame.Rect(690, 250, 50, 10),
-#     pygame.Rect(10, 290, 50, 10),
-#     pygame.Rect(90, 290, 50, 10),
-#     pygame.Rect(170, 290, 130, 10),
-#     pygame.Rect(330, 290, 50, 10),
-#     pygame.Rect(410, 290, 50, 10),
-#     pygame.Rect(570, 290, 130, 10),
-#     pygame.Rect(50, 330, 130, 10),
-#     pygame.Rect(290, 330, 50, 10),
-#     pygame.Rect(370, 330, 50, 10),
-#     pygame.Rect(450, 330, 50, 10),
-#     pygame.Rect(690, 330, 50, 10),
-#     pygame.Rect(90, 370, 50, 10),
-#     pygame.Rect(210, 370, 290, 10),
-#     pygame.Rect(650, 370, 50, 10),
-#     pygame.Rect(730, 370, 50, 10),
-#     pygame.Rect(50, 410, 50, 10),
-#     pygame.Rect(130, 410, 90, 10),
-#     pygame.Rect(250, 410, 50, 10),
-#     pygame.Rect(330, 410, 50, 10),
-#     pygame.Rect(450, 410, 90, 10),
-#     pygame.Rect(570, 410, 170, 10),
-#     pygame.Rect(10, 450, 130, 10),
-#     pygame.Rect(290, 450, 50, 10),
-#     pygame.Rect(650, 450, 50, 10),
-#     pygame.Rect(90, 490, 170, 10),
-#     pygame.Rect(410, 490, 50, 10),
-#     pygame.Rect(530, 490, 130, 10),
-#     pygame.Rect(50, 530, 50, 10),
-#     pygame.Rect(210, 530, 90, 10),
-#     pygame.Rect(330, 530, 90, 10),
-#     pygame.Rect(450, 530, 50, 10),
-#     pygame.Rect(570, 530, 50, 10),
-#     pygame.Rect(650, 530, 90, 10),
-#     pygame.Rect(10, 570, 770, 10),
-#     pygame.Rect(10, 10, 10, 570),
-#     pygame.Rect(50, 50, 10, 130),
-#     pygame.Rect(50, 210, 10, 50),
-#     pygame.Rect(50, 290, 10, 90),
-#     pygame.Rect(50, 450, 10, 50),
-#     pygame.Rect(90, 170, 10, 50),
-#     pygame.Rect(90, 250, 10, 50),
-#     pygame.Rect(90, 370, 10, 50),
-#     pygame.Rect(90, 490, 10, 50),
-#     pygame.Rect(130, 10, 10, 170),
-#     pygame.Rect(130, 250, 10, 50),
-#     pygame.Rect(130, 370, 10, 50),
-#     pygame.Rect(130, 530, 10, 50),
-#     pygame.Rect(170, 50, 10, 50),
-#     pygame.Rect(170, 170, 10, 50),
-#     pygame.Rect(170, 290, 10, 90),
-#     pygame.Rect(170, 410, 10, 130),
-#     pygame.Rect(210, 90, 10, 50),
-#     pygame.Rect(210, 170, 10, 90),
-#     pygame.Rect(210, 330, 10, 130),
-#     pygame.Rect(210, 530, 10, 50),
-#     pygame.Rect(250, 50, 10, 50),
-#     pygame.Rect(250, 130, 10, 90),
-#     pygame.Rect(250, 290, 10, 50),
-#     pygame.Rect(250, 410, 10, 90),
-#     pygame.Rect(290, 10, 10, 90),
-#     pygame.Rect(290, 210, 10, 90),
-#     pygame.Rect(290, 330, 10, 50),
-#     pygame.Rect(290, 450, 10, 90),
-#     pygame.Rect(330, 50, 10, 90),
-#     pygame.Rect(330, 250, 10, 90),
-#     pygame.Rect(330, 410, 10, 50),
-#     pygame.Rect(330, 490, 10, 50),
-#     pygame.Rect(370, 10, 10, 50),
-#     pygame.Rect(370, 130, 10, 130),
-#     pygame.Rect(370, 410, 10, 90),
-#     pygame.Rect(410, 50, 10, 90),
-#     pygame.Rect(410, 170, 10, 170),
-#     pygame.Rect(410, 370, 10, 170),
-#     pygame.Rect(450, 50, 10, 50),
-#     pygame.Rect(450, 170, 10, 50),
-#     pygame.Rect(450, 250, 10, 50),
-#     pygame.Rect(450, 450, 10, 50),
-#     pygame.Rect(450, 530, 10, 50),
-#     pygame.Rect(490, 130, 10, 90),
-#     pygame.Rect(490, 290, 10, 90),
-#     pygame.Rect(490, 410, 10, 130),
-#     pygame.Rect(530, 90, 10, 410),
-#     pygame.Rect(530, 530, 10, 50),
-#     pygame.Rect(570, 10, 10, 50),
-#     pygame.Rect(570, 90, 10, 50),
-#     pygame.Rect(570, 170, 10, 50),
-#     pygame.Rect(570, 290, 10, 90),
-#     pygame.Rect(570, 410, 10, 50),
-#     pygame.Rect(610, 50, 10, 50),
-#     pygame.Rect(610, 130, 10, 50),
-#     pygame.Rect(610, 210, 10, 50),
-#     pygame.Rect(610, 330, 10, 90),
-#     pygame.Rect(610, 450, 10, 90),
-#     pygame.Rect(650, 10, 10, 50),
-#     pygame.Rect(650, 90, 10, 50),
-#     pygame.Rect(650, 170, 10, 50),
-#     pygame.Rect(650, 250, 10, 50),
-#     pygame.Rect(650, 330, 10, 50),
-#     pygame.Rect(650, 410, 10, 50),
-#     pygame.Rect(690, 50, 10, 50),
-#     pygame.Rect(690, 130, 10, 50),
-#     pygame.Rect(690, 210, 10, 50),
-#     pygame.Rect(690, 290, 10, 90),
-#     pygame.Rect(690, 450, 10, 90),
-#     pygame.Rect(730, 10, 10, 130),
-#     pygame.Rect(730, 170, 10, 130),
-#     pygame.Rect(730, 370, 10, 50),
-#     pygame.Rect(730, 450, 10, 90),
-#     pygame.Rect(770, 10, 10, 570),
-# ]
+
 
 
 # ==Game Status für die Wiederholung====
@@ -171,9 +41,10 @@ player_speed = 5
 # Zusatzt Spieler
 p2_mazehunter_speed = 5
 # Start Punkt des Spieler
-player = pygame.Rect(100, 100, 10, 10)
+player = pygame.Rect(150,30 , 10, 10)
 goal = pygame.Rect(700, 500, 30, 30)
-p2_mazehunter = pygame.Rect(200, 120, 10, 10)
+p2_mazehunter = pygame.Rect(30, 30, 10, 10)
+speed_up = pygame.Rect(600, 200,13,13)
 
 
 # =========Das Spiel======
@@ -193,6 +64,7 @@ clock = pygame.time.Clock()
 
 # Grösse des Bildschirmfenster das sich öffnet
 screen = pygame.display.set_mode((800, 640))
+pygame.display.set_caption("Mazerunner 2 Player")
 # Anzeige des Mazehunters
 mazehunter_visible = False
 
@@ -265,6 +137,14 @@ while mazerunning:
         elif p2_mazehunter.colliderect(player):
             game_state = "game_over"
             h_score += 1
+
+        #Speed_Boost definierung
+        if player.colliderect(speed_up):
+            player_speed = 8
+        elif p2_mazehunter.colliderect(speed_up):
+            p2_mazehunter_speed = 8
+
+
     # Definerung des Letzten Ortes
 
     # Mazehunter wird Sichtbar
@@ -290,9 +170,11 @@ while mazerunning:
     p2_mazehunter.x = max(p2_mazehunter.x, 0)
     p2_mazehunter.y = min(p2_mazehunter.y, 590)
     p2_mazehunter.y = max(p2_mazehunter.y, 0)
-
+# Erstellung der Figur
     pygame.draw.rect(screen, mazerunner, player)
     pygame.draw.rect(screen, goalcolor, goal)
+    #Speed_up erstellung
+    pygame.draw.rect(screen,speed_up_color,speed_up)
     # Abruf der Liste um alle Mauern Gleichzeitig erstellen zu können
     for wall in walls:
         pygame.draw.rect(screen, wallcolor, wall)
