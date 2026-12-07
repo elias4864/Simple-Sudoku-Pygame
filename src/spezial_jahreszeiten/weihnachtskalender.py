@@ -2,7 +2,7 @@ import datetime
 import json
 from pathlib import Path
 
-DATEI = Path("tueren.json")
+DATEI = Path("../../tueren.json")
 
 STANDARD_TUEREN = {
     str(tag): f"Überraschung an Tag {tag}: Frohe Weihnachtszeit!"
