@@ -2,7 +2,7 @@ import datetime
 import json
 from pathlib import Path
 
-DATEI = Path("tueren.json")
+DATEI = Path("../../tueren.json")
 
 ASCII_SDCII = "\n".join([
     "  ____  ____   ____ ___ ___ ",

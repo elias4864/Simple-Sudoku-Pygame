@@ -17,7 +17,7 @@ screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("Pong - 3 Geeks")
 
 # Gewinn-Bild laden und skalieren
-win_image = pygame.image.load("Win.jpg").convert_alpha()
+win_image = pygame.image.load("../../Win.jpg").convert_alpha()
 win_image = pygame.transform.scale(win_image, (400, 300))
 TARGET_SCORE = 5
 

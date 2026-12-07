@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/Sudoku.iml" filepath="$PROJECT_DIR$/.idea/Sudoku.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/simple-sudoku-pygame.iml" filepath="$PROJECT_DIR$/.idea/simple-sudoku-pygame.iml" />
     </modules>
   </component>
 </project>

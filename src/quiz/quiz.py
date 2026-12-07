@@ -6,7 +6,7 @@ pygame.init()
 
 screen = pygame.display.set_mode((720, 720))
 pygame.display.set_caption("Quiz")
-pygame.display.set_icon(pygame.image.load("Quiz.jpg"))
+
 
 WHITE = (255, 255, 255)
 BG = (60, 25, 60)

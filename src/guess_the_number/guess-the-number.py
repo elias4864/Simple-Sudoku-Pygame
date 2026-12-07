@@ -12,7 +12,7 @@ result_image = None
 game_over = False
 
 # Load the image shown when the game finishes
-win_img = pygame.image.load("Win.jpg").convert()
+win_img = pygame.image.load("../../Win.jpg").convert()
 win_img = pygame.transform.scale(win_img, (WIDTH, HEIGHT))
 
 font = pygame.font.SysFont(None, 36)
