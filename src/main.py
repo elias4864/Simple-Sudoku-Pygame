@@ -1,7 +1,7 @@
 from art_pictures_and_more import *
 from art_pictures_and_more.art import Logo
 from art_pictures_and_more.game_dixionary import games
-from rock_paper_sissirs.rockpapersissors import rock
+from rock_paper_sissirs.rockpapersissors import rock_paper_scissors
 from spezial_jahreszeiten.weihnachtskalender import play_kalendar
 from Maze.maze import play_mazerunner
 final_score = 0
@@ -28,7 +28,7 @@ while playgame:
             print("Black Jack ist noch nicht implementiert")
         elif old_choice == "2":
             print("\n" * 100)
-            rock()
+            rock_paper_scissors()
         elif old_choice == "3":
             print("\n" * 100)
             play_kalendar()

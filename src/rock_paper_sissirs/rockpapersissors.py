@@ -38,4 +38,3 @@ def rock_paper_scissors():
 
 
 # Funktion aufrufen
-rock_paper_scissors()
