@@ -6,8 +6,8 @@ games = {
     },
 
     "Color Games":{
-        "1.Guess the Number",
-        "2.Maze Hunter (2 Players)",
+        "1.Maze Hunter (2 Players)",
+        "2.Guess the Number",
         "3.Pong (2 Players)",
         "4.Quiz",
         "5.Snake",
