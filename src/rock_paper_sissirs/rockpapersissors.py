@@ -3,6 +3,16 @@ from random import choice
 WIN_SCORE = 10
 
 
+def _print_match_result(player_score: int, computer_score: int) -> None:
+    print(f"Final score: you {player_score}, computer {computer_score}.")
+    if player_score > computer_score:
+        print("Player has won overall!")
+    elif computer_score > player_score:
+        print("Computer has won overall!")
+    else:
+        print("Overall match is a tie!")
+
+
 def rock_paper_scissors():
     choices = ("rock", "paper", "scissors", "well", "feather")
     beats = {
@@ -25,13 +35,7 @@ def rock_paper_scissors():
         )
 
         if player == "quit":
-            print(f"Final score: you {player_score}, computer {computer_score}.")
-            if player_score > computer_score:
-                print("Player has won overall!")
-            elif computer_score > player_score:
-                print("Computer has won overall!")
-            else:
-                print("Overall match is a tie!")
+            _print_match_result(player_score, computer_score)
             break
 
         if player not in choices:
@@ -52,12 +56,6 @@ def rock_paper_scissors():
 
         print(f"Score -> You: {player_score} | Computer: {computer_score}")
 
-        if player_score >= WIN_SCORE:
-            print(f"Final score: you {player_score}, computer {computer_score}.")
-            print("Player has won overall!")
-            break
-
-        if computer_score >= WIN_SCORE:
-            print(f"Final score: you {player_score}, computer {computer_score}.")
-            print("Computer has won overall!")
+        if player_score >= WIN_SCORE or computer_score >= WIN_SCORE:
+            _print_match_result(player_score, computer_score)
             break
