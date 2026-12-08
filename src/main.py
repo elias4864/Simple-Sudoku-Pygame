@@ -4,7 +4,7 @@ from art_pictures_and_more.game_dixionary import games
 from rock_paper_sissirs.rockpapersissors import rock
 from spezial_jahreszeiten.weihnachtskalender import play_kalendar
 from Maze.maze import play_mazerunner
-
+final_score = 0
 
 
 print(Logo)
