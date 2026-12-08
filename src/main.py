@@ -3,6 +3,7 @@ from art_pictures_and_more.art import Logo
 from art_pictures_and_more.game_dixionary import games
 from rock_paper_sissirs.rockpapersissors import rock
 from spezial_jahreszeiten.weihnachtskalender import play_kalendar
+from Maze.maze import play_mazerunner
 
 
 
@@ -15,6 +16,8 @@ while playgame:
 
     if choice_one == "c":
         color_choice = input(f'Which Color game you will Play? {games["Color Games"]} ')
+        if color_choice == "1":
+            play_mazerunner()
 
     elif choice_one == "b":
         old_choice = input(f'Which Black White Game you will Play? {games["Black White Games"]} ')
