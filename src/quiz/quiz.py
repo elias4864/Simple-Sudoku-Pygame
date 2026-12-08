@@ -1,108 +1,104 @@
-
 import pygame
-import sys
 
-pygame.init()
-
-screen = pygame.display.set_mode((720, 720))
-pygame.display.set_caption("Quiz")
-
-
+WIDTH = 720
+HEIGHT = 720
 WHITE = (255, 255, 255)
 BG = (60, 25, 60)
-started = False
 
-font = pygame.font.SysFont("Corbel", 40)
-small_font = pygame.font.SysFont("Corbel", 30)
-
-questions = (
+QUESTIONS = (
     ("Which keyword defines a function in Python?", ["def"]),
     ("What file extension do Python source files use?", ["py", ".py"]),
     ("Which function prints text in the terminal?", ["print", "print()"]),
 )
 
-score = 0
-question_number = 0
-user_answer = ""
-finished = False
 
-
-def draw_text(text, font, color, x, y):
+def draw_text(screen, text, font, color, x, y):
     rendered = font.render(text, True, color)
     screen.blit(rendered, (x, y))
 
 
 def game():
-    global score, question_number, user_answer, finished
+    pygame.init()
+    screen = pygame.display.set_mode((WIDTH, HEIGHT))
+    pygame.display.set_caption("Quiz")
 
+    font = pygame.font.SysFont("Corbel", 40)
+    small_font = pygame.font.SysFont("Corbel", 30)
     clock = pygame.time.Clock()
 
-    while True:
+    score = 0
+    question_number = 0
+    user_answer = ""
+    finished = False
+    running = True
+
+    while running:
         for event in pygame.event.get():
-
             if event.type == pygame.QUIT:
-                pygame.quit()
-                sys.exit()
+                running = False
 
-            if event.type == pygame.KEYDOWN:
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    running = False
 
-                if not finished:
-
-                    if event.key == pygame.K_p:
-                        started = True
-
+                elif not finished:
+                    if event.key == pygame.K_RETURN:
                         response = user_answer.strip().lower()
-
-                        if response in questions[question_number][1]:
+                        if response in QUESTIONS[question_number][1]:
                             score += 1
 
                         question_number += 1
                         user_answer = ""
 
-                        if question_number >= len(questions):
+                        if question_number >= len(QUESTIONS):
                             finished = True
 
                     elif event.key == pygame.K_BACKSPACE:
                         user_answer = user_answer[:-1]
 
-                    else:
+                    elif event.unicode and event.unicode.isprintable():
                         user_answer += event.unicode
+
+        if not running:
+            break
 
         screen.fill(BG)
 
         if not finished:
-
             draw_text(
-                f"Question {question_number + 1}/{len(questions)}",
-                font, WHITE, 40, 80
+                screen,
+                f"Question {question_number + 1}/{len(QUESTIONS)}",
+                font,
+                WHITE,
+                40,
+                80,
             )
-
             draw_text(
-                questions[question_number][0],
-                small_font, WHITE, 40, 220
+                screen,
+                QUESTIONS[question_number][0],
+                small_font,
+                WHITE,
+                40,
+                220,
             )
-
-            draw_text(
-                user_answer,
-                font, WHITE, 40, 350
-            )
-
-            draw_text(
-                "Press ENTER to submit",
-                small_font, WHITE, 40, 500
-            )
-
+            draw_text(screen, user_answer, font, WHITE, 40, 350)
+            draw_text(screen, "Press ENTER to submit", small_font, WHITE, 40, 500)
         else:
-
-            draw_text("Quiz Finished!", font, WHITE, 200, 250)
-
+            draw_text(screen, "Quiz Finished!", font, WHITE, 200, 250)
             draw_text(
-                f"Score: {score}/{len(questions)}",
-                font, WHITE, 200, 350
+                screen,
+                f"Score: {score}/{len(QUESTIONS)}",
+                font,
+                WHITE,
+                200,
+                350,
             )
 
-        pygame.display.update()
+        pygame.display.flip()
         clock.tick(60)
 
+    pygame.quit()
 
-game()
+
+if __name__ == "__main__":
+    game()

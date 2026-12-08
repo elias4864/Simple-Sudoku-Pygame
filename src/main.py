@@ -1,41 +1,87 @@
-from art_pictures_and_more import *
+import importlib.util
+from pathlib import Path
+import sys
+
+SRC_DIR = str(Path(__file__).resolve().parent)
+if SRC_DIR not in sys.path:
+    sys.path.insert(0, SRC_DIR)
+
+from Maze.maze import play_mazerunner
 from art_pictures_and_more.art import Logo
 from art_pictures_and_more.game_dixionary import games
+from pong.ponggame import play_pong
 from rock_paper_sissirs.rockpapersissors import rock_paper_scissors
 from spezial_jahreszeiten.weihnachtskalender import play_kalendar
-from Maze.maze import play_mazerunner
-final_score = 0
+
+_GTN_PATH = Path(SRC_DIR) / "guess_the_number" / "guess-the-number.py"
+_GTN_SPEC = importlib.util.spec_from_file_location("guess_the_number_game", _GTN_PATH)
+_GTN_MOD = importlib.util.module_from_spec(_GTN_SPEC)
+_GTN_SPEC.loader.exec_module(_GTN_MOD)
+play_guess_the_number = _GTN_MOD.play_guess_the_number
+
+start_bild = r"""
+      .-----------------------------------.
+     /  .-.                         .-.    \
+    |  /   \   _   _               ( Y )    |
+    | |  +  | (_) (_)          ( X )   ( B )|
+    |  \   /                       ( A )    |
+     \  '-'       [SELECT] [START]         /
+      '-----------------------------------'
+              >> PRESS ENTER TO START <<
+"""
 
 
-print(Logo)
-
-playgame = True
-while playgame:
-
-    choice_one = input('What do you want Play? "C: Color games" or "B: Black White games" or "Q": Quit ').lower()
-
-    if choice_one == "c":
-        color_choice = input(f'Which Color game you will Play? {games["Color Games"]} ')
-        if color_choice == "1":
-            play_mazerunner()
-
-    elif choice_one == "b":
-        old_choice = input(f'Which Black White Game you will Play? {games["Black White Games"]} ')
+def show_start_screen() -> None:
+    print(Logo)
+    print(start_bild)
+    input()  # Wartet, bis der Spieler Enter drückt
 
 
-        if old_choice == "1":
-            print("\n" * 100)
-            print("Black Jack ist noch nicht implementiert")
-        elif old_choice == "2":
-            print("\n" * 100)
-            rock_paper_scissors()
-        elif old_choice == "3":
-            print("\n" * 100)
-            play_kalendar()
+def main() -> None:
+    show_start_screen()
 
-    elif choice_one == "q":
-        print("Thanks for playing!")
-        playgame = False
-    else:
-        print('Please enter "C" for Color Games or "B" for Black White Games')
+    playgame = True
+    while playgame:
+        choice_one = input(
+            'What do you want to play? "C: Color games", "B: Black White games" or "Q: Quit": '
+        ).strip().lower()
 
+        if choice_one == "c":
+            color_choice = input(
+                f'Which Color game will you play? {games["Color Games"]}: '
+            ).strip()
+            if color_choice == "1":
+                play_mazerunner()
+            elif color_choice == "2":
+                play_guess_the_number()
+            elif color_choice == "3":
+               play_pong()
+            else:
+                print("Invalid selection.")
+
+        elif choice_one == "b":
+            old_choice = input(
+                f'Which Black White Game will you play? {games["Black White Games"]}: '
+            ).strip()
+
+            if old_choice == "1":
+                print("\n" * 100)
+                print("Black Jack ist noch nicht implementiert.")
+            elif old_choice == "2":
+                print("\n" * 100)
+                rock_paper_scissors()
+            elif old_choice == "3":
+                print("\n" * 100)
+                play_kalendar()
+            else:
+                print("Invalid selection.")
+
+        elif choice_one == "q":
+            print("Thanks for playing!")
+            playgame = False
+        else:
+            print('Please enter "C" for Color Games, "B" for Black White Games or "Q" to Quit.')
+
+
+if __name__ == "__main__":
+    main()

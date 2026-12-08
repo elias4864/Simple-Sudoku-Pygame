@@ -1,4 +1,25 @@
-#===== Starterseite=================
+from pathlib import Path
+
+ART_DIR = Path(__file__).resolve().parent
+SRC_DIR = ART_DIR.parent.parent
+ASCII_TAG_8_DATEI = SRC_DIR / "ascii-art.txt"
+
+
+def _lade_ascii_tag_8(pfad: Path = ASCII_TAG_8_DATEI) -> str:
+    if pfad.exists():
+        zeilen = pfad.read_text(encoding="utf-8").splitlines()
+        if any(z.strip() for z in zeilen):
+            return "\n".join(zeilen)
+    return "\n".join([r'''
+            .-.
+           (   )
+          .-' '-.
+         (  * *  )
+          '-. .-'
+
+    '''])
+
+# ===== Starterseite =================
 Logo = r'''
 __        __   _                            _           
 \ \      / /__| | ___ ___  _ __ ___   ___  | |__  _   _ 
@@ -11,7 +32,8 @@ __        __   _                            _
  \____\___/ \__,_|\___/_/   \_\_|  \___\__,_|\__,_|\___|
 
 '''
-#====== Adventskalender=============
+
+# ====== Adventskalender =============
 ASCII_SDCII = "\n".join([r'''
        ____  ____   ____ ___ ___ 
      / ___||  _ \\ / ___|_ _|_ _|
@@ -19,7 +41,7 @@ ASCII_SDCII = "\n".join([r'''
       ___) | |_| | |___ | | | | 
      |____/|____/ \\____|___|___|
      '''
-])
+                         ])
 
 ASCII_MOTIVE: dict[int, str] = {
     1: "\n".join([
@@ -62,12 +84,12 @@ ASCII_MOTIVE: dict[int, str] = {
           '.________.'"
     ''']),
     6: "\n".join([r'''
-               *        *        *        __o    *       *
-*      *       *        *    /_| _     *
+-        *        *        __o    *       *
+-      *       *        *    /_| _     *
    K  *     K      *        O'_)/ \  *    *
   <')____  <')____    __*   V   \  ) __  *
    \ ___ )--\ ___ )--( (    (___|__)/ /*     *
- *  |   |    |   |  * \ \____| |___/ /  *
+-  |   |    |   |  * \ \____| |___/ /  *
     |*  |    |   | V,E \____________/       *
 
     ''']),
@@ -77,14 +99,7 @@ ASCII_MOTIVE: dict[int, str] = {
           \\'-' .--\"--\"\"-\"-'
            '--'
     ''']),
-    8: "\n".join([r'''
-            .-.
-           (   )
-          .-' '-.
-         (  * *  )
-          '-. .-'
-             
-    ''']),
+8: _lade_ascii_tag_8(ASCII_TAG_8_DATEI),
     9: "\n".join([r'''
           /\\_/\\
          ( o.o )
@@ -196,7 +211,7 @@ ASCII_MOTIVE: dict[int, str] = {
         "   '------'",
     ''']),
     23: "\n".join([r'''
-    
+
           .
    __/ \__
    \     /
@@ -209,10 +224,10 @@ ASCII_MOTIVE: dict[int, str] = {
    [_____]
     \___/    
 
-    
+
     '''
 
-    ]),
+                   ]),
     24: "\n".join([r'''
         "      *",
         "     / \\",
