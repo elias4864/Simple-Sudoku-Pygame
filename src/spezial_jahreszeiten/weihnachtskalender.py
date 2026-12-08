@@ -3,9 +3,10 @@ import json
 from pathlib import Path
 from art_pictures_and_more.art import ASCII_MOTIVE
 from art_pictures_and_more.art import ASCII_SDCII
-print (ASCII_SDCII)
+
 def play_kalendar():
     DATEI = Path("../../tueren.json")
+    print(ASCII_SDCII)
 
 
 
@@ -75,6 +76,7 @@ def play_kalendar():
 
             if auswahl == "q":
                 break
+
             if auswahl == "test":
                 testmodus = not testmodus
                 status = "aktiviert" if testmodus else "deaktiviert"
@@ -90,6 +92,5 @@ def play_kalendar():
             oeffne_tuerchen(tag, tueren, testmodus=testmodus)
 
 
-    if __name__ == "__main__":
-        main()
-play_kalendar()
+
+    main()
