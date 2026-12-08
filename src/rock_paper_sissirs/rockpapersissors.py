@@ -2,7 +2,7 @@ from random import choice
 
 
 def rock_paper_scissors():
-    choices = ("rock", "paper", "scissors", "well","feather")
+    choices = ("rock", "paper", "scissors", "well", "feather")
     beats = {
         "rock": {"scissors", "feather"},
         "paper": {"rock", "well"},
@@ -14,7 +14,11 @@ def rock_paper_scissors():
     computer_score = 0
 
     while True:
-        player = input("rock, paper, scissors, well, feather or quit: ").strip().lower()
+        player = (
+            input("rock, paper, scissors, well, feather or quit: ")
+            .strip()
+            .lower()
+        )
 
         if player == "quit":
             print(f"Final score: you {player_score}, computer {computer_score}.")
@@ -36,5 +40,6 @@ def rock_paper_scissors():
             computer_score += 1
             print("Computer wins this round.")
 
+        print(f"Score -> You: {player_score} | Computer: {computer_score}")
 
-# Funktion aufrufen
+
