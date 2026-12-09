@@ -11,7 +11,10 @@ FPS = 10
 BLACK = (18, 18, 18)
 WHITE = (255, 255, 255)
 GREEN = (70, 200, 90)
+YELLOW = (240, 200, 60)
 RED = (230, 60, 70)
+
+EDGE_PENALTY_COOLDOWN_MS = 1000  # Alle 1 Sekunde in Randnähe -1 Punkt
 
 GAMEOVER_SOUND_PATH = Path(__file__).resolve().parent / "gameover.wav"
 GIF_PATH = Path(__file__).resolve().parents[2] / "Game Over.gif"
@@ -99,6 +102,8 @@ def play_snake():
 
     snake, direction, food, score, game_over = reset_game()
     gameover_sound_played = False
+    penalty_timer_ms = 0
+    near_edge = False
     running = True
 
     while running:
@@ -115,6 +120,8 @@ def play_snake():
                 elif game_over is not None and event.key == pygame.K_RETURN:
                     snake, direction, food, score, game_over = reset_game()
                     gameover_sound_played = False
+                    penalty_timer_ms = 0
+                    near_edge = False
                     gif_index = 0
                     gif_timer_ms = 0
 
@@ -157,6 +164,25 @@ def play_snake():
             elif new_head in snake[1:]:
                 game_over = "lost"
 
+            # Prüfung auf Randnähe und Bestrafung (nur solange noch im Spiel)
+            if game_over is None:
+                near_edge = (
+                    new_head[0] <= 2 * CELL_SIZE
+                    or new_head[0] >= WIDTH - 3 * CELL_SIZE
+                    or new_head[1] <= 2 * CELL_SIZE
+                    or new_head[1] >= HEIGHT - 3 * CELL_SIZE
+                )
+
+                if near_edge:
+                    penalty_timer_ms += dt_ms
+                    if penalty_timer_ms >= EDGE_PENALTY_COOLDOWN_MS:
+                        penalty_timer_ms = 0
+                        score = max(0, score - 1)
+                else:
+                    penalty_timer_ms = 0
+            else:
+                near_edge = False
+
         if game_over == "lost" and not gameover_sound_played:
             if gameover_sound is not None:
                 gameover_sound.play()
@@ -164,10 +190,20 @@ def play_snake():
 
         screen.fill(BLACK)
 
-        for segment in snake:
+        # Visuelle Warnzone am Rand anzeigen, wenn die Schlange zu nah ist
+        if game_over is None and near_edge:
             pygame.draw.rect(
                 screen,
-                GREEN,
+                YELLOW,
+                (0, 0, WIDTH, HEIGHT),
+                width=3,
+            )
+
+        for idx, segment in enumerate(snake):
+            seg_color = YELLOW if (idx == 0 and near_edge and game_over is None) else GREEN
+            pygame.draw.rect(
+                screen,
+                seg_color,
                 (segment[0], segment[1], CELL_SIZE, CELL_SIZE),
             )
 
@@ -180,6 +216,10 @@ def play_snake():
 
         score_text = font.render(f"Score: {score}", True, WHITE)
         screen.blit(score_text, (10, 10))
+
+        if game_over is None and near_edge:
+            warn_text = small_font.render("Too close to edge! -1 pt/s", True, YELLOW)
+            screen.blit(warn_text, (10, 42))
 
         if game_over is not None:
             if game_over == "won":
@@ -203,7 +243,6 @@ def play_snake():
                 restart_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 20)),
             )
 
-            # GIF nur anzeigen, wenn der Spieler verloren hat
             if game_over == "lost" and gif_frames:
                 gif_timer_ms += dt_ms
                 _, current_duration = gif_frames[gif_index]
@@ -217,9 +256,7 @@ def play_snake():
                     current_surface.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 65)),
                 )
 
-
         pygame.display.flip()
-
 
     pygame.quit()
     print("Thanks for Playing Snake")
