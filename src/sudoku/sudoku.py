@@ -1111,5 +1111,13 @@ theme_wechseln(AKTIVES_THEME)
 neues_spiel()
 zeit_aktualisieren()
 
+
+
+def play_sudoku():
+    neues_spiel()
+    fenster.deiconify()
+    fenster.lift()
+    fenster.mainloop()
+
 if __name__ == "__main__":
     fenster.mainloop()

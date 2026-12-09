@@ -10,8 +10,11 @@ from Maze.maze import play_mazerunner
 from art_pictures_and_more.art import Logo
 from art_pictures_and_more.game_dixionary import games
 from pong.ponggame import play_pong
+from quiz.quiz import game
+from sudoku.sudoku  import play_sudoku
 from rock_paper_sissirs.rockpapersissors import rock_paper_scissors
 from spezial_jahreszeiten.weihnachtskalender import play_kalendar
+from snake.snakegame  import play_snake
 
 _GTN_PATH = Path(SRC_DIR) / "guess_the_number" / "guess-the-number.py"
 _GTN_SPEC = importlib.util.spec_from_file_location("guess_the_number_game", _GTN_PATH)
@@ -55,7 +58,14 @@ def main() -> None:
             elif color_choice == "2":
                 play_guess_the_number()
             elif color_choice == "3":
-               play_pong()
+                play_pong()
+            elif color_choice == "4":
+                game()
+            elif color_choice == "5":
+               play_snake()
+
+            elif color_choice == "6":
+               play_sudoku()
             else:
                 print("Invalid selection.")
 
