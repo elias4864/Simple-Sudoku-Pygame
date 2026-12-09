@@ -1,26 +1,104 @@
 {
-  "1": "Überraschung an Tag 1: Frohe Weihnachtszeit!",
-  "2": "Überraschung an Tag 2: Frohe Weihnachtszeit!",
-  "3": "Überraschung an Tag 3: Frohe Weihnachtszeit!",
-  "4": "Überraschung an Tag 4: Frohe Weihnachtszeit!",
-  "5": "Überraschung an Tag 5: Frohe Weihnachtszeit!",
-  "6": "Überraschung an Tag 6: Frohe Weihnachtszeit!",
-  "7": "Überraschung an Tag 7: Frohe Weihnachtszeit!",
-  "8": "Überraschung an Tag 8: Frohe Weihnachtszeit!",
-  "9": "Überraschung an Tag 9: Frohe Weihnachtszeit!",
-  "10": "Überraschung an Tag 10: Frohe Weihnachtszeit!",
-  "11": "Überraschung an Tag 11: Frohe Weihnachtszeit!",
-  "12": "Überraschung an Tag 12: Frohe Weihnachtszeit!",
-  "13": "Überraschung an Tag 13: Frohe Weihnachtszeit!",
-  "14": "Überraschung an Tag 14: Frohe Weihnachtszeit!",
-  "15": "Überraschung an Tag 15: Frohe Weihnachtszeit!",
-  "16": "Überraschung an Tag 16: Frohe Weihnachtszeit!",
-  "17": "Überraschung an Tag 17: Frohe Weihnachtszeit!",
-  "18": "Überraschung an Tag 18: Frohe Weihnachtszeit!",
-  "19": "Überraschung an Tag 19: Frohe Weihnachtszeit!",
-  "20": "Überraschung an Tag 20: Frohe Weihnachtszeit!",
-  "21": "Überraschung an Tag 21: Frohe Weihnachtszeit!",
-  "22": "Überraschung an Tag 22: Frohe Weihnachtszeit!",
-  "23": "Überraschung an Tag 23: Frohe Weihnachtszeit!",
-  "24": "Überraschung an Tag 24: Frohe Weihnachtszeit!"
+  "1": {
+    "titel": "Adventsstart ✨",
+    "text": "Willkommen im Dezember! Möge dein Code heute ohne Bugs kompilieren."
+  },
+  "2": {
+    "titel": "Fun-Fact 🎄",
+    "text": "Wusstest du? Der erste bekannte geschmückte Weihnachtsbaum stand im 16. Jahrhundert im Elsass."
+  },
+  "3": {
+    "titel": "Programmierer-Witz 💻",
+    "text": "Warum verwechseln Programmierer Halloween und Weihnachten? Weil OCT 31 == DEC 25 ist!"
+  },
+  "4": {
+    "titel": "Winter-Tipp ☕",
+    "text": "Zeit für eine heiße Schokolade oder einen Tee – und vielleicht eine Runde Sudoku!"
+  },
+  "5": {
+    "titel": "Mini-Rätsel 🧩",
+    "text": "Knobelaufgabe für zwischendurch:",
+    "frage": "Was hat einen weißen Bart, kommt im Winter und schmilzt, wenn die Sonne scheint?",
+    "antwort": "Ein Schneemann"
+  },
+  "6": {
+    "titel": "Nikolaus-Special 🎅",
+    "text": "Ho, ho, ho! Alles Gute zum Nikolaustag – schau nach, ob deine Stiefel noch sauber sind!"
+  },
+  "7": {
+    "titel": "Fun-Fact ❄️",
+    "text": "Jede echte Schneeflocke hat eine sechseckige Symmetrie – und kaum eine gleicht genau der anderen."
+  },
+  "8": {
+    "titel": "Zweiter Advent 🕯️🕯️",
+    "text": "Zwei Kerzen brennen schon. Nimm dir heute Zeit für ein bisschen Ruhe."
+  },
+  "9": {
+    "titel": "Weihnachts-Motivation 🌟",
+    "text": "Kleine Schritte jeden Tag führen am Ende zum großen Projekt – genau wie 24 Türchen!"
+  },
+  "10": {
+    "titel": "Mini-Rätsel 🧩",
+    "text": "Kurze Denksport-Frage:",
+    "frage": "Welche Straße gibt es im Winter auf fast jedem Weihnachtsmarkt? (Tipp: Man kann sie essen!)",
+    "antwort": "Zuckerwatte / Gebrannte Mandeln – okay, eigentlich keine Straße, sondern ein Scherz: die Milchstraße!"
+  },
+  "11": {
+    "titel": "Fun-Fact 🦌",
+    "text": "Rentiere können tatsächlich ultraviolettes Licht sehen – so finden sie im Schnee leichter Futter."
+  },
+  "12": {
+    "titel": "Halbzeit! 🎉",
+    "text": "Schon die Hälfte des Adventskalenders ist geschafft! Weiter so!"
+  },
+  "13": {
+    "titel": "Spiele-Empfehlung 🎮",
+    "text": "Schon den neuen Endlos-Modus im Snake-Spiel ausprobiert? Schaffst du einen neuen Highscore?"
+  },
+  "14": {
+    "titel": "Winter-Witz 😄",
+    "text": "Was macht ein Schneemann, wenn er wütend wird? Er kocht vor Kälte!"
+  },
+  "15": {
+    "titel": "Dritter Advent 🕯️🕯️🕯️",
+    "text": "Drei Kerzen leuchten! Nur noch wenige Tage bis zu den Feiertagen."
+  },
+  "16": {
+    "titel": "Fun-Fact 🎶",
+    "text": "'Jingle Bells' war übrigens das allererste Lied, das 1965 aus dem Weltall zur Erde gefunkt wurde!"
+  },
+  "17": {
+    "titel": "Mini-Rätsel 🧩",
+    "text": "Schaffst du dieses Rätsel?",
+    "frage": "Ich bin grün im Sommer wie im Winter, trage Nadeln und kann doch nicht nähen. Was bin ich?",
+    "antwort": "Ein Tannenbaum"
+  },
+  "18": {
+    "titel": "Plätzchen-Check 🍪",
+    "text": "Zeit für Zimtsterne, Vanillekipferl oder Butterplätzchen!"
+  },
+  "19": {
+    "titel": "Fun-Fact 🛷",
+    "text": "In Japan ist es tatsächlich eine beliebte Weihnachtstradition, gemeinsam knuspriges Hähnchen zu essen."
+  },
+  "20": {
+    "titel": "Spruch des Tages ✨",
+    "text": "Nicht die Geschenke unter dem Baum zählen am meisten, sondern die Menschen rundherum."
+  },
+  "21": {
+    "titel": "Winteranfang ❄️",
+    "text": "Heute ist Wintersonnenwende – ab morgen werden die Tage wieder länger!"
+  },
+  "22": {
+    "titel": "Endspurt! 🚀",
+    "text": "Nur noch zwei Türchen bis Heiligabend. Hast du schon alle Überraschungen gesehen?"
+  },
+  "23": {
+    "titel": "Vorfreude 🎁",
+    "text": "Morgen ist es endlich soweit! Alles bereit für den großen Abend?"
+  },
+  "24": {
+    "titel": "Frohe Weihnachten! 🎄🎁🌟",
+    "text": "Herzlichen Glückwunsch – du hast das 24. Türchen erreicht! Genieße das animierte Abschlussvideo!"
+  }
 }

@@ -1,104 +1,367 @@
 from datetime import date
 import json
+import math
 from pathlib import Path
-from PIL import Image, ImageDraw,ImageFont
+import random
+from PIL import Image, ImageDraw, ImageFont
 import numpy as np
-from moviepy import ColorClip, CompositeVideoClip, TextClip,ImageClip
+from moviepy import AudioFileClip, VideoClip
 
 from art_pictures_and_more.art import ASCII_MOTIVE, ASCII_SDCII
 
 BASE_DIR = Path(__file__).resolve().parent
-DATEI = BASE_DIR.parent.parent / "tueren.json"
+ROOT_DIR = BASE_DIR.parent.parent
+DATEI = ROOT_DIR / "tueren.json"
+FORTSCHRITT_DATEI = BASE_DIR / "kalender_fortschritt.json"
+ABSCHLUSS_VIDEO_PFAD = ROOT_DIR / "abschluss.mp4"
+ABSCHLUSS_BILD_PFAD = ROOT_DIR / "Weihnachten.jpg"
+GLOCKEN_SOUND_PFAD = ROOT_DIR / "emand_edroff-victory-bell-success-fanfare-576275.mp3"
 
-STANDARD_TUEREN = {
-    str(tag): f"Überraschung an Tag {tag}: Frohe Weihnachtszeit!"
+STANDARD_TUEREN: dict[str, dict[str, str]] = {
+    str(tag): {
+        "titel": f"Türchen {tag} ✨",
+        "text": f"Überraschung an Tag {tag}: Frohe Weihnachtszeit!",
+    }
     for tag in range(1, 25)
 }
 
-def erstelle_abschluss_mp4(pfad: str = "abschluss.mp4") -> None:
-    bild = Image.new("RGB", (1280, 720), color=(20, 40, 70))
+
+def _lade_schrift(groesse: int):
+    """Lädt Arial (oder Standard-Font als Fallback)."""
+    try:
+        return ImageFont.truetype(r"C:\Windows\Fonts\arial.ttf", size=groesse)
+    except OSError:
+        return ImageFont.load_default()
+
+
+def _zeichne_zentrierten_text(
+    zeichner: ImageDraw.ImageDraw,
+    breite: int,
+    y: int,
+    text: str,
+    schrift,
+    farbe: tuple[int, int, int],
+) -> None:
+    """Zeichnet Text horizontal zentriert bei Höhe y."""
+    bbox = zeichner.textbbox((0, 0), text, font=schrift)
+    text_breite = bbox[2] - bbox[0]
+    x = (breite - text_breite) // 2
+    zeichner.text((x, y), text, fill=farbe, font=schrift)
+
+
+def _erstelle_hintergrundbild(breite: int, hoehe: int, geoeffnet_anzahl: int) -> np.ndarray:
+    """Erstellt einen weihnachtlichen Nachthimmel mit Sternen, Baum und Text."""
+    # Vertikaler Farbverlauf von tiefem Nachtblau nach Mitternachtsblau
+    y_norm = np.linspace(0.0, 1.0, hoehe, dtype=np.float32)[:, None, None]
+    oben = np.array([10, 22, 52], dtype=np.float32)
+    unten = np.array([28, 62, 108], dtype=np.float32)
+    himmel = (oben * (1.0 - y_norm) + unten * y_norm).astype(np.uint8)
+    himmel = np.broadcast_to(himmel, (hoehe, breite, 3)).copy()
+
+    bild = Image.fromarray(himmel, mode="RGB")
     zeichner = ImageDraw.Draw(bild)
+
+    # Schneeboden
+    zeichner.rectangle([0, hoehe - 80, breite, hoehe], fill=(230, 240, 255))
+
+    # Kleine feste Sterne am Himmel
+    rng = random.Random(2412)
+    for _ in range(45):
+        sx = rng.randint(20, breite - 20)
+        sy = rng.randint(20, hoehe // 2)
+        r = rng.randint(1, 3)
+        zeichner.ellipse([sx - r, sy - r, sx + r, sy + r], fill=(255, 245, 190))
+
+    # Einfache Tannenbaum-Silhouette links
+    baum_x = 170
+    zeichner.rectangle([baum_x - 16, hoehe - 135, baum_x + 16, hoehe - 80], fill=(95, 58, 32))
+    for stufe, (oben_y, halbbreite, hoehe_d) in enumerate([(310, 55, 110), (390, 80, 125), (485, 105, 145)]):
+        zeichner.polygon(
+            [(baum_x, oben_y), (baum_x - halbbreite, oben_y + hoehe_d), (baum_x + halbbreite, oben_y + hoehe_d)],
+            fill=(22, 105 + stufe * 10, 52),
+        )
+    # Stern auf der Baumspitze
+    zeichner.ellipse([baum_x - 10, 292, baum_x + 10, 312], fill=(255, 220, 70))
+
+    titel_schrift = _lade_schrift(68)
+    unter_schrift = _lade_schrift(34)
+
+    _zeichne_zentrierten_text(zeichner, breite, 230, "Frohe Weihnachten!", titel_schrift, (255, 255, 255))
+    untertitel = (
+        f"Danke fürs Mitmachen! ({geoeffnet_anzahl}/24 Türchen geöffnet)"
+        if geoeffnet_anzahl > 0
+        else "Eine schöne und besinnliche Adventszeit!"
+    )
+    _zeichne_zentrierten_text(zeichner, breite, 330, untertitel, unter_schrift, (255, 230, 150))
+
+    return np.array(bild)
+
+
+def erstelle_abschluss_mp4(
+    pfad: Path | str = ABSCHLUSS_VIDEO_PFAD,
+    geoeffnet_anzahl: int = 0,
+    dauer_sekunden: float = 4.0,
+) -> Path:
+    """Rendert ein animiertes Schneefall-Abschlussvideo mit optionaler Weihnachtsmusik."""
+    ziel = Path(pfad)
+    breite, hoehe = 1280, 720
+    basis_frame = _erstelle_hintergrundbild(breite, hoehe, geoeffnet_anzahl)
+
+    rng = random.Random(1224)
+    flocken = [
+        {
+            "x": rng.uniform(0, breite),
+            "y0": rng.uniform(0, hoehe),
+            "speed_y": rng.uniform(75.0, 165.0),
+            "phase": rng.uniform(0, 2 * math.pi),
+            "amp": rng.uniform(8.0, 22.0),
+            "size": rng.randint(2, 5),
+        }
+        for _ in range(90)
+    ]
+
+    def make_frame(t: float) -> np.ndarray:
+        frame = basis_frame.copy()
+        for f in flocken:
+            fy = int((f["y0"] + f["speed_y"] * t) % hoehe)
+            fx = int((f["x"] + math.sin(t * 2.2 + f["phase"]) * f["amp"]) % breite)
+            s = f["size"]
+            y1, y2 = max(0, fy - s), min(hoehe, fy + s)
+            x1, x2 = max(0, fx - s), min(breite, fx + s)
+            frame[y1:y2, x1:x2] = 255
+        return frame
+
+    video_clip = VideoClip(frame_function=make_frame, duration=dauer_sekunden)
+    audio_clip = None
 
     try:
-        schrift = ImageFont.truetype(r"C:\Windows\Fonts\arial.ttf", size=64)
-    except OSError:
-        schrift = ImageFont.load_default()
+        if GLOCKEN_SOUND_PFAD.exists():
+            audio_clip = AudioFileClip(str(GLOCKEN_SOUND_PFAD))
+            clip_dauer = min(dauer_sekunden, audio_clip.duration)
+            audio_clip = audio_clip.subclipped(0, clip_dauer)
+            video_clip = video_clip.with_audio(audio_clip)
 
-    zeichner.text((380, 320), "Frohe Weihnachten!", fill=(255, 255, 255), font=schrift)
+        video_clip.write_videofile(str(ziel), fps=24, logger=None)
+        print(f"✨ Abschluss-Video erstellt: {ziel}")
+    finally:
+        if audio_clip is not None:
+            audio_clip.close()
+        video_clip.close()
 
-    clip = ImageClip(np.array(bild)).with_duration(4)
-    clip.write_videofile(pfad, fps=24)
+    return ziel
 
-def  abschlussbild(pfad: Path =  Path("Weihnachten.jpg")) ->None:
-    bild = Image.new("RGB", (800, 400), color=(25, 45, 75))
-    zeichner = ImageDraw.Draw(bild)
-    zeichner.text((120, 180), "Frohe Weihnachten! Danke fürs Mitmachen.", fill=(255, 255, 255))
+
+def abschlussbild(pfad: Path = ABSCHLUSS_BILD_PFAD, geoeffnet_anzahl: int = 0) -> Path:
+    """Erstellt und zeigt das weihnachtliche Abschlussbild."""
+    bild_array = _erstelle_hintergrundbild(800, 450, geoeffnet_anzahl)
+    bild = Image.fromarray(bild_array, mode="RGB")
     bild.save(pfad)
-    bild.show()
+    print(f"🖼️ Abschlussbild gespeichert unter: {pfad}")
+    return pfad
 
 
+def spiele_glockensound() -> None:
+    """Spielt beim Öffnen eines neuen Türchens kurz den Glockenton ab (falls verfügbar)."""
+    if not GLOCKEN_SOUND_PFAD.exists():
+        return
+    try:
+        import pygame
 
-def lade_tueren(pfad: Path = DATEI) -> dict[str, str]:
+        if not pygame.mixer.get_init():
+            pygame.mixer.init()
+        sound = pygame.mixer.Sound(str(GLOCKEN_SOUND_PFAD))
+        sound.set_volume(0.6)
+        sound.play()
+    except Exception:
+        pass
+
+
+def lade_tueren(pfad: Path = DATEI) -> dict[str, dict[str, str]]:
+    """Lädt die Türchen-Inhalte aus JSON und unterstützt sowohl Strings als auch Dicts."""
     if not pfad.exists():
         pfad.write_text(
             json.dumps(STANDARD_TUEREN, indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
-        return STANDARD_TUEREN.copy()
+        return {k: dict(v) for k, v in STANDARD_TUEREN.items()}
 
     try:
         daten = json.loads(pfad.read_text(encoding="utf-8"))
         if isinstance(daten, dict):
-            return {str(k): str(v) for k, v in daten.items()}
+            normalisiert: dict[str, dict[str, str]] = {}
+            for k, v in daten.items():
+                key = str(k)
+                if isinstance(v, dict):
+                    normalisiert[key] = {str(sk): str(sv) for sk, sv in v.items()}
+                else:
+                    normalisiert[key] = {"titel": f"Türchen {key}", "text": str(v)}
+            return normalisiert
     except json.JSONDecodeError:
         print("Warnung: 'tueren.json' ist ungültig. Nutze Standard-Türchen.")
 
-    return STANDARD_TUEREN.copy()
+    return {k: dict(v) for k, v in STANDARD_TUEREN.items()}
+
+
+def lade_fortschritt(pfad: Path = FORTSCHRITT_DATEI, heute: date | None = None) -> list[int]:
+    """Lädt bereits geöffnete Türchen des aktuellen Jahres."""
+    aktuelles_jahr = (heute or date.today()).year
+    if not pfad.exists():
+        return []
+    try:
+        daten = json.loads(pfad.read_text(encoding="utf-8"))
+        if daten.get("jahr") != aktuelles_jahr:
+            return []
+        geoeffnet = daten.get("geoeffnet", [])
+        return sorted({int(t) for t in geoeffnet if 1 <= int(t) <= 24})
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        return []
+
+
+def speichere_fortschritt(
+    geoeffnet: list[int], pfad: Path = FORTSCHRITT_DATEI, heute: date | None = None
+) -> None:
+    """Speichert geöffnete Türchen persistent in JSON."""
+    aktuelles_jahr = (heute or date.today()).year
+    daten = {"jahr": aktuelles_jahr, "geoeffnet": sorted(set(geoeffnet))}
+    try:
+        pfad.write_text(json.dumps(daten, indent=2), encoding="utf-8")
+    except OSError as err:
+        print(f"Hinweis: Fortschritt konnte nicht gespeichert werden: {err}")
+
+
+def get_erlaubter_tag(testmodus: bool = False, heute: date | None = None) -> int:
+    """Bestimmt, bis zu welchem Tag Türchen geöffnet werden dürfen."""
+    if testmodus:
+        return 24
+    stichtag = heute or date.today()
+    return min(24, stichtag.day) if stichtag.month == 12 else 0
+
+
+def zeige_countdown(heute: date | None = None) -> str:
+    """Gibt eine freundliche Countdown-Meldung bis Heiligabend zurück."""
+    stichtag = heute or date.today()
+    if stichtag.month == 12:
+        if stichtag.day < 24:
+            rest = 24 - stichtag.day
+            tag_wort = "Tag" if rest == 1 else "Tage"
+            return f"⏳ Heute ist der {stichtag.day}. Dezember – noch {rest} {tag_wort} bis Heiligabend!"
+        if stichtag.day == 24:
+            return "🎄 Heute ist Heiligabend! Das 24. Türchen wartet auf dich!"
+        return "✨ Frohe Feiertage! Alle 24 Advents-Türchen sind freigeschaltet."
+    return "📅 Hinweis: Außerhalb des Dezembers – aktiviere 'test', um alle Türchen auszuprobieren."
+
+
+def zeige_kalender_gitter(
+    geoeffnet: list[int],
+    testmodus: bool = False,
+    heute: date | None = None,
+) -> None:
+    """Zeichnet eine übersichtliche 4x6-Statusansicht aller 24 Türchen."""
+    stichtag = heute or date.today()
+    erlaubter_tag = get_erlaubter_tag(testmodus=testmodus, heute=stichtag)
+    heute_tag = stichtag.day if stichtag.month == 12 else 0
+
+    print("\n+------------------------------------------------------+")
+    print("|              ADVENTSKALENDER 1 - 24                  |")
+    print("+------------------------------------------------------+")
+
+    for reihe in range(4):
+        zeile_teile = []
+        for spalte in range(6):
+            tag = reihe * 6 + spalte + 1
+            if tag in geoeffnet:
+                symbol = f"[✔ {tag:02d}]"
+            elif tag == heute_tag and tag <= erlaubter_tag:
+                symbol = f"[★ {tag:02d}]"
+            elif tag <= erlaubter_tag:
+                symbol = f"[○ {tag:02d}]"
+            else:
+                symbol = f"[🔒{tag:02d}]"
+            zeile_teile.append(symbol)
+        print("| " + " ".join(zeile_teile) + " |")
+
+    print("+------------------------------------------------------+")
+    print(f"  ✔ Geöffnet ({len(geoeffnet)}/24)  |  ★ Heute  |  ○ Offen  |  🔒 Gesperrt")
 
 
 def oeffne_tuerchen(
-    tag: int, tueren: dict[str, str], testmodus: bool = False
-) -> None:
+    tag: int,
+    tueren: dict[str, dict[str, str]],
+    geoeffnet: list[int],
+    testmodus: bool = False,
+    heute: date | None = None,
+    fortschritt_pfad: Path = FORTSCHRITT_DATEI,
+    interaktiv: bool = True,
+) -> bool:
+    """Öffnet ein Türchen, zeigt Inhalt/ASCII/Rätsel und aktualisiert den Fortschritt."""
     if not 1 <= tag <= 24:
         print("Bitte eine Zahl zwischen 1 und 24 eingeben.")
-        return
+        return False
 
-    heute = date.today()
-    erlaubter_tag = 24 if testmodus else (heute.day if heute.month == 12 else 0)
-
+    erlaubter_tag = get_erlaubter_tag(testmodus=testmodus, heute=heute)
     if tag > erlaubter_tag:
-        print(f"Türchen {tag} ist noch verschlossen. Geduld!")
-        return
+        print(f"🔒 Türchen {tag} ist noch verschlossen. Geduld!")
+        return False
 
-    if tag == erlaubter_tag:
-        print("Das Türchen ist für heute offen!")
+    neu_geoeffnet = tag not in geoeffnet
+    if neu_geoeffnet:
+        geoeffnet.append(tag)
+        geoeffnet.sort()
+        speichere_fortschritt(geoeffnet, pfad=fortschritt_pfad, heute=heute)
+        if interaktiv:
+            spiele_glockensound()
 
-    print(f"\n--- Türchen {tag} ---")
-    print(tueren.get(str(tag), "Kein Inhalt hinterlegt."))
+    if tag == erlaubter_tag and not testmodus:
+        print("🎉 Das Türchen für heute ist offen!")
+
+    eintrag = tueren.get(str(tag), {"titel": f"Türchen {tag}", "text": "Kein Inhalt hinterlegt."})
+    titel = eintrag.get("titel", f"Türchen {tag}")
+    text = eintrag.get("text", "")
+
+    print(f"\n=== Türchen {tag}: {titel} ===")
+    print(text)
+
+    if "frage" in eintrag and interaktiv:
+        print(f"\n❓ Rätsel: {eintrag['frage']}")
+        input("Deine Antwort (Enter zum Auflösen): ")
+        print(f"💡 Lösung: {eintrag.get('antwort', 'Überraschung!')}")
 
     motiv = ASCII_MOTIVE.get(tag)
     if motiv:
         print()
         print(motiv)
 
+    if tag == 24 and interaktiv:
+        print("\n🎬 Erstelle dein animiertes Weihnachts-Abschlussvideo...")
+        erstelle_abschluss_mp4(geoeffnet_anzahl=len(geoeffnet))
 
-def play_kalendar(pfad: Path = DATEI) -> None:
+    return True
+
+
+def play_kalendar(
+    pfad: Path = DATEI,
+    fortschritt_pfad: Path = FORTSCHRITT_DATEI,
+) -> None:
     print(ASCII_SDCII)
     tueren = lade_tueren(pfad)
+    geoeffnet = lade_fortschritt(pfad=fortschritt_pfad)
     testmodus = False
 
+    print(zeige_countdown())
+
     while True:
+        zeige_kalender_gitter(geoeffnet, testmodus=testmodus)
         modus_hinweis = " [TESTMODUS AN]" if testmodus else ""
         auswahl = (
             input(
-                f"\nWelches Türchen (1–24) öffnen? ('test' umschalten, 'q' beenden){modus_hinweis}: "
+                f"\nTürchen (1–24), 'test', 'video', 'bild' oder 'q' (Beenden){modus_hinweis}: "
             )
             .strip()
             .lower()
         )
 
         if auswahl == "q":
-            erstelle_abschluss_mp4()
+            print("Bis morgen beim nächsten Türchen! Frohe Adventszeit!")
             break
 
         if auswahl == "test":
@@ -107,12 +370,29 @@ def play_kalendar(pfad: Path = DATEI) -> None:
             print(f"Testmodus {status}.")
             continue
 
+        if auswahl == "video":
+            print("🎬 Rendere animiertes Schneefall-Abschlussvideo...")
+            erstelle_abschluss_mp4(geoeffnet_anzahl=len(geoeffnet))
+            continue
+
+        if auswahl == "bild":
+            abschlussbild(geoeffnet_anzahl=len(geoeffnet))
+            continue
+
         try:
             tag = int(auswahl)
         except ValueError:
             print("Ungültige Eingabe.")
             continue
 
-        oeffne_tuerchen(tag, tueren, testmodus=testmodus)
+        oeffne_tuerchen(
+            tag,
+            tueren,
+            geoeffnet,
+            testmodus=testmodus,
+            fortschritt_pfad=fortschritt_pfad,
+        )
 
 
+if __name__ == "__main__":
+    play_kalendar()
