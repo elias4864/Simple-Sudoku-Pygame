@@ -23,21 +23,36 @@ MIN_PLAY_WIDTH = 160
 MIN_PLAY_HEIGHT = 120
 EDGE_PENALTY_COOLDOWN_MS = 1000
 
+BASE_DIR = Path(__file__).resolve().parents[2]
 GAMEOVER_SOUND_PATH = Path(__file__).resolve().parent / "universfield-game-over-deep-male-voice-clip-352695.mp3"
-GIF_PATH = Path(__file__).resolve().parents[2] / "Game Over.gif"
+GIF_PATH = BASE_DIR / "Game Over.gif"
+WIN_IMAGE_PATH = BASE_DIR / "Win2.gif"
 
 
 def find_gameover_sound() -> Path:
-    base_dir = Path(__file__).resolve().parents[2]  # C:\Users\elias\Sudoku
     direct = Path(__file__).resolve().parent / "universfield-game-over-deep-male-voice-clip-352695.mp3"
     if direct.exists():
         return direct
 
-    matches = list(base_dir.rglob("*game-over*.mp3")) + list(base_dir.rglob("*gameover*.mp3"))
+    matches = list(BASE_DIR.rglob("*game-over*.mp3")) + list(BASE_DIR.rglob("*gameover*.mp3"))
     return matches[0] if matches else direct
 
 
 GAMEOVER_SOUND_PATH = find_gameover_sound()
+
+
+def load_win_image(path: Path, size: tuple[int, int] = (220, 140)):
+    """Lädt das Gewinn-Bild als skaliertes Pygame-Surface."""
+    if not path.exists():
+        print(f"Hinweis: Keine Win-Bilddatei unter {path} gefunden.")
+        return None
+    try:
+        img = pygame.image.load(str(path)).convert_alpha()
+        print(f"Erfolg: Win-Bild geladen ({path.name})")
+        return pygame.transform.smoothscale(img, size)
+    except pygame.error as err:
+        print(f"Fehler beim Laden des Win-Bildes {path}: {err}")
+        return None
 
 
 def load_gif_frames(path: Path, size: tuple[int, int] | None = None):
@@ -69,7 +84,6 @@ def load_gif_frames(path: Path, size: tuple[int, int] | None = None):
         print(f"Fehler beim Laden des GIFs {path}: {err}")
         return []
 
-#Punkte werden jedesmal kleiner udn schrumpfen
 
 def get_shrink_steps(score: int) -> int:
     return max(0, score // POINTS_PER_SHRINK)
@@ -89,7 +103,6 @@ def get_play_bounds(score: int):
     right = max(left + CELL_SIZE, WIDTH - left)
     bottom = max(top + CELL_SIZE, HEIGHT - top)
     return left, top, right, bottom
-
 
 
 def is_pos_near_edge(pos, bounds, margin_cells: int = 2) -> bool:
@@ -118,7 +131,7 @@ def create_food(snake, bounds):
 
 
 def ensure_food_in_bounds(food, snake, bounds):
-    """Stellt sicher, dass das Futter immer auf einem gültigen freien Feld im Bereich liegt. nicht irgendwo ausserhalb des Grids"""
+    """Stellt sicher, dass das Futter immer auf einem gültigen freien Feld im Bereich liegt."""
     left, top, right, bottom = bounds
     if (
         food is None
@@ -176,6 +189,7 @@ def play_snake():
     pygame.display.set_caption("Snake Game")
     print("Welcome to the Snake Game!")
 
+    win_image = load_win_image(WIN_IMAGE_PATH, size=(220, 140))
     gif_frames = load_gif_frames(GIF_PATH, size=(120, 120))
     gif_index = 0
     gif_timer_ms = 0
@@ -241,14 +255,12 @@ def play_snake():
 
             ate_food = food is not None and new_head == food
             if ate_food:
-                # Bonus-Punkt (+2 statt +1), wenn Futter nah am Rand lag
                 bonus = 2 if is_pos_near_edge(food, bounds, margin_cells=2) else 1
                 score += bonus
 
                 bounds = get_play_bounds(score)
                 left, top, right, bottom = bounds
 
-                # Falls Schlangenteile durch Schrumpfen außerhalb liegen, abschneiden
                 snake = [
                     seg
                     for seg in snake
@@ -294,14 +306,12 @@ def play_snake():
                 pygame.mixer.music.play()
             gameover_sound_played = True
 
-        # Blink-Timer für bevorstehende Verengung (1 Punkt vor nächstem Shrink)
         upcoming_shrink = (score + 1) % POINTS_PER_SHRINK == 0 and game_over is None
         if upcoming_shrink:
             blink_timer_ms = (blink_timer_ms + dt_ms) % 600
         else:
             blink_timer_ms = 0
 
-        # Zeichnen
         screen.fill(BORDER_COLOR)
         pygame.draw.rect(
             screen,
@@ -309,7 +319,6 @@ def play_snake():
             (left, top, right - left, bottom - top),
         )
 
-        # Blinkender Rand-Puffer kurz vor dem nächsten Schrumpfen
         if upcoming_shrink and blink_timer_ms < 300:
             pygame.draw.rect(
                 screen,
@@ -318,7 +327,6 @@ def play_snake():
                 width=CELL_SIZE,
             )
 
-        # Warnrahmen bei Randnähe der Schlange
         if game_over is None and near_edge:
             pygame.draw.rect(
                 screen,
@@ -335,7 +343,6 @@ def play_snake():
                 (segment[0], segment[1], CELL_SIZE, CELL_SIZE),
             )
 
-        #Bonus wenn genug nahe am Rand
         if food is not None:
             food_is_bonus = is_pos_near_edge(food, bounds, margin_cells=2)
             food_color = ORANGE if food_is_bonus else RED
@@ -363,12 +370,18 @@ def play_snake():
 
             screen.blit(
                 message_text,
-                message_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 55)),
+                message_text.get_rect(center=(WIDTH // 2, 75)),
             )
             screen.blit(
                 restart_text,
-                restart_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 20)),
+                restart_text.get_rect(center=(WIDTH // 2, 110)),
             )
+
+            if game_over == "won" and win_image is not None:
+                screen.blit(
+                    win_image,
+                    win_image.get_rect(center=(WIDTH // 2, 235)),
+                )
 
             if game_over == "lost" and gif_frames:
                 gif_timer_ms += dt_ms
@@ -380,7 +393,7 @@ def play_snake():
                 current_surface, _ = gif_frames[gif_index]
                 screen.blit(
                     current_surface,
-                    current_surface.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 65)),
+                    current_surface.get_rect(center=(WIDTH // 2, 235)),
                 )
 
         pygame.display.flip()
