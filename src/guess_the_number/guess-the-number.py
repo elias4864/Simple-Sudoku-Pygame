@@ -3,10 +3,31 @@ import random
 import pygame
 
 WIDTH, HEIGHT = 600, 400
-MAX_WRONG_GUESSES = 2
+MAX_WRONG_GUESSES = 4
 BASE_DIR = Path(__file__).resolve().parents[2]
 WIN_IMAGE_PATH = BASE_DIR / "Win.jpg"
 LOST_IMAGE_PATH = BASE_DIR / "Lost.jpg"
+
+
+def find_win_sound() -> Path:
+    direct = Path(__file__).resolve().parent / "emand_edroff-victory-bell-success-fanfare-576275.mp3"
+    if direct.exists():
+        return direct
+
+    matches = list(BASE_DIR.rglob("*victory-bell*.mp3")) + list(BASE_DIR.rglob("*win*.mp3"))
+    return matches[0] if matches else direct
+
+def find_gameover_sound() -> Path:
+    direct = Path(__file__).resolve().parent / "koiroylers-game-over-voice-355993.mp3"
+    if direct.exists():
+        return direct
+
+    matches = list(BASE_DIR.rglob("*game-over*.mp3")) + list(BASE_DIR.rglob("*gameover*.mp3"))
+    return matches[0] if matches else direct
+
+
+WIN_SOUND_PATH = find_win_sound()
+GAMEOVER_SOUND_PATH = find_gameover_sound()
 
 
 def new_round():
@@ -34,6 +55,34 @@ def _load_lost_image():
         return None
 
 
+def _ensure_mixer() -> bool:
+    if pygame.mixer.get_init() is not None:
+        return True
+    try:
+        pygame.mixer.init()
+        return True
+    except pygame.error:
+        return False
+
+
+def _load_win_sound():
+    if not WIN_SOUND_PATH.exists() or not _ensure_mixer():
+        return None
+    try:
+        return pygame.mixer.Sound(str(WIN_SOUND_PATH))
+    except pygame.error:
+        return None
+
+
+def _load_gameover_sound():
+    if not GAMEOVER_SOUND_PATH.exists() or not _ensure_mixer():
+        return None
+    try:
+        return pygame.mixer.Sound(str(GAMEOVER_SOUND_PATH))
+    except pygame.error:
+        return None
+
+
 def play_guess_the_number():
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -42,6 +91,8 @@ def play_guess_the_number():
 
     win_img = _load_win_image()
     lost_img = _load_lost_image()
+    win_sound = _load_win_sound()
+    gameover_sound = _load_gameover_sound()
     font = pygame.font.SysFont(None, 36)
     small_font = pygame.font.SysFont(None, 24)
     clock = pygame.time.Clock()
@@ -72,6 +123,8 @@ def play_guess_the_number():
                                 result_image = win_img
                                 game_over = True
                                 status_msg = "Correct! Press R to play again"
+                                if win_sound is not None:
+                                    win_sound.play()
                             else:
                                 wrong_guesses += 1
                                 guess_text = ""
@@ -79,6 +132,8 @@ def play_guess_the_number():
                                     result_image = lost_img
                                     game_over = True
                                     status_msg = f"Out of tries! Number was {secret}. Press R"
+                                    if gameover_sound is not None:
+                                        gameover_sound.play()
                                 elif guess < secret:
                                     status_msg = "Too low! 1 try left"
                                 else:

@@ -37,7 +37,6 @@ def find_gameover_sound() -> Path:
     matches = list(BASE_DIR.rglob("*game-over*.mp3")) + list(BASE_DIR.rglob("*gameover*.mp3"))
     return matches[0] if matches else direct
 
-
 GAMEOVER_SOUND_PATH = find_gameover_sound()
 
 

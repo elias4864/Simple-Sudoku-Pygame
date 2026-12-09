@@ -22,6 +22,7 @@ WIN_IMAGE_PATH = BASE_DIR / "Win.jpg"
 LOST_IMAGE_PATH =BASE_DIR / "Lost.jpg"
 
 
+
 class Striker:
     def __init__(self, posx, posy, width, height, speed, color):
         self.posx = posx
@@ -187,6 +188,8 @@ def draw_lost_screen(screen: pygame.Surface, lost_img: pygame.Surface | None) ->
     if lost_img is not None:
         rect = lost_img.get_rect(center=screen.get_rect().center)
         screen.blit(lost_img, rect)
+
+
 
 
 
