@@ -1,14 +1,21 @@
 from pathlib import Path
+import random
 import pygame
 
 WIDTH, HEIGHT = 900, 600
 TARGET_SCORE = 5
 FPS = 30
 
+BASE_BALL_SPEED = 7.0
+MAX_BALL_SPEED = 13.0
+SPEED_INCREMENT = 0.35
+
 BLACK = (0, 0, 0)
 WHITE = (255, 255, 255)
 GREEN = (0, 255, 0)
 CYAN = (0, 200, 255)
+YELLOW = (255, 215, 0)
+GRAY = (60, 60, 70)
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 WIN_IMAGE_PATH = BASE_DIR / "Win.jpg"
@@ -19,13 +26,46 @@ class Striker:
         self.posx = posx
         self.posy = posy
         self.width = width
+        self.base_height = height
         self.height = height
+        self.base_speed = speed
         self.speed = speed
         self.color = color
         self.geekRect = pygame.Rect(posx, posy, width, height)
+        self.boost_timer_ms = 0
+        self.active_buff = None
+
+    def apply_buff(self, buff_type: str, duration_ms: int = 5000):
+        self.reset_buff()
+        self.active_buff = buff_type
+        self.boost_timer_ms = duration_ms
+        if buff_type == "speed":
+            self.speed = self.base_speed * 1.45
+        elif buff_type == "big":
+            center_y = self.posy + self.height / 2
+            self.height = int(self.base_height * 1.5)
+            self.posy = max(0, min(HEIGHT - self.height, center_y - self.height / 2))
+            self.geekRect = pygame.Rect(self.posx, self.posy, self.width, self.height)
+
+    def reset_buff(self):
+        center_y = self.posy + self.height / 2
+        self.active_buff = None
+        self.boost_timer_ms = 0
+        self.speed = self.base_speed
+        self.height = self.base_height
+        self.posy = max(0, min(HEIGHT - self.height, center_y - self.height / 2))
+        self.geekRect = pygame.Rect(self.posx, self.posy, self.width, self.height)
+
+    def tick_buff(self, dt_ms: int):
+        if self.active_buff is not None:
+            self.boost_timer_ms -= dt_ms
+            if self.boost_timer_ms <= 0:
+                self.reset_buff()
 
     def display(self, screen):
-        pygame.draw.rect(screen, self.color, self.geekRect)
+        pygame.draw.rect(screen, self.color, self.geekRect, border_radius=3)
+        if self.active_buff is not None:
+            pygame.draw.rect(screen, YELLOW, self.geekRect, width=2, border_radius=3)
 
     def update(self, yFac):
         self.posy += self.speed * yFac
@@ -49,13 +89,14 @@ class Striker:
 
 class Ball:
     def __init__(self, posx, posy, radius, speed, color):
-        self.posx = posx
-        self.posy = posy
+        self.posx = float(posx)
+        self.posy = float(posy)
         self.radius = radius
-        self.speed = speed
+        self.base_speed = float(speed)
+        self.speed = float(speed)
         self.color = color
-        self.xFac = 1
-        self.yFac = -1
+        self.xFac = 1.0
+        self.yFac = -1.0
         self.firstTime = 1
 
     def display(self, screen):
@@ -65,7 +106,11 @@ class Ball:
         self.posx += self.speed * self.xFac
         self.posy += self.speed * self.yFac
 
-        if self.posy <= 0 or self.posy >= HEIGHT:
+        if self.posy - self.radius <= 0:
+            self.posy = self.radius
+            self.yFac *= -1
+        elif self.posy + self.radius >= HEIGHT:
+            self.posy = HEIGHT - self.radius
             self.yFac *= -1
 
         if self.posx <= 0 and self.firstTime:
@@ -78,13 +123,22 @@ class Ball:
             return 0
 
     def reset(self):
-        self.posx = WIDTH // 2
-        self.posy = HEIGHT // 2
+        self.posx = float(WIDTH // 2)
+        self.posy = float(HEIGHT // 2)
+        self.speed = self.base_speed
         self.xFac *= -1
+        self.yFac = random.choice([-1.0, 1.0]) * random.uniform(0.7, 1.1)
         self.firstTime = 1
 
-    def hit(self):
+    def hit(self, striker: Striker | None = None):
         self.xFac *= -1
+        self.speed = min(MAX_BALL_SPEED, self.speed + SPEED_INCREMENT)
+
+        if striker is not None and striker.height > 0:
+            rel_offset = ((self.posy - striker.posy) / striker.height) - 0.5
+            self.yFac = max(-1.4, min(1.4, self.yFac + rel_offset * 0.9))
+            if abs(self.yFac) < 0.35:
+                self.yFac = 0.35 if self.yFac >= 0 else -0.35
 
     def getRect(self):
         return pygame.Rect(
@@ -93,6 +147,19 @@ class Ball:
             self.radius * 2,
             self.radius * 2,
         )
+
+
+class PowerUp:
+    def __init__(self, x: int, y: int, kind: str):
+        self.kind = kind  # "speed" oder "big"
+        self.radius = 12
+        self.rect = pygame.Rect(x - self.radius, y - self.radius, self.radius * 2, self.radius * 2)
+
+    def display(self, screen, font):
+        pygame.draw.circle(screen, YELLOW, self.rect.center, self.radius)
+        label = "S" if self.kind == "speed" else "B"
+        txt = font.render(label, True, BLACK)
+        screen.blit(txt, txt.get_rect(center=self.rect.center))
 
 
 def _load_win_image():
@@ -105,12 +172,18 @@ def _load_win_image():
         return None
 
 
+def _draw_center_line(screen):
+    for y in range(45, HEIGHT - 20, 24):
+        pygame.draw.rect(screen, GRAY, (WIDTH // 2 - 2, y, 4, 12))
+
+
 def play_pong():
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Pong - 4 Geeks")
 
     font20 = pygame.font.Font("freesansbold.ttf", 20)
+    small_font = pygame.font.Font("freesansbold.ttf", 14)
     win_image = _load_win_image()
     clock = pygame.time.Clock()
 
@@ -119,8 +192,9 @@ def play_pong():
     geek1 = Striker(20, 0, 10, 100, 10, GREEN)
     geek2 = Striker(WIDTH - 30, 0, 10, 100, 10, GREEN)
     geek3 = Striker(WIDTH // 2 - 5, HEIGHT // 2 - 50, 10, 100, 10, CYAN)
-    ball = Ball(WIDTH // 2, HEIGHT // 2, 7, 7, WHITE)
+    ball = Ball(WIDTH // 2, HEIGHT // 2, 7, BASE_BALL_SPEED, WHITE)
 
+    geeks_by_id = {1: geek1, 2: geek2, 3: geek3}
     listOfGeeks = [geek1, geek2, geek3]
 
     geek1Score, geek2Score, geek3Score = 0, 0, 0
@@ -128,7 +202,12 @@ def play_pong():
     lastTouch = None
     winner_text = None
 
+    powerup: PowerUp | None = None
+    powerup_spawn_timer_ms = 0
+    POWERUP_INTERVAL_MS = 7000
+
     while running:
+        dt_ms = clock.tick(FPS)
         screen.fill(BLACK)
 
         for event in pygame.event.get():
@@ -154,6 +233,10 @@ def play_pong():
                     geek1Score, geek2Score, geek3Score = 0, 0, 0
                     lastTouch = None
                     winner_text = None
+                    powerup = None
+                    powerup_spawn_timer_ms = 0
+                    for g in listOfGeeks:
+                        g.reset_buff()
                     ball.reset()
 
             if event.type == pygame.KEYUP:
@@ -168,10 +251,31 @@ def play_pong():
             break
 
         if winner_text is None:
+            _draw_center_line(screen)
+
+            for g in listOfGeeks:
+                g.tick_buff(dt_ms)
+
+            # Power-Up regelmäßig im mittleren Bereich spawnen
+            if powerup is None:
+                powerup_spawn_timer_ms += dt_ms
+                if powerup_spawn_timer_ms >= POWERUP_INTERVAL_MS:
+                    powerup_spawn_timer_ms = 0
+                    px = random.randint(160, WIDTH - 160)
+                    py = random.randint(80, HEIGHT - 80)
+                    kind = random.choice(["speed", "big"])
+                    powerup = PowerUp(px, py, kind)
+
             for idx, geek in enumerate(listOfGeeks, start=1):
                 if ball.getRect().colliderect(geek.getRect()):
-                    ball.hit()
+                    ball.hit(geek)
                     lastTouch = idx
+
+            # Einsammeln des Power-Ups durch den Ball
+            if powerup is not None and ball.getRect().colliderect(powerup.rect):
+                if lastTouch in geeks_by_id:
+                    geeks_by_id[lastTouch].apply_buff(powerup.kind, duration_ms=5000)
+                powerup = None
 
             geek1.update(geek1YFac)
             geek2.update(geek2YFac)
@@ -198,10 +302,20 @@ def play_pong():
             elif geek3Score >= TARGET_SCORE:
                 winner_text = "Geek_3 gewinnt!"
 
+            if powerup is not None:
+                powerup.display(screen, small_font)
+
             geek1.display(screen)
             geek2.display(screen)
             geek3.display(screen)
             ball.display(screen)
+
+            info_txt = small_font.render(
+                f"Ball: {ball.speed:.1f}  |  Power-Ups: [S] Speed, [B] Groß",
+                True,
+                WHITE,
+            )
+            screen.blit(info_txt, (WIDTH // 2 - info_txt.get_width() // 2, HEIGHT - 24))
         else:
             if win_image is not None:
                 img_rect = win_image.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 20))
@@ -216,7 +330,6 @@ def play_pong():
         geek2.displayScore(screen, font20, "Geek_2 : ", geek2Score, WIDTH - 110, 20, WHITE)
 
         pygame.display.update()
-        clock.tick(FPS)
 
     pygame.quit()
 
