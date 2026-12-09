@@ -2,7 +2,8 @@ games = {
     "Black White Games":{
         "1.Black Jack",
         "2.Rock, Paper and Scissors",
-        "3.Advent calendar"
+        "3.Advent calendar",
+        "4. Tic Tac Toe"
     },
 
     "Color Games":{

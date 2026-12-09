@@ -2,16 +2,16 @@ from pathlib import Path
 import time
 
 import pygame
-from pong.ponggame import WIDTH, HEIGHT
+
 BASE_DIR = Path(__file__).resolve().parent
 ROOT_DIR = BASE_DIR.parent.parent
+
 RESET = "\033[0m"
 CYAN = "\033[96m"
 YELLOW = "\033[93m"
 GREEN = "\033[92m"
 RED = "\033[91m"
 BOLD = "\033[1m"
-
 
 # Rectangle Cell for Tic Tac Toe
 RECT = (
@@ -22,58 +22,6 @@ RECT = (
 
 WIN_IMAGE_PATH = BASE_DIR / "Win.jpg"
 LOST_IMAGE_PATH = BASE_DIR / "Lost.jpg"
-
-
-def find_win_sound() -> Path:
-    direct = Path(__file__).resolve().parent / "emand_edroff-victory-bell-success-fanfare-576275.mp3"
-    if direct.exists():
-        return direct
-
-    matches = list(BASE_DIR.rglob("*victory-bell*.mp3")) + list(BASE_DIR.rglob("*win*.mp3"))
-    return matches[0] if matches else direct
-
-
-def find_gameover_sound() -> Path:
-    direct = Path(__file__).resolve().parent / "koiroylers-game-over-voice-355993.mp3"
-    if direct.exists():
-        return direct
-
-    matches = list(BASE_DIR.rglob("*game-over*.mp3")) + list(BASE_DIR.rglob("*gameover*.mp3"))
-    return matches[0] if matches else direct
-
-
-def find_tie_sound() -> Path:
-    direct = Path(__file__).resolve().parent / "chisper-gentle-reminder-chime-638363.mp3"
-    if direct.exists():
-        return direct
-
-    matches = list(BASE_DIR.rglob("*chime*.mp3")) + list(BASE_DIR.rglob("*reminder*.mp3"))
-    return matches[0] if matches else find_win_sound()
-
-
-WIN_SOUND_PATH = find_win_sound()
-GAMEOVER_SOUND_PATH = find_gameover_sound()
-TIE_SOUND_PATH = find_tie_sound()
-
-
-def _load_win_image():
-    if not WIN_IMAGE_PATH.exists():
-        return None
-    try:
-        img = pygame.image.load(str(WIN_IMAGE_PATH)).convert()
-        return pygame.transform.scale(img, (WIDTH, HEIGHT))
-    except pygame.error:
-        return None
-
-
-def _load_lost_image():
-    if not LOST_IMAGE_PATH.exists():
-        return None
-    try:
-        img = pygame.image.load(str(LOST_IMAGE_PATH)).convert()
-        return pygame.transform.scale(img, (WIDTH, HEIGHT))
-    except pygame.error:
-        return None
 
 
 def _find_sound(filename: str, fallback_patterns: list[str]) -> Path:
@@ -115,6 +63,69 @@ WIN_SOUND_PATH = find_win_sound()
 GAMEOVER_SOUND_PATH = find_gameover_sound()
 TIE_SOUND_PATH = find_tie_sound()
 
+
+def _load_win_image():
+    if not WIN_IMAGE_PATH.exists():
+        return None
+    try:
+        img = pygame.image.load(str(WIN_IMAGE_PATH)).convert()
+        return pygame.transform.scale(img, (WIDTH, HEIGHT))
+    except pygame.error:
+        return None
+
+
+def _load_lost_image():
+    if not LOST_IMAGE_PATH.exists():
+        return None
+    try:
+        img = pygame.image.load(str(LOST_IMAGE_PATH)).convert()
+        return pygame.transform.scale(img, (WIDTH, HEIGHT))
+    except pygame.error:
+        return None
+
+
+
+def _ensure_mixer() -> bool:
+    if pygame.mixer.get_init() is not None:
+        return True
+    try:
+        pygame.init()
+        pygame.mixer.init()
+        return pygame.mixer.get_init() is not None
+    except pygame.error as err:
+        print(f"{RED}[Sound] Mixer-Init fehlgeschlagen: {err}{RESET}")
+        return False
+
+def _play_sound_file(path: Path | None, label: str = "Sound", volume: float = 0.7) -> None:
+    if path is None:
+        return
+    if not path.exists():
+        print(f"{YELLOW}[Sound] {label}-Datei nicht gefunden: {path}{RESET}")
+        return
+    if not _ensure_mixer():
+        return
+
+    # 1. Versuch über Sound-Objekt
+    try:
+        sound = pygame.mixer.Sound(str(path))
+        sound.set_volume(volume)
+        channel = sound.play()
+        if channel is not None:
+            while channel.get_busy():
+                time.sleep(0.05)
+            return
+    except pygame.error:
+        pass
+
+    # 2. Fallback über pygame.mixer.music
+    try:
+        pygame.mixer.music.load(str(path))
+        pygame.mixer.music.set_volume(volume)
+        pygame.mixer.music.play()
+        while pygame.mixer.music.get_busy():
+            time.sleep(0.05)
+    except pygame.error as err:
+        print(f"{RED}[Sound] Konnte {label} nicht abspielen ({path.name}): {err}{RESET}")
 
 def _ensure_mixer() -> bool:
     if pygame.mixer.get_init() is not None:
