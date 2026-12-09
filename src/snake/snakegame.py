@@ -6,15 +6,22 @@ import pygame
 WIDTH = 600
 HEIGHT = 400
 CELL_SIZE = 20
-FPS = 10
+BASE_FPS = 10
+MAX_FPS = 18
 
 BLACK = (18, 18, 18)
 WHITE = (255, 255, 255)
 GREEN = (70, 200, 90)
 YELLOW = (240, 200, 60)
+ORANGE = (255, 145, 40)
 RED = (230, 60, 70)
+BORDER_COLOR = (75, 75, 85)
 
-EDGE_PENALTY_COOLDOWN_MS = 1000  # Alle 1 Sekunde in Randnähe -1 Punkt
+POINTS_PER_SHRINK = 2          # Alle 2 Punkte schrumpft der Bereich
+SHRINK_STEP = CELL_SIZE        # Um 1 Zelle pro Seite nach innen
+MIN_PLAY_WIDTH = 160
+MIN_PLAY_HEIGHT = 120
+EDGE_PENALTY_COOLDOWN_MS = 1000
 
 GAMEOVER_SOUND_PATH = Path(__file__).resolve().parent / "gameover.wav"
 GIF_PATH = Path(__file__).resolve().parents[2] / "Game Over.gif"
@@ -49,26 +56,79 @@ def load_gif_frames(path: Path, size: tuple[int, int] | None = None):
         print(f"Fehler beim Laden des GIFs {path}: {err}")
         return []
 
+#Punkte werden jedesmal kleiner udn schrumpfen
 
-def create_food(snake):
+def get_shrink_steps(score: int) -> int:
+    return max(0, score // POINTS_PER_SHRINK)
+
+
+def get_play_bounds(score: int):
+    """Gibt (left, top, right, bottom) des aktuellen aktiven Spielbereichs zurück."""
+    steps = get_shrink_steps(score)
+    max_shrink_x = max(0, (WIDTH - MIN_PLAY_WIDTH) // 2)
+    max_shrink_y = max(0, (HEIGHT - MIN_PLAY_HEIGHT) // 2)
+
+    shrink_x = min(steps * SHRINK_STEP, max_shrink_x)
+    shrink_y = min(steps * SHRINK_STEP, max_shrink_y)
+
+    left = (shrink_x // CELL_SIZE) * CELL_SIZE
+    top = (shrink_y // CELL_SIZE) * CELL_SIZE
+    right = max(left + CELL_SIZE, WIDTH - left)
+    bottom = max(top + CELL_SIZE, HEIGHT - top)
+    return left, top, right, bottom
+
+
+
+def is_pos_near_edge(pos, bounds, margin_cells: int = 2) -> bool:
+    """Prüft, ob eine Zelle innerhalb der letzten margin_cells zum aktuellen Rand liegt."""
+    if pos is None:
+        return False
+    left, top, right, bottom = bounds
+    margin = margin_cells * CELL_SIZE
+    return (
+        pos[0] < left + margin
+        or pos[0] >= right - margin
+        or pos[1] < top + margin
+        or pos[1] >= bottom - margin
+    )
+
+
+def create_food(snake, bounds):
+    left, top, right, bottom = bounds
     free_cells = [
         [x, y]
-        for x in range(0, WIDTH, CELL_SIZE)
-        for y in range(0, HEIGHT, CELL_SIZE)
+        for x in range(left, right, CELL_SIZE)
+        for y in range(top, bottom, CELL_SIZE)
         if [x, y] not in snake
     ]
     return random.choice(free_cells) if free_cells else None
 
 
+def ensure_food_in_bounds(food, snake, bounds):
+    """Stellt sicher, dass das Futter immer auf einem gültigen freien Feld im Bereich liegt. nicht irgendwo ausserhalb des Grids"""
+    left, top, right, bottom = bounds
+    if (
+        food is None
+        or food in snake
+        or food[0] < left
+        or food[0] >= right
+        or food[1] < top
+        or food[1] >= bottom
+    ):
+        return create_food(snake, bounds)
+    return food
+
+
 def reset_game():
     snake = [
-        [120, 100],
-        [100, 100],
-        [80, 100],
+        [200, 200],
+        [180, 200],
+        [160, 200],
     ]
     direction = (CELL_SIZE, 0)
-    food = create_food(snake)
     score = 0
+    bounds = get_play_bounds(score)
+    food = create_food(snake, bounds)
     game_over = None
     return snake, direction, food, score, game_over
 
@@ -103,11 +163,14 @@ def play_snake():
     snake, direction, food, score, game_over = reset_game()
     gameover_sound_played = False
     penalty_timer_ms = 0
+    blink_timer_ms = 0
     near_edge = False
     running = True
 
     while running:
-        dt_ms = clock.tick(FPS)
+        steps = get_shrink_steps(score)
+        current_fps = min(MAX_FPS, BASE_FPS + steps)
+        dt_ms = clock.tick(current_fps)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -121,6 +184,7 @@ def play_snake():
                     snake, direction, food, score, game_over = reset_game()
                     gameover_sound_played = False
                     penalty_timer_ms = 0
+                    blink_timer_ms = 0
                     near_edge = False
                     gif_index = 0
                     gif_timer_ms = 0
@@ -138,6 +202,10 @@ def play_snake():
         if not running:
             break
 
+        bounds = get_play_bounds(score)
+        left, top, right, bottom = bounds
+        food = ensure_food_in_bounds(food, snake, bounds)
+
         if game_over is None:
             new_head = [
                 snake[0][0] + direction[0],
@@ -145,34 +213,44 @@ def play_snake():
             ]
             snake.insert(0, new_head)
 
-            if food is not None and new_head == food:
-                score += 1
-                if score >= 10:
+            ate_food = food is not None and new_head == food
+            if ate_food:
+                # Bonus-Punkt (+2 statt +1), wenn Futter nah am Rand lag
+                bonus = 2 if is_pos_near_edge(food, bounds, margin_cells=2) else 1
+                score += bonus
+
+                bounds = get_play_bounds(score)
+                left, top, right, bottom = bounds
+
+                # Falls Schlangenteile durch Schrumpfen außerhalb liegen, abschneiden
+                snake = [
+                    seg
+                    for seg in snake
+                    if left <= seg[0] < right and top <= seg[1] < bottom
+                ]
+
+                if not snake:
+                    game_over = "lost"
+                elif score >= 10:
                     game_over = "won"
                 else:
-                    food = create_food(snake)
+                    food = create_food(snake, bounds)
             else:
                 snake.pop()
 
-            if (
-                new_head[0] < 0
-                or new_head[0] >= WIDTH
-                or new_head[1] < 0
-                or new_head[1] >= HEIGHT
-            ):
-                game_over = "lost"
-            elif new_head in snake[1:]:
-                game_over = "lost"
-
-            # Prüfung auf Randnähe und Bestrafung (nur solange noch im Spiel)
             if game_over is None:
-                near_edge = (
-                    new_head[0] <= 2 * CELL_SIZE
-                    or new_head[0] >= WIDTH - 3 * CELL_SIZE
-                    or new_head[1] <= 2 * CELL_SIZE
-                    or new_head[1] >= HEIGHT - 3 * CELL_SIZE
-                )
+                if (
+                    new_head[0] < left
+                    or new_head[0] >= right
+                    or new_head[1] < top
+                    or new_head[1] >= bottom
+                ):
+                    game_over = "lost"
+                elif new_head in snake[1:]:
+                    game_over = "lost"
 
+            if game_over is None:
+                near_edge = is_pos_near_edge(new_head, bounds, margin_cells=2)
                 if near_edge:
                     penalty_timer_ms += dt_ms
                     if penalty_timer_ms >= EDGE_PENALTY_COOLDOWN_MS:
@@ -188,14 +266,36 @@ def play_snake():
                 gameover_sound.play()
             gameover_sound_played = True
 
-        screen.fill(BLACK)
+        # Blink-Timer für bevorstehende Verengung (1 Punkt vor nächstem Shrink)
+        upcoming_shrink = (score + 1) % POINTS_PER_SHRINK == 0 and game_over is None
+        if upcoming_shrink:
+            blink_timer_ms = (blink_timer_ms + dt_ms) % 600
+        else:
+            blink_timer_ms = 0
 
-        # Visuelle Warnzone am Rand anzeigen, wenn die Schlange zu nah ist
+        # Zeichnen
+        screen.fill(BORDER_COLOR)
+        pygame.draw.rect(
+            screen,
+            BLACK,
+            (left, top, right - left, bottom - top),
+        )
+
+        # Blinkender Rand-Puffer kurz vor dem nächsten Schrumpfen
+        if upcoming_shrink and blink_timer_ms < 300:
+            pygame.draw.rect(
+                screen,
+                ORANGE,
+                (left, top, right - left, bottom - top),
+                width=CELL_SIZE,
+            )
+
+        # Warnrahmen bei Randnähe der Schlange
         if game_over is None and near_edge:
             pygame.draw.rect(
                 screen,
                 YELLOW,
-                (0, 0, WIDTH, HEIGHT),
+                (left, top, right - left, bottom - top),
                 width=3,
             )
 
@@ -207,25 +307,24 @@ def play_snake():
                 (segment[0], segment[1], CELL_SIZE, CELL_SIZE),
             )
 
+        #Bonus wenn genug nahe am Rand
         if food is not None:
+            food_is_bonus = is_pos_near_edge(food, bounds, margin_cells=2)
+            food_color = ORANGE if food_is_bonus else RED
             pygame.draw.rect(
                 screen,
-                RED,
+                food_color,
                 (food[0], food[1], CELL_SIZE, CELL_SIZE),
             )
 
-        score_text = font.render(f"Score: {score}", True, WHITE)
+        score_text = font.render(f"Score: {score}  |  Speed: {current_fps} FPS", True, WHITE)
         screen.blit(score_text, (10, 10))
-
-        if game_over is None and near_edge:
-            warn_text = small_font.render("Too close to edge! -1 pt/s", True, YELLOW)
-            screen.blit(warn_text, (10, 42))
 
         if game_over is not None:
             if game_over == "won":
-                message = "You Win! Score: 10"
+                message = f"You Win! Score: {score}"
             else:
-                message = f"Game Over You Lost(Score:{score})"
+                message = f"Game Over You Lost (Score: {score})"
 
             message_text = message_font.render(message, True, WHITE)
             restart_text = small_font.render(
