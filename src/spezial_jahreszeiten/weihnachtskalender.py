@@ -19,11 +19,19 @@ GLOCKEN_SOUND_PFAD = ROOT_DIR / "emand_edroff-victory-bell-success-fanfare-57627
 TUEREN_VIDEO_ORDNER = ROOT_DIR / "videos"
 
 KALENDER_SOUNDS: list[Path] = [
+    ROOT_DIR / "aicanvas-months-of-the-year-477164.mp3",
+    ROOT_DIR / "alex_jauk-churchbells-advent-mass-449525.mp3",
+    ROOT_DIR / "audiocrudo-christmas-wreaths-426048.mp3",
+    ROOT_DIR / "chisper-gentle-reminder-chime-638363.mp3",
+    ROOT_DIR / "emand_edroff-victory-bell-success-fanfare-576275.mp3",
+    ROOT_DIR / "faespencer-take-a-day-off-184783.mp3",
     ROOT_DIR / "freesound_community-calendar-flip-29550.mp3",
+    ROOT_DIR / "jerryblessed-calendar-page-tearing-off-binding-544883.mp3",
+    ROOT_DIR / "kaazoom-silent-night-serenade-30-sec-edit-christmas-r.mp3",
     ROOT_DIR / "lightningphoto-calendar-opening-126093.mp3",
-    ROOT_DIR / "u_xg7ssi08yr-button-clicks-572422.mp3",
-    ROOT_DIR / "voicebosch-days-of-the-week-178042.mp3",
-    GLOCKEN_SOUND_PFAD,
+    ROOT_DIR / "magiaz-christmas_bells-444620.mp3",
+    ROOT_DIR / "magiaz-sinos-de-natal-440257.mp3",
+    ROOT_DIR / "szaudio-happy-children-logo-263727.mp3",
 ]
 
 STANDARD_TUEREN: dict[str, dict[str, str]] = {
