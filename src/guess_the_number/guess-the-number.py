@@ -3,12 +3,15 @@ import random
 import pygame
 
 WIDTH, HEIGHT = 600, 400
+MAX_WRONG_GUESSES = 2
 BASE_DIR = Path(__file__).resolve().parents[2]
 WIN_IMAGE_PATH = BASE_DIR / "Win.jpg"
+LOST_IMAGE_PATH = BASE_DIR / "Lost.jpg"
 
 
 def new_round():
-    return random.randint(1, 5), "", None, False, "Guess 1-5 and press Enter"
+    # secret, guess_text, result_image, game_over, status_msg, wrong_guesses
+    return random.randint(1, 5), "", None, False, "Guess 1-5 and press Enter", 0
 
 
 def _load_win_image():
@@ -21,6 +24,16 @@ def _load_win_image():
         return None
 
 
+def _load_lost_image():
+    if not LOST_IMAGE_PATH.exists():
+        return None
+    try:
+        img = pygame.image.load(str(LOST_IMAGE_PATH)).convert()
+        return pygame.transform.scale(img, (WIDTH, HEIGHT))
+    except pygame.error:
+        return None
+
+
 def play_guess_the_number():
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -28,11 +41,12 @@ def play_guess_the_number():
     print("Willkommen zum Guess-The-Number Game!")
 
     win_img = _load_win_image()
+    lost_img = _load_lost_image()
     font = pygame.font.SysFont(None, 36)
     small_font = pygame.font.SysFont(None, 24)
     clock = pygame.time.Clock()
 
-    secret, guess_text, result_image, game_over, status_msg = new_round()
+    secret, guess_text, result_image, game_over, status_msg, wrong_guesses = new_round()
     running = True
 
     while running:
@@ -45,7 +59,7 @@ def play_guess_the_number():
                     running = False
 
                 elif game_over and event.key == pygame.K_r:
-                    secret, guess_text, result_image, game_over, status_msg = new_round()
+                    secret, guess_text, result_image, game_over, status_msg, wrong_guesses = new_round()
 
                 elif not game_over:
                     if event.key == pygame.K_RETURN:
@@ -58,12 +72,17 @@ def play_guess_the_number():
                                 result_image = win_img
                                 game_over = True
                                 status_msg = "Correct! Press R to play again"
-                            elif guess < secret:
-                                status_msg = "Too low! Try again"
-                                guess_text = ""
                             else:
-                                status_msg = "Too high! Try again"
+                                wrong_guesses += 1
                                 guess_text = ""
+                                if wrong_guesses >= MAX_WRONG_GUESSES:
+                                    result_image = lost_img
+                                    game_over = True
+                                    status_msg = f"Out of tries! Number was {secret}. Press R"
+                                elif guess < secret:
+                                    status_msg = "Too low! 1 try left"
+                                else:
+                                    status_msg = "Too high! 1 try left"
                         else:
                             status_msg = "Type a number first"
 
@@ -85,8 +104,6 @@ def play_guess_the_number():
             )
             screen.blit(restart_hint, (20, 20))
         else:
-            if game_over:
-                status_msg = "Correct! Press R to play again or Esc for menu"
             prompt = font.render(status_msg, True, (255, 255, 255))
             entry = font.render(guess_text, True, (0, 220, 130))
             prompt_rect = prompt.get_rect(center=(WIDTH // 2, 150))
@@ -98,6 +115,7 @@ def play_guess_the_number():
         clock.tick(60)
 
     pygame.quit()
+    print("Thanks for Playing the guess-the Number Game!")
 
 
 if __name__ == "__main__":
