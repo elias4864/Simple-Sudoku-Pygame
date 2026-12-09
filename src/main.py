@@ -15,6 +15,7 @@ from sudoku.sudoku  import play_sudoku
 from rock_paper_sissirs.rockpapersissors import rock_paper_scissors
 from spezial_jahreszeiten.weihnachtskalender import play_kalendar
 from snake.snakegame  import play_snake
+from tic_tac_toe.tictactoe import play_tictactoe
 
 _GTN_PATH = Path(SRC_DIR) / "guess_the_number" / "guess-the-number.py"
 _GTN_SPEC = importlib.util.spec_from_file_location("guess_the_number_game", _GTN_PATH)
@@ -83,6 +84,12 @@ def main() -> None:
             elif old_choice == "3":
                 print("\n" * 100)
                 play_kalendar()
+            elif old_choice == "4":
+                print("\n" * 100)
+                play_tictactoe()
+
+
+
             else:
                 print("Invalid selection.")
 
