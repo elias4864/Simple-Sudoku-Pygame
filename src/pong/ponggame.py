@@ -19,6 +19,7 @@ GRAY = (60, 60, 70)
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 WIN_IMAGE_PATH = BASE_DIR / "Win.jpg"
+LOST_IMAGE_PATH =BASE_DIR / "Lost.jpg"
 
 
 class Striker:
@@ -171,6 +172,23 @@ def _load_win_image():
     except pygame.error:
         return None
 
+def _load_lost_image() -> pygame.Surface | None:
+    if not LOST_IMAGE_PATH.exists():
+        return None
+    try:
+        return pygame.image.load(str(LOST_IMAGE_PATH)).convert_alpha()
+    except pygame.error as exc:
+        print(f"Failed to load lost image: {exc}")
+        return None
+
+
+def draw_lost_screen(screen: pygame.Surface, lost_img: pygame.Surface | None) -> None:
+    screen.fill((20, 20, 25))
+    if lost_img is not None:
+        rect = lost_img.get_rect(center=screen.get_rect().center)
+        screen.blit(lost_img, rect)
+
+
 
 def _draw_center_line(screen):
     for y in range(45, HEIGHT - 20, 24):
@@ -181,6 +199,7 @@ def play_pong():
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Pong - 4 Geeks")
+    print("Welcome to the Pong Game")
 
     font20 = pygame.font.Font("freesansbold.ttf", 20)
     small_font = pygame.font.Font("freesansbold.ttf", 14)
