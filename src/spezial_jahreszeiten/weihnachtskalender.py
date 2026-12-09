@@ -16,6 +16,15 @@ FORTSCHRITT_DATEI = BASE_DIR / "kalender_fortschritt.json"
 ABSCHLUSS_VIDEO_PFAD = ROOT_DIR / "abschluss.mp4"
 ABSCHLUSS_BILD_PFAD = ROOT_DIR / "Weihnachten.jpg"
 GLOCKEN_SOUND_PFAD = ROOT_DIR / "emand_edroff-victory-bell-success-fanfare-576275.mp3"
+TUEREN_VIDEO_ORDNER = ROOT_DIR / "videos"
+
+KALENDER_SOUNDS: list[Path] = [
+    ROOT_DIR / "freesound_community-calendar-flip-29550.mp3",
+    ROOT_DIR / "lightningphoto-calendar-opening-126093.mp3",
+    ROOT_DIR / "u_xg7ssi08yr-button-clicks-572422.mp3",
+    ROOT_DIR / "voicebosch-days-of-the-week-178042.mp3",
+    GLOCKEN_SOUND_PFAD,
+]
 
 STANDARD_TUEREN: dict[str, dict[str, str]] = {
     str(tag): {
@@ -24,6 +33,16 @@ STANDARD_TUEREN: dict[str, dict[str, str]] = {
     }
     for tag in range(1, 25)
 }
+
+
+def _sound_fuer_tag(tag: int | None = None) -> Path | None:
+    """Wählt einen passenden Sound für ein Türchen oder das Abschlussvideo."""
+    vorhandene = [p for p in KALENDER_SOUNDS if p.exists()]
+    if not vorhandene:
+        return None
+    if tag is None:
+        return GLOCKEN_SOUND_PFAD if GLOCKEN_SOUND_PFAD.exists() else vorhandene[0]
+    return vorhandene[(tag - 1) % len(vorhandene)]
 
 
 def _lade_schrift(groesse: int):
@@ -49,9 +68,14 @@ def _zeichne_zentrierten_text(
     zeichner.text((x, y), text, fill=farbe, font=schrift)
 
 
-def _erstelle_hintergrundbild(breite: int, hoehe: int, geoeffnet_anzahl: int) -> np.ndarray:
+def _erstelle_hintergrundbild(
+    breite: int,
+    hoehe: int,
+    geoeffnet_anzahl: int,
+    tag: int | None = None,
+    titel: str | None = None,
+) -> np.ndarray:
     """Erstellt einen weihnachtlichen Nachthimmel mit Sternen, Baum und Text."""
-    # Vertikaler Farbverlauf von tiefem Nachtblau nach Mitternachtsblau
     y_norm = np.linspace(0.0, 1.0, hoehe, dtype=np.float32)[:, None, None]
     oben = np.array([10, 22, 52], dtype=np.float32)
     unten = np.array([28, 62, 108], dtype=np.float32)
@@ -72,23 +96,30 @@ def _erstelle_hintergrundbild(breite: int, hoehe: int, geoeffnet_anzahl: int) ->
         r = rng.randint(1, 3)
         zeichner.ellipse([sx - r, sy - r, sx + r, sy + r], fill=(255, 245, 190))
 
-    # Einfache Tannenbaum-Silhouette links
+    # Tannenbaum-Silhouette links
     baum_x = 170
     zeichner.rectangle([baum_x - 16, hoehe - 135, baum_x + 16, hoehe - 80], fill=(95, 58, 32))
-    for stufe, (oben_y, halbbreite, hoehe_d) in enumerate([(310, 55, 110), (390, 80, 125), (485, 105, 145)]):
+    for stufe, (oben_y, halbbreite, hoehe_d) in enumerate(
+        [(310, 55, 110), (390, 80, 125), (485, 105, 145)]
+    ):
         zeichner.polygon(
-            [(baum_x, oben_y), (baum_x - halbbreite, oben_y + hoehe_d), (baum_x + halbbreite, oben_y + hoehe_d)],
+            [
+                (baum_x, oben_y),
+                (baum_x - halbbreite, oben_y + hoehe_d),
+                (baum_x + halbbreite, oben_y + hoehe_d),
+            ],
             fill=(22, 105 + stufe * 10, 52),
         )
-    # Stern auf der Baumspitze
     zeichner.ellipse([baum_x - 10, 292, baum_x + 10, 312], fill=(255, 220, 70))
 
-    titel_schrift = _lade_schrift(68)
+    titel_schrift = _lade_schrift(64)
     unter_schrift = _lade_schrift(34)
 
-    _zeichne_zentrierten_text(zeichner, breite, 230, "Frohe Weihnachten!", titel_schrift, (255, 255, 255))
+    hauptzeile = f"Türchen {tag}: {titel}" if tag is not None and titel else "Frohe Weihnachten!"
+    _zeichne_zentrierten_text(zeichner, breite, 230, hauptzeile, titel_schrift, (255, 255, 255))
+
     untertitel = (
-        f"Danke fürs Mitmachen! ({geoeffnet_anzahl}/24 Türchen geöffnet)"
+        f"Geöffnet: {geoeffnet_anzahl}/24 Türchen"
         if geoeffnet_anzahl > 0
         else "Eine schöne und besinnliche Adventszeit!"
     )
@@ -97,17 +128,16 @@ def _erstelle_hintergrundbild(breite: int, hoehe: int, geoeffnet_anzahl: int) ->
     return np.array(bild)
 
 
-def erstelle_abschluss_mp4(
-    pfad: Path | str = ABSCHLUSS_VIDEO_PFAD,
-    geoeffnet_anzahl: int = 0,
+def _schreibe_schneefall_mp4(
+    ziel: Path,
+    basis_frame: np.ndarray,
+    seed: int,
     dauer_sekunden: float = 4.0,
+    sound_pfad: Path | None = None,
 ) -> Path:
-    """Rendert ein animiertes Schneefall-Abschlussvideo mit optionaler Weihnachtsmusik."""
-    ziel = Path(pfad)
-    breite, hoehe = 1280, 720
-    basis_frame = _erstelle_hintergrundbild(breite, hoehe, geoeffnet_anzahl)
-
-    rng = random.Random(1224)
+    """Rendert ein Schneefall-MP4 optional mit Audiospur."""
+    breite, hoehe = basis_frame.shape[1], basis_frame.shape[0]
+    rng = random.Random(seed)
     flocken = [
         {
             "x": rng.uniform(0, breite),
@@ -135,19 +165,67 @@ def erstelle_abschluss_mp4(
     audio_clip = None
 
     try:
-        if GLOCKEN_SOUND_PFAD.exists():
-            audio_clip = AudioFileClip(str(GLOCKEN_SOUND_PFAD))
+        if sound_pfad is not None and sound_pfad.exists():
+            audio_clip = AudioFileClip(str(sound_pfad))
             clip_dauer = min(dauer_sekunden, audio_clip.duration)
             audio_clip = audio_clip.subclipped(0, clip_dauer)
             video_clip = video_clip.with_audio(audio_clip)
 
         video_clip.write_videofile(str(ziel), fps=24, logger=None)
-        print(f"✨ Abschluss-Video erstellt: {ziel}")
     finally:
         if audio_clip is not None:
             audio_clip.close()
         video_clip.close()
 
+    return ziel
+
+
+def erstelle_tuerchen_mp4(
+    tag: int,
+    titel: str = "",
+    pfad: Path | str | None = None,
+    geoeffnet_anzahl: int = 0,
+    dauer_sekunden: float = 4.0,
+) -> Path:
+    """Rendert für ein einzelnes Türchen ein MP4-Video inklusive Sound."""
+    TUEREN_VIDEO_ORDNER.mkdir(parents=True, exist_ok=True)
+    ziel = Path(pfad) if pfad is not None else (TUEREN_VIDEO_ORDNER / f"tuerchen_{tag:02d}.mp4")
+    basis_frame = _erstelle_hintergrundbild(
+        1280,
+        720,
+        geoeffnet_anzahl=geoeffnet_anzahl,
+        tag=tag,
+        titel=titel,
+    )
+    sound_pfad = _sound_fuer_tag(tag)
+    _schreibe_schneefall_mp4(
+        ziel=ziel,
+        basis_frame=basis_frame,
+        seed=1224 + tag,
+        dauer_sekunden=dauer_sekunden,
+        sound_pfad=sound_pfad,
+    )
+    print(f"🎬 MP4 für Türchen {tag} erstellt: {ziel}")
+    return ziel
+
+
+def erstelle_abschluss_mp4(
+    pfad: Path | str = ABSCHLUSS_VIDEO_PFAD,
+    geoeffnet_anzahl: int = 0,
+    dauer_sekunden: float = 4.0,
+) -> Path:
+    """Rendert ein animiertes Schneefall-Abschlussvideo mit optionaler Weihnachtsmusik."""
+    ziel = Path(pfad)
+    basis_frame = _erstelle_hintergrundbild(1280, 720, geoeffnet_anzahl)
+    sound_pfad = _sound_fuer_tag(None)
+    _schreibe_schneefall_mp4(
+        ziel=ziel,
+        basis_frame=basis_frame,
+        seed=1224,
+        dauer_sekunden=dauer_sekunden,
+        sound_pfad=sound_pfad,
+    )
+    print(f"✨ Abschluss-Video erstellt: {ziel}")
     return ziel
 
 
@@ -160,16 +238,17 @@ def abschlussbild(pfad: Path = ABSCHLUSS_BILD_PFAD, geoeffnet_anzahl: int = 0) -
     return pfad
 
 
-def spiele_glockensound() -> None:
-    """Spielt beim Öffnen eines neuen Türchens kurz den Glockenton ab (falls verfügbar)."""
-    if not GLOCKEN_SOUND_PFAD.exists():
+def spiele_glockensound(tag: int | None = None) -> None:
+    """Spielt beim Öffnen eines Türchens einen Sound ab (falls verfügbar)."""
+    sound_pfad = _sound_fuer_tag(tag)
+    if sound_pfad is None or not sound_pfad.exists():
         return
     try:
         import pygame
 
         if not pygame.mixer.get_init():
             pygame.mixer.init()
-        sound = pygame.mixer.Sound(str(GLOCKEN_SOUND_PFAD))
+        sound = pygame.mixer.Sound(str(sound_pfad))
         sound.set_volume(0.6)
         sound.play()
     except Exception:
@@ -308,8 +387,6 @@ def oeffne_tuerchen(
         geoeffnet.append(tag)
         geoeffnet.sort()
         speichere_fortschritt(geoeffnet, pfad=fortschritt_pfad, heute=heute)
-        if interaktiv:
-            spiele_glockensound()
 
     if tag == erlaubter_tag and not testmodus:
         print("🎉 Das Türchen für heute ist offen!")
@@ -330,6 +407,15 @@ def oeffne_tuerchen(
     if motiv:
         print()
         print(motiv)
+
+    if interaktiv:
+        spiele_glockensound(tag=tag)
+        print(f"\n🎬 Erstelle MP4 für Türchen {tag}...")
+        erstelle_tuerchen_mp4(
+            tag=tag,
+            titel=titel,
+            geoeffnet_anzahl=len(geoeffnet),
+        )
 
     if tag == 24 and interaktiv:
         print("\n🎬 Erstelle dein animiertes Weihnachts-Abschlussvideo...")
