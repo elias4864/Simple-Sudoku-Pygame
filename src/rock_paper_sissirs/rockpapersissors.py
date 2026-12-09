@@ -55,6 +55,7 @@ def rock_paper_scissors():
             print("Computer wins this round.")
 
         print(f"Score -> You: {player_score} | Computer: {computer_score}")
+        print("Thanks for Playing Rock Paper Scissors")
 
         if player_score >= WIN_SCORE or computer_score >= WIN_SCORE:
             _print_match_result(player_score, computer_score)

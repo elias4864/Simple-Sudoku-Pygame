@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import random
 from PIL import Image, ImageSequence
@@ -12,46 +13,103 @@ MAX_FPS = 18
 BLACK = (18, 18, 18)
 WHITE = (255, 255, 255)
 GREEN = (70, 200, 90)
+DARK_GREEN = (35, 130, 55)
 YELLOW = (240, 200, 60)
 ORANGE = (255, 145, 40)
 RED = (230, 60, 70)
 BORDER_COLOR = (75, 75, 85)
+OBSTACLE_COLOR = (120, 125, 140)
+GHOST_COLOR = (205, 195, 255)
+CYAN = (80, 230, 245)
+BLUE = (70, 145, 255)
 
 POINTS_PER_SHRINK = 2          # Alle 2 Punkte schrumpft der Bereich
 SHRINK_STEP = CELL_SIZE        # Um 1 Zelle pro Seite nach innen
 MIN_PLAY_WIDTH = 160
 MIN_PLAY_HEIGHT = 120
 EDGE_PENALTY_COOLDOWN_MS = 1000
+CLASSIC_WIN_SCORE = 10
+POWERUP_LIFETIME_MS = 7000
+POWERUP_SPAWN_CHANCE = 0.35
+
+POWERUP_TYPES = {
+    "expand": {"color": BLUE, "label": "EXPAND", "duration_ms": 0},
+    "slowmo": {"color": CYAN, "label": "SLOW-MO", "duration_ms": 5000},
+    "ghost": {"color": GHOST_COLOR, "label": "GHOST", "duration_ms": 4500},
+}
+
+KEY_DIRECTIONS = {
+    pygame.K_UP: (0, -CELL_SIZE),
+    pygame.K_w: (0, -CELL_SIZE),
+    pygame.K_DOWN: (0, CELL_SIZE),
+    pygame.K_s: (0, CELL_SIZE),
+    pygame.K_LEFT: (-CELL_SIZE, 0),
+    pygame.K_a: (-CELL_SIZE, 0),
+    pygame.K_RIGHT: (CELL_SIZE, 0),
+    pygame.K_d: (CELL_SIZE, 0),
+}
 
 BASE_DIR = Path(__file__).resolve().parents[2]
-GAMEOVER_SOUND_PATH = Path(__file__).resolve().parent / "universfield-game-over-deep-male-voice-clip-352695.mp3"
+SNAKE_DIR = Path(__file__).resolve().parent
 GIF_PATH = BASE_DIR / "Game Over.gif"
 WIN_IMAGE_PATH = BASE_DIR / "Win2.gif"
+HIGHSCORE_PATH = SNAKE_DIR / "snake_highscore.json"
 
 
-def find_gameover_sound() -> Path:
-    direct = Path(__file__).resolve().parent / "universfield-game-over-deep-male-voice-clip-352695.mp3"
+def find_sound_file(preferred_name: str, patterns: list[str]) -> Path:
+    """Sucht zuerst im Snake-Ordner und danach rekursiv im Projekt nach einer Audiodatei."""
+    direct = SNAKE_DIR / preferred_name
     if direct.exists():
         return direct
 
-    matches = list(BASE_DIR.rglob("*game-over*.mp3")) + list(BASE_DIR.rglob("*gameover*.mp3"))
-    return matches[0] if matches else direct
+    root_direct = BASE_DIR / preferred_name
+    if root_direct.exists():
+        return root_direct
 
-GAMEOVER_SOUND_PATH = find_gameover_sound()
+    for pattern in patterns:
+        matches = list(BASE_DIR.rglob(pattern))
+        if matches:
+            return matches[0]
+    return direct
 
 
-def load_win_image(path: Path, size: tuple[int, int] = (220, 140)):
-    """Lädt das Gewinn-Bild als skaliertes Pygame-Surface."""
+GAMEOVER_SOUND_PATH = find_sound_file(
+    "universfield-game-over-deep-male-voice-clip-352695.mp3",
+    ["*game-over*.mp3", "*gameover*.mp3"],
+)
+VICTORY_SOUND_PATH = find_sound_file(
+    "emand_edroff-victory-bell-success-fanfare-576275.mp3",
+    ["*victory*.mp3", "*win*.mp3"],
+)
+
+
+def load_sound_asset(path: Path):
+    """Lädt eine Audiodatei als pygame.mixer.Sound (oder gibt None zurück)."""
     if not path.exists():
-        print(f"Hinweis: Keine Win-Bilddatei unter {path} gefunden.")
+        print(f"Hinweis: Keine Sounddatei unter {path} gefunden.")
         return None
     try:
-        img = pygame.image.load(str(path)).convert_alpha()
-        print(f"Erfolg: Win-Bild geladen ({path.name})")
-        return pygame.transform.smoothscale(img, size)
+        sound = pygame.mixer.Sound(str(path))
+        sound.set_volume(1.0)
+        print(f"Erfolg: Sound geladen ({path.name})")
+        return sound
     except pygame.error as err:
-        print(f"Fehler beim Laden des Win-Bildes {path}: {err}")
+        print(f"Warnung: Sound {path.name} konnte nicht geladen werden ({err}).")
         return None
+
+
+def play_sound_or_music(sound_obj, path: Path) -> None:
+    """Spielt ein Sound-Objekt ab oder nutzt mixer.music als Fallback."""
+    if sound_obj is not None:
+        sound_obj.play()
+        return
+    if path.exists():
+        try:
+            pygame.mixer.music.load(str(path))
+            pygame.mixer.music.set_volume(1.0)
+            pygame.mixer.music.play()
+        except pygame.error as err:
+            print(f"Fehler beim Abspielen von {path.name}: {err}")
 
 
 def load_gif_frames(path: Path, size: tuple[int, int] | None = None):
@@ -69,28 +127,65 @@ def load_gif_frames(path: Path, size: tuple[int, int] | None = None):
             if size is not None:
                 rgba_frame = rgba_frame.resize(size, Image.Resampling.LANCZOS)
 
-            mode = rgba_frame.mode
-            frame_size = rgba_frame.size
-            data = rgba_frame.tobytes()
-
-            surface = pygame.image.fromstring(data, frame_size, mode).convert_alpha()
+            surface = pygame.image.fromstring(
+                rgba_frame.tobytes(), rgba_frame.size, rgba_frame.mode
+            ).convert_alpha()
             duration_ms = frame.info.get("duration", 100)
             frames.append((surface, max(duration_ms, 20)))
 
-        print(f"Erfolg: GIF geladen ({len(frames)} Frames)")
+        print(f"Erfolg: GIF geladen ({path.name}, {len(frames)} Frames)")
         return frames
     except Exception as err:
         print(f"Fehler beim Laden des GIFs {path}: {err}")
         return []
 
 
-def get_shrink_steps(score: int) -> int:
-    return max(0, score // POINTS_PER_SHRINK)
+def draw_gif_animation(screen, frames, gif_index: int, gif_timer_ms: int, dt_ms: int, center: tuple[int, int]):
+    """Aktualisiert und zeichnet den aktuellen Frame einer GIF-Animation."""
+    if not frames:
+        return gif_index, gif_timer_ms
+
+    gif_timer_ms += dt_ms
+    _, current_duration = frames[gif_index]
+    if gif_timer_ms >= current_duration:
+        gif_timer_ms = 0
+        gif_index = (gif_index + 1) % len(frames)
+
+    current_surface, _ = frames[gif_index]
+    screen.blit(current_surface, current_surface.get_rect(center=center))
+    return gif_index, gif_timer_ms
 
 
-def get_play_bounds(score: int):
+def load_highscores() -> dict[str, int]:
+    """Lädt gespeicherte Highscores aus der JSON-Datei."""
+    default_scores = {"endless_best": 0, "classic_wins": 0}
+    if not HIGHSCORE_PATH.exists():
+        return default_scores
+    try:
+        data = json.loads(HIGHSCORE_PATH.read_text(encoding="utf-8"))
+        return {
+            "endless_best": int(data.get("endless_best", 0)),
+            "classic_wins": int(data.get("classic_wins", 0)),
+        }
+    except (OSError, ValueError, TypeError):
+        return default_scores
+
+
+def save_highscores(scores: dict[str, int]) -> None:
+    """Speichert die Highscores persistent in einer JSON-Datei."""
+    try:
+        HIGHSCORE_PATH.write_text(json.dumps(scores, indent=2), encoding="utf-8")
+    except OSError as err:
+        print(f"Hinweis: Highscore konnte nicht gespeichert werden: {err}")
+
+
+def get_shrink_steps(effective_score: int) -> int:
+    return max(0, effective_score // POINTS_PER_SHRINK)
+
+
+def get_play_bounds(score: int, shrink_reduction: int = 0):
     """Gibt (left, top, right, bottom) des aktuellen aktiven Spielbereichs zurück."""
-    steps = get_shrink_steps(score)
+    steps = get_shrink_steps(max(0, score - shrink_reduction))
     max_shrink_x = max(0, (WIDTH - MIN_PLAY_WIDTH) // 2)
     max_shrink_y = max(0, (HEIGHT - MIN_PLAY_HEIGHT) // 2)
 
@@ -118,33 +213,153 @@ def is_pos_near_edge(pos, bounds, margin_cells: int = 2) -> bool:
     )
 
 
-def create_food(snake, bounds):
+def get_free_cells(bounds, occupied: list[list[int]]):
+    """Gibt alle freien Gitterkoordinaten innerhalb von bounds zurück."""
     left, top, right, bottom = bounds
-    free_cells = [
+    return [
         [x, y]
         for x in range(left, right, CELL_SIZE)
         for y in range(top, bottom, CELL_SIZE)
-        if [x, y] not in snake
+        if [x, y] not in occupied
     ]
+
+
+def create_food(snake, bounds, obstacles=None, powerup=None):
+    occupied = list(snake) + (obstacles or [])
+    if powerup is not None:
+        occupied.append(powerup["pos"])
+    free_cells = get_free_cells(bounds, occupied)
     return random.choice(free_cells) if free_cells else None
 
 
-def ensure_food_in_bounds(food, snake, bounds):
-    """Stellt sicher, dass das Futter immer auf einem gültigen freien Feld im Bereich liegt."""
+def create_powerup(snake, bounds, food, obstacles=None):
+    """Erzeugt zufällig eines der Spezial-Power-Ups auf einem freien Feld."""
+    occupied = list(snake) + (obstacles or [])
+    if food is not None:
+        occupied.append(food)
+    free_cells = get_free_cells(bounds, occupied)
+    if not free_cells:
+        return None
+    kind = random.choice(list(POWERUP_TYPES.keys()))
+    return {"pos": random.choice(free_cells), "kind": kind, "ttl_ms": POWERUP_LIFETIME_MS}
+
+
+def create_obstacle(snake, bounds, food, powerup, obstacles):
+    """Erzeugt einen Steinblock mit Sicherheitsabstand zum Schlangenkopf."""
+    occupied = list(snake) + obstacles
+    if food is not None:
+        occupied.append(food)
+    if powerup is not None:
+        occupied.append(powerup["pos"])
+
+    head_x, head_y = snake[0]
+    candidates = [
+        cell
+        for cell in get_free_cells(bounds, occupied)
+        if abs(cell[0] - head_x) + abs(cell[1] - head_y) >= 3 * CELL_SIZE
+    ]
+    return random.choice(candidates) if candidates else None
+
+
+def is_in_bounds(pos, bounds) -> bool:
     left, top, right, bottom = bounds
-    if (
-        food is None
-        or food in snake
-        or food[0] < left
-        or food[0] >= right
-        or food[1] < top
-        or food[1] >= bottom
-    ):
-        return create_food(snake, bounds)
+    return left <= pos[0] < right and top <= pos[1] < bottom
+
+
+def ensure_food_in_bounds(food, snake, bounds, obstacles=None, powerup=None):
+    """Stellt sicher, dass das Futter immer auf einem gültigen freien Feld liegt."""
+    if food is None or food in snake or (obstacles and food in obstacles) or not is_in_bounds(food, bounds):
+        return create_food(snake, bounds, obstacles, powerup)
     return food
 
 
-def reset_game():
+def spawn_particles(pos: list[int], color: tuple[int, int, int], count: int = 10):
+    """Erzeugt Partikel-Effekte an einer gefressenen Zelle."""
+    cx = pos[0] + CELL_SIZE // 2
+    cy = pos[1] + CELL_SIZE // 2
+    particles = []
+    for _ in range(count):
+        particles.append({
+            "x": float(cx),
+            "y": float(cy),
+            "vx": random.uniform(-0.16, 0.16),
+            "vy": random.uniform(-0.16, 0.16),
+            "life_ms": 360,
+            "max_life_ms": 360,
+            "color": color,
+        })
+    return particles
+
+
+def update_and_draw_particles(screen, particles: list[dict], dt_ms: int):
+    """Bewegt und zeichnet aktive Partikel; entfernt abgelaufene."""
+    alive = []
+    for p in particles:
+        p["life_ms"] -= dt_ms
+        if p["life_ms"] <= 0:
+            continue
+        p["x"] += p["vx"] * dt_ms
+        p["y"] += p["vy"] * dt_ms
+        size = max(2, int(6 * (p["life_ms"] / p["max_life_ms"])))
+        pygame.draw.rect(screen, p["color"], (int(p["x"] - size / 2), int(p["y"] - size / 2), size, size))
+        alive.append(p)
+    return alive
+
+
+def draw_snake(screen, snake: list[list[int]], direction: tuple[int, int], near_edge: bool, ghost_active: bool, game_over):
+    """Zeichnet die Schlange mit Farbverlauf, Geist-Effekt und Augen am Kopf."""
+    total = max(1, len(snake))
+    for idx, segment in enumerate(snake):
+        if ghost_active:
+            seg_color = WHITE if idx == 0 else GHOST_COLOR
+        elif idx == 0 and near_edge and game_over is None:
+            seg_color = YELLOW
+        else:
+            # Sanfter Farbverlauf vom Kopf (hellgrün) zum Schwanz (dunkelgrün)
+            ratio = idx / total
+            seg_color = (
+                int(GREEN[0] * (1 - ratio) + DARK_GREEN[0] * ratio),
+                int(GREEN[1] * (1 - ratio) + DARK_GREEN[1] * ratio),
+                int(GREEN[2] * (1 - ratio) + DARK_GREEN[2] * ratio),
+            )
+
+        rect = pygame.Rect(segment[0], segment[1], CELL_SIZE, CELL_SIZE)
+        pygame.draw.rect(screen, seg_color, rect, border_radius=4 if idx == 0 else 2)
+
+        if idx == 0:
+            draw_snake_eyes(screen, rect, direction)
+
+
+def draw_snake_eyes(screen, head_rect: pygame.Rect, direction: tuple[int, int]):
+    """Zeichnet zwei kleine Augen in Blickrichtung der Schlange."""
+    dx, dy = direction
+    cx, cy = head_rect.center
+    if dx > 0:
+        eyes = [(cx + 4, cy - 4), (cx + 4, cy + 4)]
+    elif dx < 0:
+        eyes = [(cx - 4, cy - 4), (cx - 4, cy + 4)]
+    elif dy < 0:
+        eyes = [(cx - 4, cy - 4), (cx + 4, cy - 4)]
+    else:
+        eyes = [(cx - 4, cy + 4), (cx + 4, cy + 4)]
+
+    for ex, ey in eyes:
+        pygame.draw.circle(screen, BLACK, (ex, ey), 2)
+
+
+def queue_direction(direction_queue: list[tuple[int, int]], current_dir: tuple[int, int], new_dir: tuple[int, int]):
+    """Fügt eine gültige neue Richtung in den Eingabe-Puffer ein (max. 2 Züge)."""
+    if len(direction_queue) >= 2:
+        return
+    last_dir = direction_queue[-1] if direction_queue else current_dir
+    if new_dir == last_dir:
+        return
+    if (new_dir[0] + last_dir[0], new_dir[1] + last_dir[1]) == (0, 0):
+        return
+    direction_queue.append(new_dir)
+
+
+def reset_game(mode: str = "classic"):
     snake = [
         [200, 200],
         [180, 200],
@@ -152,10 +367,62 @@ def reset_game():
     ]
     direction = (CELL_SIZE, 0)
     score = 0
-    bounds = get_play_bounds(score)
+    shrink_reduction = 0
+    bounds = get_play_bounds(score, shrink_reduction)
     food = create_food(snake, bounds)
-    game_over = None
-    return snake, direction, food, score, game_over
+    return {
+        "mode": mode,
+        "snake": snake,
+        "direction": direction,
+        "direction_queue": [],
+        "food": food,
+        "powerup": None,
+        "obstacles": [],
+        "particles": [],
+        "score": score,
+        "shrink_reduction": shrink_reduction,
+        "foods_eaten": 0,
+        "slowmo_timer_ms": 0,
+        "ghost_timer_ms": 0,
+        "penalty_timer_ms": 0,
+        "blink_timer_ms": 0,
+        "near_edge": False,
+        "paused": False,
+        "game_over": None,
+        "end_sound_played": False,
+        "gif_index": 0,
+        "gif_timer_ms": 0,
+    }
+
+
+def draw_menu(screen, fonts: dict, selected_mode: str, highscores: dict[str, int]):
+    """Zeichnet das Start- und Modus-Auswahlmenü."""
+    screen.fill(BLACK)
+    pygame.draw.rect(screen, BORDER_COLOR, (16, 16, WIDTH - 32, HEIGHT - 32), width=3, border_radius=8)
+
+    title = fonts["message"].render("SNAKE - MASTER EDITION", True, GREEN)
+    screen.blit(title, title.get_rect(center=(WIDTH // 2, 56)))
+
+    classic_color = YELLOW if selected_mode == "classic" else WHITE
+    endless_color = YELLOW if selected_mode == "endless" else WHITE
+
+    opt1 = fonts["main"].render(f"[1] Klassisch (Ziel: {CLASSIC_WIN_SCORE} Pkt)", True, classic_color)
+    opt2 = fonts["main"].render(f"[2] Endlos-Modus (Best: {highscores['endless_best']})", True, endless_color)
+    screen.blit(opt1, opt1.get_rect(center=(WIDTH // 2, 118)))
+    screen.blit(opt2, opt2.get_rect(center=(WIDTH // 2, 154)))
+
+    info_lines = [
+        ("Steuerung: Pfeile / WASD  |  Pause: P oder Leertaste", WHITE),
+        ("Power-Ups:", CYAN),
+        ("Blau = Arena vergrößern   |   Cyan = Slow-Mo", BLUE),
+        ("Weiß = Geist-Modus (durch Wände & Körper)", GHOST_COLOR),
+        ("Drücke ENTER zum Starten (oder ESC zum Beenden)", YELLOW),
+    ]
+    y = 210
+    for text, color in info_lines:
+        surf = fonts["small"].render(text, True, color)
+        screen.blit(surf, surf.get_rect(center=(WIDTH // 2, y)))
+        y += 30
 
 
 def play_snake():
@@ -164,235 +431,280 @@ def play_snake():
     if not pygame.mixer.get_init():
         pygame.mixer.init()
 
-    gameover_sound = None
-    use_music_fallback = False
-
-    if GAMEOVER_SOUND_PATH.exists():
-        try:
-            gameover_sound = pygame.mixer.Sound(str(GAMEOVER_SOUND_PATH))
-            gameover_sound.set_volume(1.0)
-            print(f"Erfolg: Sound geladen ({GAMEOVER_SOUND_PATH.name})")
-        except pygame.error as err:
-            print(f"Warnung: Sound-Objekt fehlgeschlagen ({err}), nutze mixer.music...")
-            try:
-                pygame.mixer.music.load(str(GAMEOVER_SOUND_PATH))
-                pygame.mixer.music.set_volume(1.0)
-                use_music_fallback = True
-                print(f"Erfolg: Music-Stream geladen ({GAMEOVER_SOUND_PATH.name})")
-            except pygame.error as music_err:
-                print(f"Fehler: Auch mixer.music konnte Datei nicht laden: {music_err}")
-    else:
-        print(f"Hinweis: Keine Sounddatei unter {GAMEOVER_SOUND_PATH} gefunden.")
+    gameover_sound = load_sound_asset(GAMEOVER_SOUND_PATH)
+    victory_sound = load_sound_asset(VICTORY_SOUND_PATH)
 
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
-    pygame.display.set_caption("Snake Game")
+    pygame.display.set_caption("Snake Game – Master Edition")
     print("Welcome to the Snake Game!")
 
-    win_image = load_win_image(WIN_IMAGE_PATH, size=(220, 140))
-    gif_frames = load_gif_frames(GIF_PATH, size=(120, 120))
-    gif_index = 0
-    gif_timer_ms = 0
+    win_frames = load_gif_frames(WIN_IMAGE_PATH, size=(220, 140))
+    gameover_frames = load_gif_frames(GIF_PATH, size=(120, 120))
+    highscores = load_highscores()
 
     clock = pygame.time.Clock()
+    fonts = {
+        "main": pygame.font.Font(None, 30),
+        "message": pygame.font.Font(None, 40),
+        "small": pygame.font.Font(None, 24),
+    }
 
-    font = pygame.font.Font(None, 30)
-    message_font = pygame.font.Font(None, 40)
-    small_font = pygame.font.Font(None, 24)
-
-    snake, direction, food, score, game_over = reset_game()
-    gameover_sound_played = False
-    penalty_timer_ms = 0
-    blink_timer_ms = 0
-    near_edge = False
+    in_menu = True
+    selected_mode = "classic"
+    state = reset_game(selected_mode)
     running = True
 
     while running:
-        steps = get_shrink_steps(score)
-        current_fps = min(MAX_FPS, BASE_FPS + steps)
+        if in_menu:
+            dt_ms = clock.tick(30)
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    running = False
+                elif event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_ESCAPE:
+                        running = False
+                    elif event.key == pygame.K_1:
+                        selected_mode = "classic"
+                    elif event.key == pygame.K_2:
+                        selected_mode = "endless"
+                    elif event.key in (pygame.K_UP, pygame.K_w, pygame.K_DOWN, pygame.K_s):
+                        selected_mode = "endless" if selected_mode == "classic" else "classic"
+                    elif event.key == pygame.K_RETURN:
+                        state = reset_game(selected_mode)
+                        in_menu = False
+
+            draw_menu(screen, fonts, selected_mode, highscores)
+            pygame.display.flip()
+            continue
+
+        steps = get_shrink_steps(max(0, state["score"] - state["shrink_reduction"]))
+        current_fps = BASE_FPS if state["slowmo_timer_ms"] > 0 else min(MAX_FPS, BASE_FPS + steps)
         dt_ms = clock.tick(current_fps)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
-
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     running = False
-
-                elif game_over is not None and event.key == pygame.K_RETURN:
-                    snake, direction, food, score, game_over = reset_game()
-                    gameover_sound_played = False
-                    penalty_timer_ms = 0
-                    blink_timer_ms = 0
-                    near_edge = False
-                    gif_index = 0
-                    gif_timer_ms = 0
-
-                elif game_over is None:
-                    if event.key == pygame.K_UP and direction != (0, CELL_SIZE):
-                        direction = (0, -CELL_SIZE)
-                    elif event.key == pygame.K_DOWN and direction != (0, -CELL_SIZE):
-                        direction = (0, CELL_SIZE)
-                    elif event.key == pygame.K_LEFT and direction != (CELL_SIZE, 0):
-                        direction = (-CELL_SIZE, 0)
-                    elif event.key == pygame.K_RIGHT and direction != (-CELL_SIZE, 0):
-                        direction = (CELL_SIZE, 0)
+                elif event.key == pygame.K_m and state["game_over"] is not None:
+                    in_menu = True
+                elif state["game_over"] is not None and event.key == pygame.K_RETURN:
+                    state = reset_game(state["mode"])
+                elif state["game_over"] is None and event.key in (pygame.K_p, pygame.K_SPACE):
+                    state["paused"] = not state["paused"]
+                elif state["game_over"] is None and not state["paused"] and event.key in KEY_DIRECTIONS:
+                    queue_direction(state["direction_queue"], state["direction"], KEY_DIRECTIONS[event.key])
 
         if not running:
             break
 
-        bounds = get_play_bounds(score)
+        bounds = get_play_bounds(state["score"], state["shrink_reduction"])
         left, top, right, bottom = bounds
-        food = ensure_food_in_bounds(food, snake, bounds)
-
-        if game_over is None:
-            new_head = [
-                snake[0][0] + direction[0],
-                snake[0][1] + direction[1],
-            ]
-            snake.insert(0, new_head)
-
-            ate_food = food is not None and new_head == food
-            if ate_food:
-                bonus = 2 if is_pos_near_edge(food, bounds, margin_cells=2) else 1
-                score += bonus
-
-                bounds = get_play_bounds(score)
-                left, top, right, bottom = bounds
-
-                snake = [
-                    seg
-                    for seg in snake
-                    if left <= seg[0] < right and top <= seg[1] < bottom
-                ]
-
-                if not snake:
-                    game_over = "lost"
-                elif score >= 10:
-                    game_over = "won"
-                else:
-                    food = create_food(snake, bounds)
-            else:
-                snake.pop()
-
-            if game_over is None:
-                if (
-                    new_head[0] < left
-                    or new_head[0] >= right
-                    or new_head[1] < top
-                    or new_head[1] >= bottom
-                ):
-                    game_over = "lost"
-                elif new_head in snake[1:]:
-                    game_over = "lost"
-
-            if game_over is None:
-                near_edge = is_pos_near_edge(new_head, bounds, margin_cells=2)
-                if near_edge:
-                    penalty_timer_ms += dt_ms
-                    if penalty_timer_ms >= EDGE_PENALTY_COOLDOWN_MS:
-                        penalty_timer_ms = 0
-                        score = max(0, score - 1)
-                else:
-                    penalty_timer_ms = 0
-            else:
-                near_edge = False
-
-        if game_over == "lost" and not gameover_sound_played:
-            if gameover_sound is not None:
-                gameover_sound.play()
-            elif use_music_fallback:
-                pygame.mixer.music.play()
-            gameover_sound_played = True
-
-        upcoming_shrink = (score + 1) % POINTS_PER_SHRINK == 0 and game_over is None
-        if upcoming_shrink:
-            blink_timer_ms = (blink_timer_ms + dt_ms) % 600
-        else:
-            blink_timer_ms = 0
-
-        screen.fill(BORDER_COLOR)
-        pygame.draw.rect(
-            screen,
-            BLACK,
-            (left, top, right - left, bottom - top),
+        state["food"] = ensure_food_in_bounds(
+            state["food"], state["snake"], bounds, state["obstacles"], state["powerup"]
         )
 
-        if upcoming_shrink and blink_timer_ms < 300:
-            pygame.draw.rect(
-                screen,
-                ORANGE,
-                (left, top, right - left, bottom - top),
-                width=CELL_SIZE,
-            )
+        if state["game_over"] is None and not state["paused"]:
+            if state["direction_queue"]:
+                state["direction"] = state["direction_queue"].pop(0)
 
-        if game_over is None and near_edge:
-            pygame.draw.rect(
-                screen,
-                YELLOW,
-                (left, top, right - left, bottom - top),
-                width=3,
-            )
+            state["slowmo_timer_ms"] = max(0, state["slowmo_timer_ms"] - dt_ms)
+            state["ghost_timer_ms"] = max(0, state["ghost_timer_ms"] - dt_ms)
 
-        for idx, segment in enumerate(snake):
-            seg_color = YELLOW if (idx == 0 and near_edge and game_over is None) else GREEN
-            pygame.draw.rect(
-                screen,
-                seg_color,
-                (segment[0], segment[1], CELL_SIZE, CELL_SIZE),
-            )
+            if state["powerup"] is not None:
+                state["powerup"]["ttl_ms"] -= dt_ms
+                if state["powerup"]["ttl_ms"] <= 0 or not is_in_bounds(state["powerup"]["pos"], bounds):
+                    state["powerup"] = None
 
-        if food is not None:
-            food_is_bonus = is_pos_near_edge(food, bounds, margin_cells=2)
+            new_head = [
+                state["snake"][0][0] + state["direction"][0],
+                state["snake"][0][1] + state["direction"][1],
+            ]
+
+            ghost_active = state["ghost_timer_ms"] > 0
+            if ghost_active:
+                if new_head[0] < left:
+                    new_head[0] = right - CELL_SIZE
+                elif new_head[0] >= right:
+                    new_head[0] = left
+                if new_head[1] < top:
+                    new_head[1] = bottom - CELL_SIZE
+                elif new_head[1] >= bottom:
+                    new_head[1] = top
+
+            state["snake"].insert(0, new_head)
+
+            ate_food = state["food"] is not None and new_head == state["food"]
+            ate_powerup = state["powerup"] is not None and new_head == state["powerup"]["pos"]
+
+            if ate_powerup:
+                kind = state["powerup"]["kind"]
+                pu_info = POWERUP_TYPES[kind]
+                state["particles"].extend(spawn_particles(new_head, pu_info["color"], count=12))
+                if kind == "expand":
+                    state["shrink_reduction"] += 2 * POINTS_PER_SHRINK
+                elif kind == "slowmo":
+                    state["slowmo_timer_ms"] = pu_info["duration_ms"]
+                elif kind == "ghost":
+                    state["ghost_timer_ms"] = pu_info["duration_ms"]
+                state["powerup"] = None
+
+            if ate_food:
+                bonus = 2 if is_pos_near_edge(state["food"], bounds, margin_cells=2) else 1
+                state["particles"].extend(
+                    spawn_particles(state["food"], ORANGE if bonus == 2 else RED, count=10)
+                )
+                state["score"] += bonus
+                state["foods_eaten"] += 1
+
+                bounds = get_play_bounds(state["score"], state["shrink_reduction"])
+                left, top, right, bottom = bounds
+
+                state["snake"] = [seg for seg in state["snake"] if is_in_bounds(seg, bounds)]
+                state["obstacles"] = [obs for obs in state["obstacles"] if is_in_bounds(obs, bounds)]
+
+                if not state["snake"]:
+                    state["game_over"] = "lost"
+                elif state["mode"] == "classic" and state["score"] >= CLASSIC_WIN_SCORE:
+                    state["game_over"] = "won"
+                    highscores["classic_wins"] += 1
+                    save_highscores(highscores)
+                else:
+                    if state["mode"] == "endless":
+                        if state["score"] > highscores["endless_best"]:
+                            highscores["endless_best"] = state["score"]
+                            save_highscores(highscores)
+                        target_obs = min(8, state["score"] // 4)
+                        if len(state["obstacles"]) < target_obs:
+                            obs = create_obstacle(
+                                state["snake"], bounds, state["food"], state["powerup"], state["obstacles"]
+                            )
+                            if obs is not None:
+                                state["obstacles"].append(obs)
+
+                    state["food"] = create_food(state["snake"], bounds, state["obstacles"], state["powerup"])
+                    if state["powerup"] is None and random.random() < POWERUP_SPAWN_CHANCE:
+                        state["powerup"] = create_powerup(
+                            state["snake"], bounds, state["food"], state["obstacles"]
+                        )
+            else:
+                state["snake"].pop()
+
+            if state["game_over"] is None and not ghost_active:
+                if not is_in_bounds(new_head, bounds):
+                    state["game_over"] = "lost"
+                elif new_head in state["snake"][1:] or new_head in state["obstacles"]:
+                    state["game_over"] = "lost"
+
+            if state["game_over"] is None:
+                state["near_edge"] = is_pos_near_edge(new_head, bounds, margin_cells=2)
+                if state["near_edge"]:
+                    state["penalty_timer_ms"] += dt_ms
+                    if state["penalty_timer_ms"] >= EDGE_PENALTY_COOLDOWN_MS:
+                        state["penalty_timer_ms"] = 0
+                        state["score"] = max(0, state["score"] - 1)
+                else:
+                    state["penalty_timer_ms"] = 0
+            else:
+                state["near_edge"] = False
+
+        if state["game_over"] is not None and not state["end_sound_played"]:
+            if state["game_over"] == "lost":
+                play_sound_or_music(gameover_sound, GAMEOVER_SOUND_PATH)
+            elif state["game_over"] == "won":
+                play_sound_or_music(victory_sound, VICTORY_SOUND_PATH)
+            state["end_sound_played"] = True
+
+        upcoming_shrink = (
+            max(0, state["score"] - state["shrink_reduction"]) + 1
+        ) % POINTS_PER_SHRINK == 0 and state["game_over"] is None
+        if upcoming_shrink and not state["paused"]:
+            state["blink_timer_ms"] = (state["blink_timer_ms"] + dt_ms) % 600
+        elif not upcoming_shrink:
+            state["blink_timer_ms"] = 0
+
+        # Rendering
+        screen.fill(BORDER_COLOR)
+        pygame.draw.rect(screen, BLACK, (left, top, right - left, bottom - top))
+
+        if upcoming_shrink and state["blink_timer_ms"] < 300:
+            pygame.draw.rect(screen, ORANGE, (left, top, right - left, bottom - top), width=CELL_SIZE)
+
+        if state["game_over"] is None and state["near_edge"]:
+            pygame.draw.rect(screen, YELLOW, (left, top, right - left, bottom - top), width=3)
+
+        for obs in state["obstacles"]:
+            pygame.draw.rect(screen, OBSTACLE_COLOR, (obs[0], obs[1], CELL_SIZE, CELL_SIZE), border_radius=3)
+
+        draw_snake(
+            screen,
+            state["snake"],
+            state["direction"],
+            state["near_edge"],
+            state["ghost_timer_ms"] > 0,
+            state["game_over"],
+        )
+
+        if state["food"] is not None:
+            food_is_bonus = is_pos_near_edge(state["food"], bounds, margin_cells=2)
             food_color = ORANGE if food_is_bonus else RED
             pygame.draw.rect(
-                screen,
-                food_color,
-                (food[0], food[1], CELL_SIZE, CELL_SIZE),
+                screen, food_color, (state["food"][0], state["food"][1], CELL_SIZE, CELL_SIZE), border_radius=5
             )
 
-        score_text = font.render(f"Score: {score}  |  Speed: {current_fps} FPS", True, WHITE)
-        screen.blit(score_text, (10, 10))
+        if state["powerup"] is not None:
+            pu = state["powerup"]
+            pu_color = POWERUP_TYPES[pu["kind"]]["color"]
+            pygame.draw.rect(screen, pu_color, (pu["pos"][0] + 2, pu["pos"][1] + 2, CELL_SIZE - 4, CELL_SIZE - 4), border_radius=6)
 
-        if game_over is not None:
-            if game_over == "won":
-                message = f"You Win! Score: {score}"
-            else:
-                message = f"Game Over You Lost (Score: {score})"
+        state["particles"] = update_and_draw_particles(screen, state["particles"], dt_ms if not state["paused"] else 0)
 
-            message_text = message_font.render(message, True, WHITE)
-            restart_text = small_font.render(
-                "Press Enter to restart or Esc to quit",
-                True,
-                WHITE,
+        # HUD
+        mode_tag = f"Best: {highscores['endless_best']}" if state["mode"] == "endless" else f"Ziel: {CLASSIC_WIN_SCORE}"
+        score_text = fonts["main"].render(
+            f"Score: {state['score']} ({mode_tag})  |  {current_fps} FPS", True, WHITE
+        )
+        screen.blit(score_text, (10, 8))
+
+        active_effects = []
+        if state["slowmo_timer_ms"] > 0:
+            active_effects.append(f"SLOW {state['slowmo_timer_ms'] / 1000:.1f}s")
+        if state["ghost_timer_ms"] > 0:
+            active_effects.append(f"GHOST {state['ghost_timer_ms'] / 1000:.1f}s")
+        if state["near_edge"] and state["game_over"] is None:
+            rem_s = max(0.0, (EDGE_PENALTY_COOLDOWN_MS - state["penalty_timer_ms"]) / 1000)
+            active_effects.append(f"RAND -1 in {rem_s:.1f}s")
+        if active_effects:
+            fx_surf = fonts["small"].render("  |  ".join(active_effects), True, YELLOW)
+            screen.blit(fx_surf, (10, HEIGHT - 24))
+
+        if state["paused"] and state["game_over"] is None:
+            pause_surf = fonts["message"].render("PAUSIERT", True, YELLOW)
+            hint_surf = fonts["small"].render("P / Leertaste zum Fortsetzen", True, WHITE)
+            screen.blit(pause_surf, pause_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 15)))
+            screen.blit(hint_surf, hint_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 20)))
+
+        if state["game_over"] is not None:
+            message = (
+                f"You Win! Score: {state['score']}"
+                if state["game_over"] == "won"
+                else f"Game Over! Score: {state['score']}"
             )
-
-            screen.blit(
-                message_text,
-                message_text.get_rect(center=(WIDTH // 2, 75)),
+            message_text = fonts["message"].render(message, True, WHITE)
+            restart_text = fonts["small"].render(
+                "Enter: Neustart  |  M: Menü  |  Esc: Beenden", True, WHITE
             )
-            screen.blit(
-                restart_text,
-                restart_text.get_rect(center=(WIDTH // 2, 110)),
-            )
+            screen.blit(message_text, message_text.get_rect(center=(WIDTH // 2, 70)))
+            screen.blit(restart_text, restart_text.get_rect(center=(WIDTH // 2, 105)))
 
-            if game_over == "won" and win_image is not None:
-                screen.blit(
-                    win_image,
-                    win_image.get_rect(center=(WIDTH // 2, 235)),
+            if state["game_over"] == "won":
+                state["gif_index"], state["gif_timer_ms"] = draw_gif_animation(
+                    screen, win_frames, state["gif_index"], state["gif_timer_ms"], dt_ms, (WIDTH // 2, 235)
                 )
-
-            if game_over == "lost" and gif_frames:
-                gif_timer_ms += dt_ms
-                _, current_duration = gif_frames[gif_index]
-                if gif_timer_ms >= current_duration:
-                    gif_timer_ms = 0
-                    gif_index = (gif_index + 1) % len(gif_frames)
-
-                current_surface, _ = gif_frames[gif_index]
-                screen.blit(
-                    current_surface,
-                    current_surface.get_rect(center=(WIDTH // 2, 235)),
+            elif state["game_over"] == "lost":
+                state["gif_index"], state["gif_timer_ms"] = draw_gif_animation(
+                    screen, gameover_frames, state["gif_index"], state["gif_timer_ms"], dt_ms, (WIDTH // 2, 235)
                 )
 
         pygame.display.flip()
