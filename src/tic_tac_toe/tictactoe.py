@@ -24,7 +24,8 @@ WIN_IMAGE_PATH = BASE_DIR / "Win.jpg"
 LOST_IMAGE_PATH = BASE_DIR / "Lost.jpg"
 
 
-def _find_sound(filename: str, fallback_patterns: list[str]) -> Path:
+def _find_sound(filename: str, fallback_patterns: list[str] | None = None) -> Path:
+    fallback_patterns = fallback_patterns or []
     for folder in (BASE_DIR, BASE_DIR.parent, ROOT_DIR):
         direct = folder / filename
         if direct.exists():
@@ -52,6 +53,13 @@ def find_gameover_sound() -> Path:
     )
 
 
+def find_draw_sound() -> Path:
+    return _find_sound(
+        "freesound_community - draw - sword1 - 44724.mp3",
+        ["*draw*44724*.mp3", "*draw*.mp3"],
+    )
+
+
 def find_tie_sound() -> Path:
     return _find_sound(
         "chisper-gentle-reminder-chime-638363.mp3",
@@ -61,6 +69,7 @@ def find_tie_sound() -> Path:
 
 WIN_SOUND_PATH = find_win_sound()
 GAMEOVER_SOUND_PATH = find_gameover_sound()
+DRAW_SOUND_PATH = find_draw_sound()
 TIE_SOUND_PATH = find_tie_sound()
 
 
@@ -84,7 +93,6 @@ def _load_lost_image():
         return None
 
 
-
 def _ensure_mixer() -> bool:
     if pygame.mixer.get_init() is not None:
         return True
@@ -95,6 +103,7 @@ def _ensure_mixer() -> bool:
     except pygame.error as err:
         print(f"{RED}[Sound] Mixer-Init fehlgeschlagen: {err}{RESET}")
         return False
+
 
 def _play_sound_file(path: Path | None, label: str = "Sound", volume: float = 0.7) -> None:
     if path is None:
@@ -126,54 +135,6 @@ def _play_sound_file(path: Path | None, label: str = "Sound", volume: float = 0.
             time.sleep(0.05)
     except pygame.error as err:
         print(f"{RED}[Sound] Konnte {label} nicht abspielen ({path.name}): {err}{RESET}")
-
-def _ensure_mixer() -> bool:
-    if pygame.mixer.get_init() is not None:
-        return True
-    try:
-        pygame.mixer.init()
-        return True
-    except pygame.error as err:
-        print(f"{RED}[Sound] Mixer-Init fehlgeschlagen: {err}{RESET}")
-        return False
-
-
-def _load_sound(path: Path, label: str = "Sound"):
-    if not path.exists():
-        print(f"{YELLOW}[Sound] {label}-Datei nicht gefunden: {path}{RESET}")
-        return None
-    if not _ensure_mixer():
-        return None
-    try:
-        return pygame.mixer.Sound(str(path))
-    except pygame.error as err:
-        print(f"{RED}[Sound] Konnte {label} nicht laden ({path.name}): {err}{RESET}")
-        return None
-
-
-def _load_win_sound():
-    return _load_sound(WIN_SOUND_PATH, "Win")
-
-
-def _load_gameover_sound():
-    return _load_sound(GAMEOVER_SOUND_PATH, "GameOver")
-
-
-def _load_tie_sound():
-    return _load_sound(TIE_SOUND_PATH, "Tie")
-
-
-def _play_sound(sound, volume: float = 0.7, wait_for_finish: bool = True) -> None:
-    if sound is None:
-        return
-    try:
-        sound.set_volume(volume)
-        channel = sound.play()
-        if wait_for_finish and channel is not None:
-            while channel.get_busy():
-                time.sleep(0.05)
-    except pygame.error as err:
-        print(f"{RED}[Sound] Wiedergabefehler: {err}{RESET}")
 
 
 def print_board(board: list[list[str]]) -> None:
@@ -213,10 +174,6 @@ def play_tictactoe() -> None:
     player = "X"
     moves = 0
 
-    win_sound = _load_win_sound()
-    gameover_sound = _load_gameover_sound()
-    tie_sound = _load_tie_sound()
-
     while moves < 9:
         print_board(board)
         player_color = RED if player == "X" else YELLOW
@@ -226,7 +183,7 @@ def play_tictactoe() -> None:
             ).strip()
         except (KeyboardInterrupt, EOFError):
             print(f"\n{RED}{BOLD}Game aborted!{RESET}")
-            _play_sound(gameover_sound)
+            _play_sound_file(GAMEOVER_SOUND_PATH, "GameOver")
             return
 
         parts = raw_input.split()
@@ -252,7 +209,7 @@ def play_tictactoe() -> None:
                 print_board(board)
                 print(f"{GREEN}{BOLD}Player {player} wins!{RESET}")
                 print("Thanks for playing Tic-Tac-Toe")
-                _play_sound(win_sound)
+                _play_sound_file(WIN_SOUND_PATH, "Win")
                 return
             player = "O" if player == "X" else "X"
         else:
@@ -260,7 +217,7 @@ def play_tictactoe() -> None:
 
     print_board(board)
     print(f"{CYAN}{BOLD}It's a tie!{RESET}")
-    _play_sound(tie_sound)
+    _play_sound_file(DRAW_SOUND_PATH, "Draw")
 
 
 if __name__ == "__main__":
