@@ -23,8 +23,21 @@ MIN_PLAY_WIDTH = 160
 MIN_PLAY_HEIGHT = 120
 EDGE_PENALTY_COOLDOWN_MS = 1000
 
-GAMEOVER_SOUND_PATH = Path(__file__).resolve().parent / "gameover.wav"
+GAMEOVER_SOUND_PATH = Path(__file__).resolve().parent / "universfield-game-over-deep-male-voice-clip-352695.mp3"
 GIF_PATH = Path(__file__).resolve().parents[2] / "Game Over.gif"
+
+
+def find_gameover_sound() -> Path:
+    base_dir = Path(__file__).resolve().parents[2]  # C:\Users\elias\Sudoku
+    direct = Path(__file__).resolve().parent / "universfield-game-over-deep-male-voice-clip-352695.mp3"
+    if direct.exists():
+        return direct
+
+    matches = list(base_dir.rglob("*game-over*.mp3")) + list(base_dir.rglob("*gameover*.mp3"))
+    return matches[0] if matches else direct
+
+
+GAMEOVER_SOUND_PATH = find_gameover_sound()
 
 
 def load_gif_frames(path: Path, size: tuple[int, int] | None = None):
@@ -134,15 +147,28 @@ def reset_game():
 
 
 def play_snake():
+    pygame.mixer.pre_init(frequency=44100, size=-16, channels=2, buffer=512)
     pygame.init()
-    pygame.mixer.init()
+    if not pygame.mixer.get_init():
+        pygame.mixer.init()
 
     gameover_sound = None
+    use_music_fallback = False
+
     if GAMEOVER_SOUND_PATH.exists():
         try:
             gameover_sound = pygame.mixer.Sound(str(GAMEOVER_SOUND_PATH))
+            gameover_sound.set_volume(1.0)
+            print(f"Erfolg: Sound geladen ({GAMEOVER_SOUND_PATH.name})")
         except pygame.error as err:
-            print(f"Warnung: Sound konnte nicht geladen werden: {err}")
+            print(f"Warnung: Sound-Objekt fehlgeschlagen ({err}), nutze mixer.music...")
+            try:
+                pygame.mixer.music.load(str(GAMEOVER_SOUND_PATH))
+                pygame.mixer.music.set_volume(1.0)
+                use_music_fallback = True
+                print(f"Erfolg: Music-Stream geladen ({GAMEOVER_SOUND_PATH.name})")
+            except pygame.error as music_err:
+                print(f"Fehler: Auch mixer.music konnte Datei nicht laden: {music_err}")
     else:
         print(f"Hinweis: Keine Sounddatei unter {GAMEOVER_SOUND_PATH} gefunden.")
 
@@ -264,6 +290,8 @@ def play_snake():
         if game_over == "lost" and not gameover_sound_played:
             if gameover_sound is not None:
                 gameover_sound.play()
+            elif use_music_fallback:
+                pygame.mixer.music.play()
             gameover_sound_played = True
 
         # Blink-Timer für bevorstehende Verengung (1 Punkt vor nächstem Shrink)
