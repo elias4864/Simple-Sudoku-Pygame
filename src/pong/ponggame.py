@@ -18,8 +18,9 @@ YELLOW = (255, 215, 0)
 GRAY = (60, 60, 70)
 
 BASE_DIR = Path(__file__).resolve().parents[2]
-WIN_IMAGE_PATH = BASE_DIR / "Win.jpg"
-LOST_IMAGE_PATH =BASE_DIR / "Lost.jpg"
+ASSET_DIR = BASE_DIR / "assets"
+WIN_IMAGE_PATH = ASSET_DIR / "images" / "Win.jpg"
+LOST_IMAGE_PATH = ASSET_DIR / "images" / "Lost.jpg"
 
 
 

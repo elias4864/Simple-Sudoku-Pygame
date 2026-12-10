@@ -21,20 +21,21 @@ def _find_asset(folder: Path, exact_name: str, patterns: tuple[str, ...]) -> Pat
 WIN_SCORE = 10
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parents[1]  # C:\Users\elias\Sudoku
+ASSET_DIR = PROJECT_ROOT / "assets"
 
-WIN_IMAGE_PATH = _find_asset(PROJECT_ROOT, "Win.jpg", ("*win*.jpg", "*win*.jpeg", "*win*.png"))
+WIN_IMAGE_PATH = _find_asset(ASSET_DIR / "images", "Win.jpg", ("*win*.jpg", "*win*.jpeg", "*win*.png"))
 LOST_IMAGE_PATH = _find_asset(
-    PROJECT_ROOT,
+    ASSET_DIR / "images",
     "Lost.jpg",
     ("*lost*.jpg", "*lost*.jpeg", "*lost*.png", "*gameover*.jpg", "*gameover*.png"),
 )
 WIN_SOUND_PATH = _find_asset(
-    PROJECT_ROOT,
+    ASSET_DIR / "sounds",
     "emand_edroff-victory-bell-success-fanfare-576275.mp3",
     ("*victory-bell*.mp3", "*win*.mp3"),
 )
 GAMEOVER_SOUND_PATH = _find_asset(
-    PROJECT_ROOT,
+    ASSET_DIR / "sounds",
     "koiroylers-game-over-voice-355993.mp3",
     ("*game-over*.mp3", "*gameover*.mp3"),
 )
