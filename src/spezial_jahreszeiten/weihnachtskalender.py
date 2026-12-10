@@ -5,7 +5,7 @@ from pathlib import Path
 import random
 from PIL import Image, ImageDraw, ImageFont
 import numpy as np
-from moviepy.editor import AudioFileClip, VideoClip
+from moviepy import AudioFileClip, VideoClip
 
 from art_pictures_and_more.art import ASCII_MOTIVE, ASCII_SDCII
 
@@ -170,7 +170,7 @@ def _schreibe_schneefall_mp4(
             frame[y1:y2, x1:x2] = 255
         return frame
 
-    video_clip = VideoClip(frame_function=make_frame, duration=dauer_sekunden)
+    video_clip = VideoClip(make_frame, duration=dauer_sekunden)
     audio_clip = None
 
     try:
