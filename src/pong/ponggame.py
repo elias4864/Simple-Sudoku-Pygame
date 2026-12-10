@@ -1,3 +1,4 @@
+from collections import deque
 from pathlib import Path
 import random
 import pygame
@@ -6,9 +7,10 @@ WIDTH, HEIGHT = 900, 600
 TARGET_SCORE = 5
 FPS = 30
 
-BASE_BALL_SPEED = 7.0
-MAX_BALL_SPEED = 13.0
+BASE_BALL_SPEED = 4.0
+MAX_BALL_SPEED = 9.0
 SPEED_INCREMENT = 0.35
+BALL_TRAIL_LENGTH = 18
 
 BLACK = (0, 0, 0)
 WHITE = (255, 255, 255)
@@ -19,8 +21,7 @@ GRAY = (60, 60, 70)
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 WIN_IMAGE_PATH = BASE_DIR / "Win.jpg"
-LOST_IMAGE_PATH =BASE_DIR / "Lost.jpg"
-
+LOST_IMAGE_PATH = BASE_DIR / "Lost.jpg"
 
 
 class Striker:
@@ -90,7 +91,7 @@ class Striker:
 
 
 class Ball:
-    def __init__(self, posx, posy, radius, speed, color):
+    def __init__(self, posx, posy, radius, speed, color, trail_length: int = BALL_TRAIL_LENGTH):
         self.posx = float(posx)
         self.posy = float(posy)
         self.radius = radius
@@ -100,11 +101,21 @@ class Ball:
         self.xFac = 1.0
         self.yFac = -1.0
         self.firstTime = 1
+        self.history: deque[tuple[int, int]] = deque(maxlen=trail_length)
 
     def display(self, screen):
+        total = len(self.history)
+        for idx, (hx, hy) in enumerate(self.history, start=1):
+            factor = idx / max(1, total)
+            trail_radius = max(2, int(self.radius * factor * 0.85))
+            trail_color = tuple(int(c * factor * 0.5) for c in self.color)
+            pygame.draw.circle(screen, trail_color, (hx, hy), trail_radius)
+
         pygame.draw.circle(screen, self.color, (int(self.posx), int(self.posy)), self.radius)
 
     def update(self):
+        self.history.append((int(self.posx), int(self.posy)))
+
         self.posx += self.speed * self.xFac
         self.posy += self.speed * self.yFac
 
@@ -131,6 +142,7 @@ class Ball:
         self.xFac *= -1
         self.yFac = random.choice([-1.0, 1.0]) * random.uniform(0.7, 1.1)
         self.firstTime = 1
+        self.history.clear()
 
     def hit(self, striker: Striker | None = None):
         self.xFac *= -1
@@ -173,6 +185,7 @@ def _load_win_image():
     except pygame.error:
         return None
 
+
 def _load_lost_image() -> pygame.Surface | None:
     if not LOST_IMAGE_PATH.exists():
         return None
@@ -190,9 +203,6 @@ def draw_lost_screen(screen: pygame.Surface, lost_img: pygame.Surface | None) ->
         screen.blit(lost_img, rect)
 
 
-
-
-
 def _draw_center_line(screen):
     for y in range(45, HEIGHT - 20, 24):
         pygame.draw.rect(screen, GRAY, (WIDTH // 2 - 2, y, 4, 12))
@@ -201,7 +211,7 @@ def _draw_center_line(screen):
 def play_pong():
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
-    pygame.display.set_caption("Pong - 4 Geeks")
+    pygame.display.set_caption("Pong - 3 Geeks")
     print("Welcome to the Pong Game")
 
     font20 = pygame.font.Font("freesansbold.ttf", 20)
@@ -214,7 +224,7 @@ def play_pong():
     geek1 = Striker(20, 0, 10, 100, 10, GREEN)
     geek2 = Striker(WIDTH - 30, 0, 10, 100, 10, GREEN)
     geek3 = Striker(WIDTH // 2 - 5, HEIGHT // 2 - 50, 10, 100, 10, CYAN)
-    ball = Ball(WIDTH // 2, HEIGHT // 2, 7, BASE_BALL_SPEED, WHITE)
+    ball = Ball(WIDTH // 2, HEIGHT // 2, 7, BASE_BALL_SPEED, WHITE, trail_length=BALL_TRAIL_LENGTH)
 
     geeks_by_id = {1: geek1, 2: geek2, 3: geek3}
     listOfGeeks = [geek1, geek2, geek3]
@@ -347,7 +357,7 @@ def play_pong():
             label_rect = label.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 160))
             screen.blit(label, label_rect)
 
-        geek1.displayScore(screen, font20, "Geek_1 : ", geek1Score, 110, 20, WHITE)
+        geek1.displayScore(screen, font20, "Geek_1 : ", geek1Score, 210, 20, WHITE)
         geek3.displayScore(screen, font20, "Geek_3 : ", geek3Score, WIDTH // 2, 20, CYAN)
         geek2.displayScore(screen, font20, "Geek_2 : ", geek2Score, WIDTH - 110, 20, WHITE)
 
