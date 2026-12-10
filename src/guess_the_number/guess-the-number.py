@@ -5,8 +5,9 @@ import pygame
 WIDTH, HEIGHT = 600, 400
 MAX_WRONG_GUESSES = 4
 BASE_DIR = Path(__file__).resolve().parents[2]
-WIN_IMAGE_PATH = BASE_DIR / "Win.jpg"
-LOST_IMAGE_PATH = BASE_DIR / "Lost.jpg"
+ASSET_DIR = BASE_DIR / "assets"
+WIN_IMAGE_PATH = ASSET_DIR / "images" / "Win.jpg"
+LOST_IMAGE_PATH = ASSET_DIR / "images" / "Lost.jpg"
 
 
 def find_win_sound() -> Path:

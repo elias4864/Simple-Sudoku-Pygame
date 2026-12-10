@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#050505">
+  <title>Welcome Arcade</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand-mini" href="./index.html" aria-label="ArcadeCode Startseite">
+      <img src="./assets/arcadecode-logo.png" alt="WELCOME ARCADE">
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav">
+      <span></span><span></span><span></span><span class="sr-only">Menü öffnen</span>
+    </button>
+    <nav class="nav" id="main-nav" aria-label="Hauptnavigation">
+      <a class="nav-link active" href="./index.html"><pre class="ascii-frame nav-ascii-frame" aria-hidden="true"></pre><span class="nav-label">Start</span></a>
+      <a class="nav-link" href="#games"><pre class="ascii-frame nav-ascii-frame" aria-hidden="true"></pre><span class="nav-label">Spiele</span></a>
+      <a class="nav-link" href="#download"><pre class="ascii-frame nav-ascii-frame" aria-hidden="true"></pre><span class="nav-label">Download</span></a>
+      <a class="nav-link" href="./pages/release.html"><pre class="ascii-frame nav-ascii-frame" aria-hidden="true"></pre><span class="nav-label">Release</span></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-grid" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <h1 class="hero-title" id="hero-title">
+        <span>Welcome to</span>
+        <span>ArcadeCode</span>
+      </h1>
+      <a class="play-button" href="#games"><span>Spiel wählen</span><span aria-hidden="true">▶</span></a>
+    </section>
+
+    <section class="games-section" id="games" aria-labelledby="games-title">
+      <div class="section-heading">
+        <div><p class="section-kicker">Auswahl</p>        <h2 id="games-title">Unsere Spiele</h2></div>
+        <span class="game-count">01 / 10</span>
+      </div>
+      <div class="game-grid">
+        <article class="game-card featured" data-frame-title="SUDOKU">
+          <pre class="ascii-frame" aria-hidden="true"></pre>
+          <div class="game-card-content">
+            <div class="card-top"><span>01</span><span class="status">Bereit</span></div>
+            <h2>Sudoku</h2><p>Logik, Zahlen und Konzentration.</p>
+            <button type="button" data-game="sudoku">Spielen</button>
+          </div>
+        </article>
+        <article class="game-card" data-frame-title="PONG">
+          <pre class="ascii-frame" aria-hidden="true"></pre>
+          <div class="game-card-content">
+            <div class="card-top"><span>02</span><span class="status">Bereit</span></div>
+            <h2>Pong</h2><p>Der Klassiker für schnelle Duelle.</p>
+            <button type="button" data-game="pong">Spielen</button>
+          </div>
+        </article>
+        <article class="game-card" data-frame-title="SNAKE">
+          <pre class="ascii-frame" aria-hidden="true"></pre>
+          <div class="game-card-content">
+            <div class="card-top"><span>03</span><span class="status">Bereit</span></div>
+            <h2>Snake</h2><p>Sammle Punkte und werde nicht länger.</p>
+            <button type="button" data-game="snake">Spielen</button>
+          </div>
+        </article>
+        <article class="game-card" data-frame-title="MAZE HUNTER">
+          <pre class="ascii-frame" aria-hidden="true"></pre>
+          <div class="game-card-content">
+            <div class="card-top"><span>04</span><span class="status">Bereit</span></div>
+            <h2>Maze Hunter</h2><p>Finde deinen Weg durch das Labyrinth.</p>
+            <button type="button" data-game="maze">Spielen</button>
+          </div>
+        </article>
+        <article class="game-card" data-frame-title="ZAHLENRATEN">
+          <pre class="ascii-frame" aria-hidden="true"></pre>
+          <div class="game-card-content">
+            <div class="card-top"><span>05</span><span class="status">Bereit</span></div>
+            <h2>Zahlenraten</h2><p>Errate die geheime Zahl mit möglichst wenigen Versuchen.</p>
+            <button type="button" data-game="guess-the-number">Spielen</button>
+          </div>
+        </article>
+        <article class="game-card" data-frame-title="QUIZ">
+          <pre class="ascii-frame" aria-hidden="true"></pre>
+          <div class="game-card-content">
+            <div class="card-top"><span>06</span><span class="status">Bereit</span></div>
+            <h2>Quiz</h2><p>Teste dein Wissen mit kurzen Fragen.</p>
+            <button type="button" data-game="quiz">Spielen</button>
+          </div>
+        </article>
+        <article class="game-card" data-frame-title="TIC TAC TOE">
+          <pre class="ascii-frame" aria-hidden="true"></pre>
+          <div class="game-card-content">
+            <div class="card-top"><span>07</span><span class="status">Bereit</span></div>
+            <h2>Tic-Tac-Toe</h2><p>Drei in einer Reihe gewinnt.</p>
+            <button type="button" data-game="tic-tac-toe">Spielen</button>
+          </div>
+        </article>
+        <article class="game-card" data-frame-title="SCHERE STEIN PAPIER">
+          <pre class="ascii-frame" aria-hidden="true"></pre>
+          <div class="game-card-content">
+            <div class="card-top"><span>08</span><span class="status">Bereit</span></div>
+            <h2>Schere, Stein, Papier</h2><p>Wähle deinen Zug und tritt gegen den Computer an.</p>
+            <button type="button" data-game="rock-paper-scissors">Spielen</button>
+          </div>
+        </article>
+        <article class="game-card" data-frame-title="BLACKJACK">
+          <pre class="ascii-frame" aria-hidden="true"></pre>
+          <div class="game-card-content">
+            <div class="card-top"><span>09</span><span class="status">Bereit</span></div>
+            <h2>Blackjack</h2><p>Nähere dich 21, ohne sie zu überschreiten.</p>
+            <button type="button" data-game="blackjack">Spielen</button>
+          </div>
+        </article>
+        <article class="game-card" data-frame-title="ADVENTSKALENDER">
+          <pre class="ascii-frame" aria-hidden="true"></pre>
+          <div class="game-card-content">
+            <div class="card-top"><span>10</span><span class="status">Bereit</span></div>
+            <h2>Adventskalender</h2><p>Öffne die Türchen und entdecke die Überraschungen.</p>
+            <button type="button" data-game="advent-calendar">Spielen</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="download-section" id="download" aria-labelledby="download-title">
+      <div class="download-copy">
+        <p class="section-kicker">DOWNLOAD / SOURCE ZIP</p>
+        <h2 id="download-title">Lokal spielen</h2>
+        <p>Lade den Projekt-Quellcode als ZIP herunter und richte die Spiele lokal mit Python ein.</p>
+        <p class="download-note">Enthält den Quellcode, keine fertige Windows-EXE. Python und Projekt-Abhängigkeiten müssen lokal eingerichtet sein.</p>
+      </div>
+      <a
+        class="download-button"
+        href="https://github.com/elias4864/Simple-Sudoku-Pygame/archive/refs/heads/main.zip"
+        aria-label="ArcadeCode Quellcode als ZIP von GitHub herunterladen"
+      >
+        <span aria-hidden="true">&gt;_</span>
+        Quellcode als ZIP herunterladen
+      </a>
+    </section>
+  </main>
+
+  <footer><span>Vinci4600 & Elias4864</span><span>© 2026 made by OneShot</span></footer>
+  <script src="./js/main.js"></script>
+</body>
+</html>

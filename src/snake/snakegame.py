@@ -51,8 +51,9 @@ KEY_DIRECTIONS = {
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 SNAKE_DIR = Path(__file__).resolve().parent
-GIF_PATH = BASE_DIR / "Game Over.gif"
-WIN_IMAGE_PATH = BASE_DIR / "Win2.gif"
+ASSET_DIR = BASE_DIR / "assets"
+GIF_PATH = ASSET_DIR / "images" / "Game Over.gif"
+WIN_IMAGE_PATH = ASSET_DIR / "images" / "Win2.gif"
 HIGHSCORE_PATH = SNAKE_DIR / "snake_highscore.json"
 
 

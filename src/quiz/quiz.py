@@ -12,9 +12,8 @@ QUESTIONS = (
     ("Which function prints text in the terminal?", ["print", "print()"]),
 )
 
-# Falls Thanks.jpg im Projektordner C:\Users\elias\Sudoku liegt:
 BASE_DIR = Path(__file__).resolve().parents[2]
-IMAGE_PATH = BASE_DIR / "Thanks.jpg"
+IMAGE_PATH = BASE_DIR / "assets" / "images" / "Thanks.jpg"
 
 
 def load_image_safely(path: Path):

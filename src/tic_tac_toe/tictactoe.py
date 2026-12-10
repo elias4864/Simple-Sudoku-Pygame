@@ -20,8 +20,9 @@ RECT = (
     f"{CYAN}{BOLD}╚══════════════════════════════════════╝{RESET}"
 )
 
-WIN_IMAGE_PATH = BASE_DIR / "Win.jpg"
-LOST_IMAGE_PATH = BASE_DIR / "Lost.jpg"
+ASSET_DIR = ROOT_DIR / "assets"
+WIN_IMAGE_PATH = ASSET_DIR / "images" / "Win.jpg"
+LOST_IMAGE_PATH = ASSET_DIR / "images" / "Lost.jpg"
 
 
 def _find_sound(filename: str, fallback_patterns: list[str] | None = None) -> Path:
