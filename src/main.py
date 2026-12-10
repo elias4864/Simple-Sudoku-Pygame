@@ -8,6 +8,7 @@ if SRC_DIR not in sys.path:
 
 from Maze.maze import play_mazerunner
 from art_pictures_and_more.art import Logo
+from art_pictures_and_more.art import start_bild
 from art_pictures_and_more.game_dixionary import games
 from pong.ponggame import play_pong
 from quiz.quiz import game
@@ -23,25 +24,16 @@ _GTN_MOD = importlib.util.module_from_spec(_GTN_SPEC)
 _GTN_SPEC.loader.exec_module(_GTN_MOD)
 play_guess_the_number = _GTN_MOD.play_guess_the_number
 
-start_bild = r"""
-      .-----------------------------------.
-     /  .-.                         .-.    \
-    |  /   \   _   _               ( Y )    |
-    | |  +  | (_) (_)          ( X )   ( B )|
-    |  \   /                       ( A )    |
-     \  '-'       [SELECT] [START]         /
-      '-----------------------------------'
-              >> PRESS ENTER TO START <<
-"""
 
 
-def show_start_screen() -> None:
+
+def show_start_screen():
     print(Logo)
     print(start_bild)
-    input()  # Wartet, bis der Spieler Enter drückt
 
 
-def main() -> None:
+
+def main() :
     show_start_screen()
 
     playgame = True
