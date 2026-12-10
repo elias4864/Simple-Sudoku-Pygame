@@ -12,10 +12,10 @@ from art_pictures_and_more.art import start_bild
 from art_pictures_and_more.game_dixionary import games
 from pong.ponggame import play_pong
 from quiz.quiz import game
-from sudoku.sudoku  import play_sudoku
 from rock_paper_sissirs.rockpapersissors import rock_paper_scissors
+from snake.snakegame import play_snake
 from spezial_jahreszeiten.weihnachtskalender import play_kalendar
-from snake.snakegame  import play_snake
+from sudoku.sudoku import play_sudoku
 from tic_tac_toe.tictactoe import play_tictactoe
 
 _GTN_PATH = Path(SRC_DIR) / "guess_the_number" / "guess-the-number.py"
@@ -25,15 +25,12 @@ _GTN_SPEC.loader.exec_module(_GTN_MOD)
 play_guess_the_number = _GTN_MOD.play_guess_the_number
 
 
-
-
 def show_start_screen():
     print(Logo)
     print(start_bild)
 
 
-
-def main() :
+def main():
     show_start_screen()
 
     playgame = True
@@ -55,10 +52,9 @@ def main() :
             elif color_choice == "4":
                 game()
             elif color_choice == "5":
-               play_snake()
-
+                play_snake()
             elif color_choice == "6":
-               play_sudoku()
+                play_sudoku()
             else:
                 print("Invalid selection.")
 
@@ -79,9 +75,6 @@ def main() :
             elif old_choice == "4":
                 print("\n" * 100)
                 play_tictactoe()
-
-
-
             else:
                 print("Invalid selection.")
 

@@ -11,12 +11,14 @@ BASE_BALL_SPEED = 4.0
 MAX_BALL_SPEED = 9.0
 SPEED_INCREMENT = 0.18
 BALL_TRAIL_LENGTH = 18
+BUFF_DURATION_MS = 5000
 
 BLACK = (0, 0, 0)
 WHITE = (255, 255, 255)
 GREEN = (0, 255, 0)
 CYAN = (0, 200, 255)
 YELLOW = (255, 215, 0)
+MAGENTA = (255, 90, 210)
 GRAY = (60, 60, 70)
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -25,7 +27,7 @@ LOST_IMAGE_PATH = BASE_DIR / "Lost.jpg"
 
 
 class Striker:
-    def __init__(self, posx, posy, width, height, speed, color):
+    def __init__(self, posx, posy, width, height, speed, color, player_id: int):
         self.posx = posx
         self.posy = posy
         self.width = width
@@ -34,14 +36,18 @@ class Striker:
         self.base_speed = speed
         self.speed = speed
         self.color = color
+        self.player_id = player_id
         self.geekRect = pygame.Rect(posx, posy, width, height)
         self.boost_timer_ms = 0
-        self.active_buff = None
+        self.duration_ms = BUFF_DURATION_MS
+        self.active_buff: str | None = None
 
-    def apply_buff(self, buff_type: str, duration_ms: int = 5000):
+    def apply_buff(self, buff_type: str, duration_ms: int = BUFF_DURATION_MS):
         self.reset_buff()
         self.active_buff = buff_type
+        self.duration_ms = duration_ms
         self.boost_timer_ms = duration_ms
+
         if buff_type == "speed":
             self.speed = self.base_speed * 1.45
         elif buff_type == "big":
@@ -65,10 +71,41 @@ class Striker:
             if self.boost_timer_ms <= 0:
                 self.reset_buff()
 
+    def apply_magnet_pull(self, ball: "Ball"):
+        if self.active_buff != "magnet":
+            return
+
+        striker_center_x = self.posx + self.width / 2
+        striker_center_y = self.posy + self.height / 2
+        dx = striker_center_x - ball.posx
+        dy = striker_center_y - ball.posy
+        dist = (dx * dx + dy * dy) ** 0.5
+
+        if 15 < dist < 240:
+            pull_strength = 0.045 * (1.0 - dist / 240.0)
+            if self.player_id == 1:
+                ball.xFac = max(-1.35, min(1.35, ball.xFac - pull_strength))
+            elif self.player_id == 2:
+                ball.xFac = max(-1.35, min(1.35, ball.xFac + pull_strength))
+            else:
+                target_dir = -1.0 if ball.posx > striker_center_x else 1.0
+                ball.xFac = max(-1.35, min(1.35, ball.xFac + target_dir * pull_strength * 0.6))
+
+            if abs(dy) > 8:
+                ball.yFac = max(-1.4, min(1.4, ball.yFac + (0.02 if dy > 0 else -0.02)))
+
     def display(self, screen):
         pygame.draw.rect(screen, self.color, self.geekRect, border_radius=3)
         if self.active_buff is not None:
-            pygame.draw.rect(screen, YELLOW, self.geekRect, width=2, border_radius=3)
+            border_color = MAGENTA if self.active_buff == "magnet" else YELLOW
+            pygame.draw.rect(screen, border_color, self.geekRect, width=2, border_radius=3)
+
+            ratio = max(0.0, min(1.0, self.boost_timer_ms / max(1, self.duration_ms)))
+            bar_w = max(16, self.width + 10)
+            bar_x = int(self.posx + self.width / 2 - bar_w / 2)
+            bar_y = max(4, int(self.posy) - 8)
+            pygame.draw.rect(screen, GRAY, (bar_x, bar_y, bar_w, 4))
+            pygame.draw.rect(screen, border_color, (bar_x, bar_y, int(bar_w * ratio), 4))
 
     def update(self, yFac):
         self.posy += self.speed * yFac
@@ -149,6 +186,16 @@ class Ball:
         self.speed = min(MAX_BALL_SPEED, self.speed + SPEED_INCREMENT)
 
         if striker is not None and striker.height > 0:
+            if striker.player_id == 1:
+                self.posx = striker.posx + striker.width + self.radius + 1
+            elif striker.player_id == 2:
+                self.posx = striker.posx - self.radius - 1
+            else:
+                if self.xFac > 0:
+                    self.posx = striker.posx + striker.width + self.radius + 1
+                else:
+                    self.posx = striker.posx - self.radius - 1
+
             rel_offset = ((self.posy - striker.posy) / striker.height) - 0.5
             self.yFac = max(-1.4, min(1.4, self.yFac + rel_offset * 0.9))
             if abs(self.yFac) < 0.35:
@@ -164,14 +211,20 @@ class Ball:
 
 
 class PowerUp:
+    LABELS = {
+        "speed": ("S", YELLOW),
+        "big": ("B", YELLOW),
+        "magnet": ("M", MAGENTA),
+    }
+
     def __init__(self, x: int, y: int, kind: str):
-        self.kind = kind  # "speed" oder "big"
+        self.kind = kind
         self.radius = 12
         self.rect = pygame.Rect(x - self.radius, y - self.radius, self.radius * 2, self.radius * 2)
 
     def display(self, screen, font):
-        pygame.draw.circle(screen, YELLOW, self.rect.center, self.radius)
-        label = "S" if self.kind == "speed" else "B"
+        label, bg_color = self.LABELS.get(self.kind, ("?", YELLOW))
+        pygame.draw.circle(screen, bg_color, self.rect.center, self.radius)
         txt = font.render(label, True, BLACK)
         screen.blit(txt, txt.get_rect(center=self.rect.center))
 
@@ -221,9 +274,9 @@ def play_pong():
 
     running = True
 
-    geek1 = Striker(20, 0, 10, 100, 10, GREEN)
-    geek2 = Striker(WIDTH - 30, 0, 10, 100, 10, GREEN)
-    geek3 = Striker(WIDTH // 2 - 5, HEIGHT // 2 - 50, 10, 100, 10, CYAN)
+    geek1 = Striker(20, 0, 10, 100, 10, GREEN, player_id=1)
+    geek2 = Striker(WIDTH - 30, 0, 10, 100, 10, GREEN, player_id=2)
+    geek3 = Striker(WIDTH // 2 - 5, HEIGHT // 2 - 50, 10, 100, 10, CYAN, player_id=3)
     ball = Ball(WIDTH // 2, HEIGHT // 2, 7, BASE_BALL_SPEED, WHITE, trail_length=BALL_TRAIL_LENGTH)
 
     geeks_by_id = {1: geek1, 2: geek2, 3: geek3}
@@ -287,15 +340,15 @@ def play_pong():
 
             for g in listOfGeeks:
                 g.tick_buff(dt_ms)
+                g.apply_magnet_pull(ball)
 
-            # Power-Up regelmäßig im mittleren Bereich spawnen
             if powerup is None:
                 powerup_spawn_timer_ms += dt_ms
                 if powerup_spawn_timer_ms >= POWERUP_INTERVAL_MS:
                     powerup_spawn_timer_ms = 0
                     px = random.randint(160, WIDTH - 160)
                     py = random.randint(80, HEIGHT - 80)
-                    kind = random.choice(["speed", "big"])
+                    kind = random.choice(["speed", "big", "magnet"])
                     powerup = PowerUp(px, py, kind)
 
             for idx, geek in enumerate(listOfGeeks, start=1):
@@ -303,10 +356,9 @@ def play_pong():
                     ball.hit(geek)
                     lastTouch = idx
 
-            # Einsammeln des Power-Ups durch den Ball
             if powerup is not None and ball.getRect().colliderect(powerup.rect):
                 if lastTouch in geeks_by_id:
-                    geeks_by_id[lastTouch].apply_buff(powerup.kind, duration_ms=5000)
+                    geeks_by_id[lastTouch].apply_buff(powerup.kind, duration_ms=BUFF_DURATION_MS)
                 powerup = None
 
             geek1.update(geek1YFac)
@@ -343,7 +395,7 @@ def play_pong():
             ball.display(screen)
 
             info_txt = small_font.render(
-                f"Ball: {ball.speed:.1f}  |  Power-Ups: [S] Speed, [B] Groß",
+                f"Ball: {ball.speed:.1f}  |  Power-Ups: [S] Speed, [B] Groß, [M] Magnet",
                 True,
                 WHITE,
             )
