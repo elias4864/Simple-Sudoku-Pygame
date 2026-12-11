@@ -1,6 +1,10 @@
 from collections import deque
+import io
+import math
 from pathlib import Path
 import random
+import struct
+import wave
 import pygame
 
 WIDTH, HEIGHT = 900, 600
@@ -21,9 +25,110 @@ YELLOW = (255, 215, 0)
 MAGENTA = (255, 90, 210)
 GRAY = (60, 60, 70)
 
-BASE_DIR = Path(__file__).resolve().parents[2]
-WIN_IMAGE_PATH = BASE_DIR / "Win.jpg"
-LOST_IMAGE_PATH = BASE_DIR / "Lost.jpg"
+BASE_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = BASE_DIR.parent.parent  # C:\Users\elias\Sudoku
+
+
+def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
+    search_roots = [
+        PROJECT_ROOT / "assets" / "sounds",
+        PROJECT_ROOT / "assets" / "images",
+        PROJECT_ROOT / "assets",
+        BASE_DIR,
+        BASE_DIR / "assets",
+        BASE_DIR / "sounds",
+        BASE_DIR / "audio",
+        BASE_DIR.parent,
+    ]
+    seen_roots: list[Path] = []
+    for root in search_roots:
+        resolved = root.resolve()
+        if resolved not in seen_roots and resolved.exists():
+            seen_roots.append(resolved)
+
+    for root in seen_roots:
+        direct = root / filename
+        if direct.exists():
+            return direct
+        for pattern in patterns:
+            matches = list(root.rglob(pattern))
+            if matches:
+                return matches[0]
+    return PROJECT_ROOT / "assets" / "sounds" / filename
+
+
+WIN_IMAGE_PATH = _find_asset("Win.jpg", ("*win*.jpg", "*win*.jpeg", "*win*.png"))
+LOST_IMAGE_PATH = _find_asset(
+    "Lost.jpg",
+    ("*lost*.jpg", "*lost*.jpeg", "*lost*.png", "*gameover*.jpg", "*gameover*.png"),
+)
+WIN_SOUND_PATH = _find_asset(
+    "emand_edroff-victory-bell-success-fanfare-576275.mp3",
+    ("*victory-bell*.mp3", "*victory*.mp3", "*win*.mp3"),
+)
+GAMEOVER_SOUND_PATH = _find_asset(
+    "koiroylers-game-over-voice-355993.mp3",
+    ("*game-over*.mp3", "*gameover*.mp3", "*game_over*.mp3"),
+)
+
+
+def _ensure_mixer() -> bool:
+    if pygame.mixer.get_init() is not None:
+        return True
+    try:
+        pygame.mixer.pre_init(frequency=44100, size=-16, channels=2, buffer=512)
+        pygame.mixer.init()
+        return pygame.mixer.get_init() is not None
+    except pygame.error as exc:
+        print(f"Sound-Mixer konnte nicht initialisiert werden: {exc}")
+        return False
+
+
+def _make_beep_sound(
+    freq_hz: float = 520.0, duration_s: float = 0.25, volume: float = 0.35
+) -> pygame.mixer.Sound | None:
+    """Erzeugt einen einfachen WAV-Ton im Speicher als Fallback, falls keine Datei gefunden wurde."""
+    if not _ensure_mixer():
+        return None
+    sample_rate = 44100
+    n_samples = int(sample_rate * duration_s)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wav_file:
+        wav_file.setnchannels(1)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(sample_rate)
+        frames = bytearray()
+        for i in range(n_samples):
+            t = i / sample_rate
+            fade = min(1.0, (n_samples - i) / max(1, int(0.03 * sample_rate)))
+            sample = math.sin(2.0 * math.pi * freq_hz * t) * volume * fade
+            frames.extend(struct.pack("<h", int(sample * 32767)))
+        wav_file.writeframes(frames)
+    buf.seek(0)
+    try:
+        return pygame.mixer.Sound(file=buf)
+    except pygame.error:
+        return None
+
+
+def _load_sound(path: Path, fallback_freq: float | None = None) -> pygame.mixer.Sound | None:
+    if not _ensure_mixer():
+        print(f"Sound-Mixer inaktiv für: {path}")
+        return None
+
+    if not path.exists():
+        print(f"Sound-Datei nicht gefunden: {path} (PROJECT_ROOT={PROJECT_ROOT})")
+        if fallback_freq is not None:
+            return _make_beep_sound(freq_hz=fallback_freq)
+        return None
+
+    try:
+        return pygame.mixer.Sound(str(path))
+    except pygame.error as exc:
+        print(f"Fehler beim Laden von {path}: {exc}")
+        if fallback_freq is not None:
+            return _make_beep_sound(freq_hz=fallback_freq)
+        return None
 
 
 class Striker:
@@ -239,30 +344,16 @@ def _load_win_image():
         return None
 
 
-def _load_lost_image() -> pygame.Surface | None:
-    if not LOST_IMAGE_PATH.exists():
-        return None
-    try:
-        return pygame.image.load(str(LOST_IMAGE_PATH)).convert_alpha()
-    except pygame.error as exc:
-        print(f"Failed to load lost image: {exc}")
-        return None
-
-
-def draw_lost_screen(screen: pygame.Surface, lost_img: pygame.Surface | None) -> None:
-    screen.fill((20, 20, 25))
-    if lost_img is not None:
-        rect = lost_img.get_rect(center=screen.get_rect().center)
-        screen.blit(lost_img, rect)
-
-
 def _draw_center_line(screen):
     for y in range(45, HEIGHT - 20, 24):
         pygame.draw.rect(screen, GRAY, (WIDTH // 2 - 2, y, 4, 12))
 
 
 def play_pong():
+    _ensure_mixer()
     pygame.init()
+    _ensure_mixer()
+
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Pong - 3 Geeks")
     print("Welcome to the Pong Game")
@@ -270,6 +361,8 @@ def play_pong():
     font20 = pygame.font.Font("freesansbold.ttf", 20)
     small_font = pygame.font.Font("freesansbold.ttf", 14)
     win_image = _load_win_image()
+    win_sound = _load_sound(WIN_SOUND_PATH, fallback_freq=660.0)
+    gameover_sound = _load_sound(GAMEOVER_SOUND_PATH, fallback_freq=220.0)
     clock = pygame.time.Clock()
 
     running = True
@@ -286,6 +379,7 @@ def play_pong():
     geek1YFac, geek2YFac, geek3YFac = 0, 0, 0
     lastTouch = None
     winner_text = None
+    win_sound_played = False
 
     powerup: PowerUp | None = None
     powerup_spawn_timer_ms = 0
@@ -315,9 +409,14 @@ def play_pong():
                     geek3YFac = 1
 
                 if event.key == pygame.K_r and winner_text is not None:
+                    if win_sound is not None:
+                        win_sound.stop()
+                    if gameover_sound is not None:
+                        gameover_sound.stop()
                     geek1Score, geek2Score, geek3Score = 0, 0, 0
                     lastTouch = None
                     winner_text = None
+                    win_sound_played = False
                     powerup = None
                     powerup_spawn_timer_ms = 0
                     for g in listOfGeeks:
@@ -386,6 +485,11 @@ def play_pong():
             elif geek3Score >= TARGET_SCORE:
                 winner_text = "Geek_3 gewinnt!"
 
+            if winner_text is not None and not win_sound_played:
+                win_sound_played = True
+                if win_sound is not None:
+                    win_sound.play()
+
             if powerup is not None:
                 powerup.display(screen, small_font)
 
@@ -415,7 +519,9 @@ def play_pong():
 
         pygame.display.update()
 
+    pygame.mixer.quit()
     pygame.quit()
+    print("Thanks for Playing the Pong Game!")
 
 
 if __name__ == "__main__":
