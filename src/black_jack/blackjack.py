@@ -287,7 +287,7 @@ def play_blackjack() -> None:
                 print("Blackjack! You win immediately!")
                 print("Your cards:", format_cards(player_cards))
                 _play_sound(win_sound)
-                _show_result_image(WIN_IMAGE_PATH, "Blackjack - Gewonnen!")
+                _show_result_image(WIN_IMAGE_PATH, "Blackjack - Gewonnen(Won)!")
             else:
                 while True:
                     player_score = calculate_score(player_cards)

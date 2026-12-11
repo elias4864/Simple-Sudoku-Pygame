@@ -2,12 +2,14 @@ import importlib.util
 from pathlib import Path
 import sys
 
+import pygame
+
 SRC_DIR = str(Path(__file__).resolve().parent)
 if SRC_DIR not in sys.path:
     sys.path.insert(0, SRC_DIR)
 
 from Maze.maze import play_mazerunner
-from black_jack.blackjack import play_blackjack
+from black_jack.blackjack import play_blackjack, _find_asset, _show_result_image
 from art_pictures_and_more.art import Logo
 from art_pictures_and_more.art import start_bild
 from art_pictures_and_more.game_dixionary import games
@@ -25,6 +27,34 @@ _GTN_MOD = importlib.util.module_from_spec(_GTN_SPEC)
 _GTN_SPEC.loader.exec_module(_GTN_MOD)
 play_guess_the_number = _GTN_MOD.play_guess_the_number
 
+
+
+
+
+THANKS_IMAGE_PATH = _find_asset(
+    "Thanks.gif",
+    ("*thanks*.gif", "*thanks*.jpg", "*thanks*.png"),
+)
+
+
+def _load_gif_frames(image_path: Path, width: int, height: int) -> list[tuple[pygame.Surface, int]] | None:
+    try:
+        from PIL import Image, ImageSequence
+    except ImportError:
+        return None
+
+    frames: list[tuple[pygame.Surface, int]] = []
+    with Image.open(image_path) as pil_img:
+        for frame in ImageSequence.Iterator(pil_img):
+            duration = int(frame.info.get("duration", 80))
+            duration = max(20, duration)
+            rgba_frame = frame.convert("RGBA")
+            surface = pygame.image.frombuffer(
+                rgba_frame.tobytes(), rgba_frame.size, "RGBA"
+            ).copy()
+            scaled = pygame.transform.smoothscale(surface, (width, height))
+            frames.append((scaled, duration))
+    return frames if frames else None
 
 def show_start_screen():
     print(Logo)
@@ -81,6 +111,8 @@ def main():
 
         elif choice_one == "q":
             print("Thanks for playing!")
+            _show_result_image(THANKS_IMAGE_PATH, "Thanks for playing!", duration_ms=2500)
+
             playgame = False
         else:
             print('Please enter "C" for Color Games, "B" for Black White Games or "Q" to Quit.')

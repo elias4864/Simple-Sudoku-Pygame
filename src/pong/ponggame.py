@@ -14,7 +14,7 @@ FPS = 30
 BASE_BALL_SPEED = 4.0
 MAX_BALL_SPEED = 9.0
 SPEED_INCREMENT = 0.18
-BALL_TRAIL_LENGTH = 18
+BALL_TRAIL_LENGTH = 20
 BUFF_DURATION_MS = 5000
 
 BLACK = (0, 0, 0)
@@ -24,6 +24,11 @@ CYAN = (0, 200, 255)
 YELLOW = (255, 215, 0)
 MAGENTA = (255, 90, 210)
 GRAY = (60, 60, 70)
+
+BG_TOP_COLOR = (10, 14, 24)
+BG_BOTTOM_COLOR = (18, 25, 42)
+GRID_COLOR = (28, 38, 60)
+COURT_LINE_COLOR = (48, 64, 96)
 
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parent.parent  # C:\Users\elias\Sudoku
@@ -61,6 +66,10 @@ WIN_IMAGE_PATH = _find_asset("Win.jpg", ("*win*.jpg", "*win*.jpeg", "*win*.png")
 LOST_IMAGE_PATH = _find_asset(
     "Lost.jpg",
     ("*lost*.jpg", "*lost*.jpeg", "*lost*.png", "*gameover*.jpg", "*gameover*.png"),
+)
+BG_IMAGE_PATH = _find_asset(
+    "background.jpg",
+    ("*background*.jpg", "*background*.png", "*bg*.jpg", "*bg*.png"),
 )
 WIN_SOUND_PATH = _find_asset(
     "emand_edroff-victory-bell-success-fanfare-576275.mp3",
@@ -240,20 +249,50 @@ class Ball:
         self.base_speed = float(speed)
         self.speed = float(speed)
         self.color = color
+        self.trail_color = (120, 220, 255)
         self.xFac = 1.0
         self.yFac = -1.0
         self.firstTime = 1
         self.history: deque[tuple[int, int]] = deque(maxlen=trail_length)
 
+        glow_size = self.radius * 5
+        self._glow_surf = pygame.Surface((glow_size, glow_size), pygame.SRCALPHA)
+        center = glow_size // 2
+        for r in range(center, 1, -2):
+            alpha = int(38 * (1.0 - r / center) ** 1.7)
+            pygame.draw.circle(self._glow_surf, (*self.trail_color, alpha), (center, center), r)
+
     def display(self, screen):
         total = len(self.history)
         for idx, (hx, hy) in enumerate(self.history, start=1):
             factor = idx / max(1, total)
-            trail_radius = max(2, int(self.radius * factor * 0.85))
-            trail_color = tuple(int(c * factor * 0.5) for c in self.color)
-            pygame.draw.circle(screen, trail_color, (hx, hy), trail_radius)
+            trail_radius = max(2, int(self.radius * (factor ** 0.75) * 0.9))
+            trail_surf = pygame.Surface((trail_radius * 2 + 4, trail_radius * 2 + 4), pygame.SRCALPHA)
+            alpha = int(155 * (factor ** 1.4))
+            pygame.draw.circle(
+                trail_surf,
+                (*self.trail_color, alpha),
+                (trail_radius + 2, trail_radius + 2),
+                trail_radius,
+            )
+            screen.blit(trail_surf, (hx - trail_radius - 2, hy - trail_radius - 2))
 
-        pygame.draw.circle(screen, self.color, (int(self.posx), int(self.posy)), self.radius)
+        cx, cy = int(self.posx), int(self.posy)
+
+        # Weicher Lichtschein um den Ball
+        glow_rect = self._glow_surf.get_rect(center=(cx, cy))
+        screen.blit(self._glow_surf, glow_rect)
+
+        # Ballkörper + Außenring + Glanzpunkt
+        pygame.draw.circle(screen, self.color, (cx, cy), self.radius)
+        pygame.draw.circle(screen, CYAN, (cx, cy), self.radius, width=1)
+        highlight_offset = max(2, self.radius // 3)
+        pygame.draw.circle(
+            screen,
+            WHITE,
+            (cx - highlight_offset, cy - highlight_offset),
+            max(2, self.radius // 3),
+        )
 
     def update(self):
         self.history.append((int(self.posx), int(self.posy)))
@@ -344,9 +383,58 @@ def _load_win_image():
         return None
 
 
-def _draw_center_line(screen):
-    for y in range(45, HEIGHT - 20, 24):
-        pygame.draw.rect(screen, GRAY, (WIDTH // 2 - 2, y, 4, 12))
+def _create_background_surface(width: int, height: int) -> pygame.Surface:
+    """Erstellt einen ruhigen, kontrastreichen Arena-Hintergrund (oder lädt ein optionales Bild)."""
+    surf = pygame.Surface((width, height))
+
+    if BG_IMAGE_PATH.exists():
+        try:
+            loaded = pygame.image.load(str(BG_IMAGE_PATH)).convert()
+            surf.blit(pygame.transform.smoothscale(loaded, (width, height)), (0, 0))
+            overlay = pygame.Surface((width, height), pygame.SRCALPHA)
+            overlay.fill((8, 12, 22, 130))
+            surf.blit(overlay, (0, 0))
+        except pygame.error:
+            pass
+
+    if not BG_IMAGE_PATH.exists() or surf.get_at((0, 0))[:3] == (0, 0, 0):
+        # Vertikaler Farbverlauf
+        for y in range(height):
+            t = y / max(1, height - 1)
+            r = int(BG_TOP_COLOR[0] + (BG_BOTTOM_COLOR[0] - BG_TOP_COLOR[0]) * t)
+            g = int(BG_TOP_COLOR[1] + (BG_BOTTOM_COLOR[1] - BG_TOP_COLOR[1]) * t)
+            b = int(BG_TOP_COLOR[2] + (BG_BOTTOM_COLOR[2] - BG_TOP_COLOR[2]) * t)
+            pygame.draw.line(surf, (r, g, b), (0, y), (width, y))
+
+        # Dezentes Arena-Raster
+        grid_step = 50
+        for x in range(grid_step, width, grid_step):
+            pygame.draw.line(surf, GRID_COLOR, (x, 0), (x, height), width=1)
+        for y in range(grid_step, height, grid_step):
+            pygame.draw.line(surf, GRID_COLOR, (0, y), (width, y), width=1)
+
+        # Feine Hintergrundpunkte für Tiefe
+        rng = random.Random(42)
+        for _ in range(45):
+            sx = rng.randint(12, width - 12)
+            sy = rng.randint(42, height - 34)
+            pygame.draw.circle(surf, (55, 72, 108), (sx, sy), 1)
+
+    # Oberer Score-Balken & unterer Info-Streifen
+    pygame.draw.rect(surf, (8, 11, 20), (0, 0, width, 42))
+    pygame.draw.line(surf, COURT_LINE_COLOR, (0, 42), (width, 42), width=2)
+    pygame.draw.rect(surf, (8, 11, 20), (0, height - 36, width, 36))
+    pygame.draw.line(surf, COURT_LINE_COLOR, (0, height - 36), (width, height - 36), width=2)
+
+    # Mittelkreis & gestrichelte Mittellinie
+    center_x, center_y = width // 2, (height + 6) // 2
+    pygame.draw.circle(surf, COURT_LINE_COLOR, (center_x, center_y), 78, width=2)
+    pygame.draw.circle(surf, GRID_COLOR, (center_x, center_y), 74, width=1)
+
+    for y in range(48, height - 42, 22):
+        pygame.draw.rect(surf, COURT_LINE_COLOR, (center_x - 2, y, 4, 12), border_radius=2)
+
+    return surf
 
 
 def play_pong():
@@ -360,6 +448,7 @@ def play_pong():
 
     font20 = pygame.font.Font("freesansbold.ttf", 20)
     small_font = pygame.font.Font("freesansbold.ttf", 14)
+    background_surf = _create_background_surface(WIDTH, HEIGHT)
     win_image = _load_win_image()
     win_sound = _load_sound(WIN_SOUND_PATH, fallback_freq=660.0)
     gameover_sound = _load_sound(GAMEOVER_SOUND_PATH, fallback_freq=220.0)
@@ -370,7 +459,7 @@ def play_pong():
     geek1 = Striker(20, 0, 10, 100, 10, GREEN, player_id=1)
     geek2 = Striker(WIDTH - 30, 0, 10, 100, 10, GREEN, player_id=2)
     geek3 = Striker(WIDTH // 2 - 5, HEIGHT // 2 - 50, 10, 100, 10, CYAN, player_id=3)
-    ball = Ball(WIDTH // 2, HEIGHT // 2, 7, BASE_BALL_SPEED, WHITE, trail_length=BALL_TRAIL_LENGTH)
+    ball = Ball(WIDTH // 2, HEIGHT // 2, 8, BASE_BALL_SPEED, WHITE, trail_length=BALL_TRAIL_LENGTH)
 
     geeks_by_id = {1: geek1, 2: geek2, 3: geek3}
     listOfGeeks = [geek1, geek2, geek3]
@@ -387,7 +476,7 @@ def play_pong():
 
     while running:
         dt_ms = clock.tick(FPS)
-        screen.fill(BLACK)
+        screen.blit(background_surf, (0, 0))
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -435,8 +524,6 @@ def play_pong():
             break
 
         if winner_text is None:
-            _draw_center_line(screen)
-
             for g in listOfGeeks:
                 g.tick_buff(dt_ms)
                 g.apply_magnet_pull(ball)
@@ -513,9 +600,9 @@ def play_pong():
             label_rect = label.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 160))
             screen.blit(label, label_rect)
 
-        geek1.displayScore(screen, font20, "Geek_1 : ", geek1Score, 210, 20, WHITE)
-        geek3.displayScore(screen, font20, "Geek_3 : ", geek3Score, WIDTH // 2, 20, CYAN)
-        geek2.displayScore(screen, font20, "Geek_2 : ", geek2Score, WIDTH - 110, 20, WHITE)
+        geek1.displayScore(screen, font20, "Geek_1 : ", geek1Score, 210, 21, WHITE)
+        geek3.displayScore(screen, font20, "Geek_3 : ", geek3Score, WIDTH // 2, 21, CYAN)
+        geek2.displayScore(screen, font20, "Geek_2 : ", geek2Score, WIDTH - 110, 21, WHITE)
 
         pygame.display.update()
 
