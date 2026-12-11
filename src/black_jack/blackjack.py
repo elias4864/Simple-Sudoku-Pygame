@@ -22,17 +22,19 @@ CARDS_LIST = [
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parent.parent  # C:\Users\elias\Sudoku
 ASSET_DIR = PROJECT_ROOT / "assets"
+IMAGES_DIR = ASSET_DIR / "images"
 SOUNDS_DIR = ASSET_DIR / "sounds"
 
 
 def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
     search_roots = [
+        IMAGES_DIR,
         SOUNDS_DIR,
-        ASSET_DIR / "images",
         ASSET_DIR,
         BASE_DIR,
         BASE_DIR / "assets",
         BASE_DIR / "sounds",
+        BASE_DIR / "images",
         BASE_DIR.parent,
     ]
     seen_roots: list[Path] = []
@@ -49,11 +51,18 @@ def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
             matches = list(root.rglob(pattern))
             if matches:
                 return matches[0]
-    return SOUNDS_DIR / filename
+    return IMAGES_DIR / filename
 
 
-WIN_IMAGE_PATH = ASSET_DIR / "images" / "Win.jpg"
-LOST_IMAGE_PATH = ASSET_DIR / "images" / "Lost.jpg"
+WIN_IMAGE_PATH = _find_asset("Win.jpg", ("*win*.jpg", "*win*.jpeg", "*win*.png"))
+LOST_IMAGE_PATH = _find_asset(
+    "Lost.jpg",
+    ("*lost*.jpg", "*lost*.jpeg", "*lost*.png", "*gameover*.jpg", "*gameover*.png"),
+)
+THANKS_IMAGE_PATH = _find_asset(
+    "Thanks.gif",
+    ("*thanks*.gif", "*thanks*.jpg", "*thanks*.png"),
+)
 
 
 def find_win_sound() -> Path:
@@ -73,6 +82,94 @@ def find_gameover_sound() -> Path:
 WIN_SOUND_PATH = find_win_sound()
 GAMEOVER_SOUND_PATH = find_gameover_sound()
 
+
+
+
+def _show_result_image(image_path: Path, title: str, duration_ms: int = 3000) -> None:
+    if not image_path.exists():
+        print(f"Bild nicht gefunden: {image_path}")
+        return
+
+    pygame.display.init()
+    try:
+        width, height = 600, 450
+        screen = pygame.display.set_mode((width, height))
+        pygame.display.set_caption(title)
+
+        gif_frames = (
+            _load_gif_frames(image_path, width, height)
+            if image_path.suffix.lower() == ".gif"
+            else None
+        )
+
+        start_ms = pygame.time.get_ticks()
+        clock = pygame.time.Clock()
+
+        if gif_frames:
+            frame_idx = 0
+            last_frame_ms = start_ms
+            screen.blit(gif_frames[0][0], (0, 0))
+            pygame.display.flip()
+
+            while pygame.time.get_ticks() - start_ms < duration_ms:
+                now_ms = pygame.time.get_ticks()
+                for event in pygame.event.get():
+                    if event.type in (pygame.QUIT, pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
+                        return
+
+                _, frame_delay = gif_frames[frame_idx]
+                if now_ms - last_frame_ms >= frame_delay:
+                    frame_idx = (frame_idx + 1) % len(gif_frames)
+                    last_frame_ms = now_ms
+                    screen.blit(gif_frames[frame_idx][0], (0, 0))
+                    pygame.display.flip()
+
+                clock.tick(60)
+        else:
+            raw_img = pygame.image.load(str(image_path))
+            img = (
+                raw_img.convert_alpha()
+                if image_path.suffix.lower() in (".png", ".gif")
+                else raw_img.convert()
+            )
+            try:
+                scaled = pygame.transform.smoothscale(img, (width, height))
+            except ValueError:
+                scaled = pygame.transform.scale(img, (width, height))
+
+            screen.blit(scaled, (0, 0))
+            pygame.display.flip()
+
+            while pygame.time.get_ticks() - start_ms < duration_ms:
+                for event in pygame.event.get():
+                    if event.type in (pygame.QUIT, pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
+                        return
+                clock.tick(30)
+    except pygame.error as exc:
+        print(f"Fehler beim Anzeigen von {image_path}: {exc}")
+    finally:
+        pygame.display.quit()
+
+
+
+def _load_gif_frames(image_path: Path, width: int, height: int) -> list[tuple[pygame.Surface, int]] | None:
+    try:
+        from PIL import Image, ImageSequence
+    except ImportError:
+        return None
+
+    frames: list[tuple[pygame.Surface, int]] = []
+    with Image.open(image_path) as pil_img:
+        for frame in ImageSequence.Iterator(pil_img):
+            duration = int(frame.info.get("duration", 80))
+            duration = max(20, duration)
+            rgba_frame = frame.convert("RGBA")
+            surface = pygame.image.frombuffer(
+                rgba_frame.tobytes(), rgba_frame.size, "RGBA"
+            ).copy()
+            scaled = pygame.transform.smoothscale(surface, (width, height))
+            frames.append((scaled, duration))
+    return frames if frames else None
 
 def _ensure_mixer() -> bool:
     if pygame.mixer.get_init() is not None:
@@ -95,6 +192,27 @@ def _load_win_sound() -> pygame.mixer.Sound | None:
     except pygame.error as exc:
         print(f"Fehler beim Laden des Win-Sounds: {exc}")
         return None
+
+
+
+def _load_gif_frames(image_path: Path, width: int, height: int) -> list[tuple[pygame.Surface, int]] | None:
+    try:
+        from PIL import Image, ImageSequence
+    except ImportError:
+        return None
+
+    frames: list[tuple[pygame.Surface, int]] = []
+    with Image.open(image_path) as pil_img:
+        for frame in ImageSequence.Iterator(pil_img):
+            duration = int(frame.info.get("duration", 80))
+            duration = max(20, duration)
+            rgba_frame = frame.convert("RGBA")
+            surface = pygame.image.frombuffer(
+                rgba_frame.tobytes(), rgba_frame.size, "RGBA"
+            ).copy()
+            scaled = pygame.transform.smoothscale(surface, (width, height))
+            frames.append((scaled, duration))
+    return frames if frames else None
 
 
 def _load_gameover_sound() -> pygame.mixer.Sound | None:
@@ -169,6 +287,7 @@ def play_blackjack() -> None:
                 print("Blackjack! You win immediately!")
                 print("Your cards:", format_cards(player_cards))
                 _play_sound(win_sound)
+                _show_result_image(WIN_IMAGE_PATH, "Blackjack - Gewonnen!")
             else:
                 while True:
                     player_score = calculate_score(player_cards)
@@ -199,13 +318,15 @@ def play_blackjack() -> None:
 
                         if player_score > 21:
                             player_busted = True
-                            print("Bust! Over 21. Dealer wins.")
+                            print("Bust! Over 21. Dealer wins.,you lose")
+
                             print(
                                 "Final cards:",
                                 format_cards(player_cards),
                                 f"(Score: {player_score})\n",
                             )
                             _play_sound(gameover_sound)
+                            _show_result_image(LOST_IMAGE_PATH, "Blackjack - Verloren!")
                             break
                     elif choice in ("s", "stop", "stand"):
                         print()
@@ -231,12 +352,15 @@ def play_blackjack() -> None:
                     if dealer_score > 21:
                         print("Dealer busts! You win!")
                         _play_sound(win_sound)
+                        _show_result_image(WIN_IMAGE_PATH, "Blackjack - Gewonnen!")
                     elif player_score > dealer_score:
                         print("You win! Higher score than dealer.")
                         _play_sound(win_sound)
+                        _show_result_image(WIN_IMAGE_PATH, "Blackjack - Gewonnen!")
                     elif dealer_score > player_score:
                         print("Dealer wins! Higher score than yours.")
                         _play_sound(gameover_sound)
+                        _show_result_image(LOST_IMAGE_PATH, "Blackjack - Verloren!")
                     else:
                         print("Push! It's a tie.")
 
@@ -246,6 +370,8 @@ def play_blackjack() -> None:
             again = input('\nPlay another round? ["y" / "n"]: ').strip().lower()
             if again not in ("y", "j", "yes", "ja"):
                 print("Thanks for playing Blackjack!")
+
+                _show_result_image(THANKS_IMAGE_PATH, "Thanks for playing!", duration_ms=2500)
                 break
             print()
     finally:
