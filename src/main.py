@@ -7,6 +7,7 @@ if SRC_DIR not in sys.path:
     sys.path.insert(0, SRC_DIR)
 
 from Maze.maze import play_mazerunner
+from black_jack.blackjack import play_blackjack
 from art_pictures_and_more.art import Logo
 from art_pictures_and_more.art import start_bild
 from art_pictures_and_more.game_dixionary import games
@@ -65,7 +66,7 @@ def main():
 
             if old_choice == "1":
                 print("\n" * 100)
-                print("Black Jack ist noch nicht implementiert.")
+                play_blackjack()
             elif old_choice == "2":
                 print("\n" * 100)
                 rock_paper_scissors()

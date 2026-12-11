@@ -1,7 +1,7 @@
 import random
 
-card_categories = ["Hearts", "Diamonds", "Clubs", "Spades"]
-cards_list = [
+CARD_CATEGORIES = ["Hearts", "Diamonds", "Clubs", "Spades"]
+CARDS_LIST = [
     "Ace",
     "2",
     "3",
@@ -15,32 +15,30 @@ cards_list = [
     "Jack",
     "Queen",
     "King",
-    "farmer"
 ]
 
-#Create Desk
 
-def create_deck():
+def create_deck() -> list[tuple[str, str]]:
     deck = [
         (card, category)
-        for category in card_categories
-        for card in cards_list
+        for category in CARD_CATEGORIES
+        for card in CARDS_LIST
     ]
     random.shuffle(deck)
     return deck
 
 
-def card_value(card):
-    if card[0] in ["Jack", "Queen", "King","Ace"]:
+def card_value(card: tuple[str, str]) -> int:
+    rank = card[0]
+    if rank in ("Jack", "Queen", "King"):
         return 10
-    if card[0] == "Ace":
+    if rank == "Ace":
         return 11
-    return int(card[0])
+    return int(rank)
 
 
-def calculate_score(cards):
+def calculate_score(cards: list[tuple[str, str]]) -> int:
     score = sum(card_value(card) for card in cards)
-    # Count Aces as 1 instead of 11 if the score would exceed 21
     aces = sum(1 for card in cards if card[0] == "Ace")
     while score > 21 and aces > 0:
         score -= 10
@@ -48,79 +46,96 @@ def calculate_score(cards):
     return score
 
 
-def play_blackjack():
-    deck = create_deck()
-    player_cards = [deck.pop(), deck.pop()]
-    dealer_cards = [deck.pop(), deck.pop()]
-    player_busted = False
+def format_cards(cards: list[tuple[str, str]]) -> str:
+    return ", ".join(f"{rank} of {suit}" for rank, suit in cards)
+
+
+def play_blackjack() -> None:
+    print("\n=== Welcome to Blackjack ===\n")
 
     while True:
-        player_score = calculate_score(player_cards)
-        dealer_visible_score = card_value(dealer_cards[0])
+        deck = create_deck()
+        player_cards = [deck.pop(), deck.pop()]
+        dealer_cards = [deck.pop(), deck.pop()]
+        player_busted = False
 
-        print("Cards Player Has:", player_cards)
-        print("Score Of The Player:", player_score)
-        print(
-            "Dealer's Visible Card:",
-            dealer_cards[0],
-            f"(Value: {dealer_visible_score})",
-        )
-        print()
-
-        if player_score == 21:
-            print("Blackjack! Standing automatically.\n")
-            break
-
-        choice = input(
-            'What do you want? ["play" to draw a card, "stop" to stand]: '
-        ).strip().lower()
-
-        if choice == "play":
-            new_card = deck.pop()
-            player_cards.append(new_card)
-            player_score = calculate_score(player_cards)
-            print("Drew:", new_card, "-> New Score:", player_score, "\n")
-
-            if player_score > 21:
-                player_busted = True
-                print("Cards Player Has:", player_cards)
-                print("Score Of The Player:", player_score)
-                print(
-                    "Dealer wins (Player Loss Because Player Score is exceeding 21)"
-                )
-                break
-        elif choice == "stop":
-            print()
-            break
+        # Sofortiger Blackjack prüfen
+        if calculate_score(player_cards) == 21 and calculate_score(dealer_cards) == 21:
+            print("Both you and the dealer have Blackjack! It's a tie.")
+            print("Player:", format_cards(player_cards))
+            print("Dealer:", format_cards(dealer_cards))
+        elif calculate_score(player_cards) == 21:
+            print("Blackjack! You win immediately!")
+            print("Your cards:", format_cards(player_cards))
         else:
-            print("Invalid choice. Please try again.\n")
+            while True:
+                player_score = calculate_score(player_cards)
+                dealer_visible_score = calculate_score([dealer_cards[0]])
 
-    if player_busted:
-        return
+                print("Your cards:", format_cards(player_cards), f"(Score: {player_score})")
+                print(
+                    "Dealer shows:",
+                    f"{dealer_cards[0][0]} of {dealer_cards[0][1]}",
+                    f"(Value: {dealer_visible_score})",
+                )
 
-    dealer_score = calculate_score(dealer_cards)
-    while dealer_score < 17:
-        new_card = deck.pop()
-        dealer_cards.append(new_card)
-        dealer_score = calculate_score(dealer_cards)
+                if player_score == 21:
+                    print("You reached 21! Standing automatically.\n")
+                    break
 
-    print("Dealer reveals cards:", dealer_cards)
-    print("Dealer's Score:", dealer_score)
-    print()
+                choice = (
+                    input('Action? ["h" / "play" to hit, "s" / "stop" to stand]: ')
+                    .strip()
+                    .lower()
+                )
 
-    if dealer_score > 21:
-        print("Player wins (Dealer Loss Because Dealer Score is exceeding 21)")
-    elif player_score > dealer_score:
-        print("Player wins (Player Has Higher Score than Dealer)")
-    elif dealer_score > player_score:
-        print("Dealer wins (Dealer Has Higher Score than Player)")
-    elif dealer_score > player_score:
-        print("Dealer wins (Dealer Has Higher Score than Player)")
-    else:
-        print("It's a tie.")
+                if choice in ("h", "play", "hit"):
+                    new_card = deck.pop()
+                    player_cards.append(new_card)
+                    player_score = calculate_score(player_cards)
+                    print(f"Drew: {new_card[0]} of {new_card[1]} -> Score: {player_score}\n")
 
-    print("Final Cards - Player:", player_cards, "Score:", player_score)
-    print("Final Cards - Dealer:", dealer_cards, "Score:", dealer_score)
+                    if player_score > 21:
+                        player_busted = True
+                        print("Bust! Over 21. Dealer wins.")
+                        print("Final cards:", format_cards(player_cards), f"(Score: {player_score})\n")
+                        break
+                elif choice in ("s", "stop", "stand"):
+                    print()
+                    break
+                else:
+                    print('Invalid input. Enter "play" (or "h") or "stop" (or "s").\n')
+
+            if not player_busted:
+                dealer_score = calculate_score(dealer_cards)
+                print("Dealer reveals:", format_cards(dealer_cards), f"(Score: {dealer_score})")
+
+                while dealer_score < 17:
+                    new_card = deck.pop()
+                    dealer_cards.append(new_card)
+                    dealer_score = calculate_score(dealer_cards)
+                    print(f"Dealer draws {new_card[0]} of {new_card[1]} -> Score: {dealer_score}")
+
+                print()
+                player_score = calculate_score(player_cards)
+
+                if dealer_score > 21:
+                    print("Dealer busts! You win!")
+                elif player_score > dealer_score:
+                    print("You win! Higher score than dealer.")
+                elif dealer_score > player_score:
+                    print("Dealer wins! Higher score than yours.")
+                else:
+                    print("Push! It's a tie.")
+
+                print(f"Final Player: {format_cards(player_cards)} ({player_score})")
+                print(f"Final Dealer: {format_cards(dealer_cards)} ({dealer_score})")
+
+        again = input('\nPlay another round? ["y" / "n"]: ').strip().lower()
+        if again not in ("y", "j", "yes", "ja"):
+            print("Thanks for playing Blackjack!")
+            break
+        print()
 
 
 if __name__ == "__main__":
