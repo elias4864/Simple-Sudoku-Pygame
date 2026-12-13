@@ -21,14 +21,31 @@ from spezial_jahreszeiten.weihnachtskalender import play_kalendar
 from sudoku.sudoku import play_sudoku
 from tic_tac_toe.tictactoe import play_tictactoe
 
-_GTN_PATH = Path(SRC_DIR) / "guess_the_number" / "guess-the-number.py"
-_GTN_SPEC = importlib.util.spec_from_file_location("guess_the_number_game", _GTN_PATH)
-_GTN_MOD = importlib.util.module_from_spec(_GTN_SPEC)
-_GTN_SPEC.loader.exec_module(_GTN_MOD)
-play_guess_the_number = _GTN_MOD.play_guess_the_number
+
+def _load_guess_the_number():
+    gtn_path = Path(SRC_DIR) / "guess_the_number" / "guess-the-number.py"
+    if not gtn_path.exists():
+        print(f"Hinweis: {gtn_path} wurde nicht gefunden.")
+        return lambda: print("Guess the Number ist aktuell nicht verfügbar.")
+
+    spec = importlib.util.spec_from_file_location("guess_the_number_game", gtn_path)
+    if spec is None or spec.loader is None:
+        return lambda: print("Guess the Number konnte nicht geladen werden.")
+
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    for func_name in ("play_guess_the_number", "guess_the_number", "play_game", "play", "game", "main"):
+        fn = getattr(mod, func_name, None)
+        if callable(fn):
+            return fn
+
+    available = [name for name in dir(mod) if not name.startswith("_")]
+    print(f"Hinweis: Keine passende Startfunktion in guess-the-number.py gefunden. Vorhanden: {available}")
+    return lambda: print("In guess-the-number.py fehlt eine aufrufbare Spielfunktion (z. B. play_guess_the_number()).")
 
 
-
+play_guess_the_number = _load_guess_the_number()
 
 
 THANKS_IMAGE_PATH = _find_asset(
@@ -55,6 +72,7 @@ def _load_gif_frames(image_path: Path, width: int, height: int) -> list[tuple[py
             scaled = pygame.transform.smoothscale(surface, (width, height))
             frames.append((scaled, duration))
     return frames if frames else None
+
 
 def show_start_screen():
     print(Logo)

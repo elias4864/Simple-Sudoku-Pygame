@@ -1,11 +1,20 @@
 from pathlib import Path
-import random
 import pygame
 
-WIDTH, HEIGHT = 600, 400
-MAX_WRONG_GUESSES = 4
+WIDTH = 720
+HEIGHT = 720
+WHITE = (255, 255, 255)
+BG = (60, 25, 60)
+
+QUESTIONS = (
+    ("Which keyword defines a function in Python?", ["def"]),
+    ("What file extension do Python source files use?", ["py", ".py"]),
+    ("Which function prints text in the terminal?", ["print", "print()"]),
+)
+
 BASE_DIR = Path(__file__).resolve().parents[2]
 ASSET_DIR = BASE_DIR / "assets"
+IMAGE_PATH = ASSET_DIR / "images" / "Thanks.jpg"
 WIN_IMAGE_PATH = ASSET_DIR / "images" / "Win.jpg"
 LOST_IMAGE_PATH = ASSET_DIR / "images" / "Lost.jpg"
 
@@ -17,6 +26,7 @@ def find_win_sound() -> Path:
 
     matches = list(BASE_DIR.rglob("*victory-bell*.mp3")) + list(BASE_DIR.rglob("*win*.mp3"))
     return matches[0] if matches else direct
+
 
 def find_gameover_sound() -> Path:
     direct = Path(__file__).resolve().parent / "koiroylers-game-over-voice-355993.mp3"
@@ -31,74 +41,121 @@ WIN_SOUND_PATH = find_win_sound()
 GAMEOVER_SOUND_PATH = find_gameover_sound()
 
 
-def new_round():
-    # secret, guess_text, result_image, game_over, status_msg, wrong_guesses
-    return random.randint(1, 5), "", None, False, "Guess 1-5 and press Enter", 0
-
-
-def _load_win_image():
-    if not WIN_IMAGE_PATH.exists():
-        return None
-    try:
-        img = pygame.image.load(str(WIN_IMAGE_PATH)).convert()
-        return pygame.transform.scale(img, (WIDTH, HEIGHT))
-    except pygame.error:
-        return None
-
-
-def _load_lost_image():
-    if not LOST_IMAGE_PATH.exists():
-        return None
-    try:
-        img = pygame.image.load(str(LOST_IMAGE_PATH)).convert()
-        return pygame.transform.scale(img, (WIDTH, HEIGHT))
-    except pygame.error:
-        return None
-
-
 def _ensure_mixer() -> bool:
     if pygame.mixer.get_init() is not None:
         return True
     try:
         pygame.mixer.init()
         return True
-    except pygame.error:
+    except pygame.error as err:
+        print(f"Fehler beim Initialisieren des Mixers: {err}")
         return False
 
 
-def _load_win_sound():
-    if not WIN_SOUND_PATH.exists() or not _ensure_mixer():
+def load_image_safely(path: Path, scale_size=None, convert_alpha: bool = True):
+    if not path.exists():
+        print(f"Hinweis: Datei existiert nicht unter {path}")
+        return None
+
+    try:
+        image = pygame.image.load(str(path))
+        image = image.convert_alpha() if convert_alpha else image.convert()
+        if scale_size is not None:
+            image = pygame.transform.scale(image, scale_size)
+        print(f"Erfolg: Bild geladen ({image.get_width()}x{image.get_height()} px)")
+        return image
+    except pygame.error as err:
+        print(f"Fehler beim Laden von {path}: {err}")
+        return None
+
+
+def _load_win_image():
+    return load_image_safely(WIN_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False)
+
+
+def _load_lost_image():
+    return load_image_safely(LOST_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False)
+
+
+def _load_sound_safely(path: Path):
+    if not path.exists():
+        print(f"Hinweis: Sounddatei nicht gefunden unter {path}")
+        return None
+    if not _ensure_mixer():
         return None
     try:
-        return pygame.mixer.Sound(str(WIN_SOUND_PATH))
-    except pygame.error:
+        sound = pygame.mixer.Sound(str(path))
+        print(f"Erfolg: Sound geladen ({path.name})")
+        return sound
+    except pygame.error as err:
+        print(f"Fehler beim Laden von {path}: {err}")
         return None
+
+
+def _load_win_sound():
+    return _load_sound_safely(WIN_SOUND_PATH)
 
 
 def _load_gameover_sound():
-    if not GAMEOVER_SOUND_PATH.exists() or not _ensure_mixer():
-        return None
-    try:
-        return pygame.mixer.Sound(str(GAMEOVER_SOUND_PATH))
-    except pygame.error:
-        return None
+    return _load_sound_safely(GAMEOVER_SOUND_PATH)
 
 
-def play_guess_the_number():
+def draw_text(screen, text, font, color, x, y):
+    rendered = font.render(text, True, color)
+    screen.blit(rendered, (x, y))
+
+
+def show_thanks_screen(screen, clock, thanks_img):
+    """Zeigt das Thanks-Bild kurz an, bis eine Taste gedrückt, geklickt oder 3 Sek. gewartet wird."""
+    if thanks_img is None:
+        return
+
+    scaled_img = pygame.transform.scale(thanks_img, (520, 400))
+    rect = scaled_img.get_rect(center=(WIDTH // 2, HEIGHT // 2))
+
+    start_ticks = pygame.time.get_ticks()
+    waiting = True
+
+    while waiting:
+        for event in pygame.event.get():
+            if event.type in (pygame.QUIT, pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
+                waiting = False
+
+        if pygame.time.get_ticks() - start_ticks >= 3000:
+            waiting = False
+
+        screen.fill(WHITE)
+        screen.blit(scaled_img, rect)
+        pygame.display.flip()
+        clock.tick(60)
+
+
+def game():
+    pygame.mixer.pre_init(44100, -16, 2, 512)
     pygame.init()
-    screen = pygame.display.set_mode((WIDTH, HEIGHT))
-    pygame.display.set_caption("Number Guess Game")
-    print("Willkommen zum Guess-The-Number Game!")
+    _ensure_mixer()
 
+    screen = pygame.display.set_mode((WIDTH, HEIGHT))
+    pygame.display.set_caption("Quiz")
+    print("Welcome to the Questionquiz")
+
+    thanks_img = load_image_safely(IMAGE_PATH)
     win_img = _load_win_image()
     lost_img = _load_lost_image()
+
     win_sound = _load_win_sound()
     gameover_sound = _load_gameover_sound()
-    font = pygame.font.SysFont(None, 36)
-    small_font = pygame.font.SysFont(None, 24)
+
+    font = pygame.font.SysFont("Corbel", 40)
+    small_font = pygame.font.SysFont("Corbel", 30)
     clock = pygame.time.Clock()
 
-    secret, guess_text, result_image, game_over, status_msg, wrong_guesses = new_round()
+    score = 0
+    question_number = 0
+    user_answer = ""
+    results = []
+    finished = False
+    end_sound_played = False
     running = True
 
     while running:
@@ -110,69 +167,89 @@ def play_guess_the_number():
                 if event.key == pygame.K_ESCAPE:
                     running = False
 
-                elif game_over and event.key == pygame.K_r:
-                    secret, guess_text, result_image, game_over, status_msg, wrong_guesses = new_round()
-
-                elif not game_over:
+                elif not finished:
                     if event.key == pygame.K_RETURN:
-                        if guess_text.isdigit():
-                            guess = int(guess_text)
-                            if not (1 <= guess <= 5):
-                                status_msg = "Enter a number between 1 and 5"
-                                guess_text = ""
-                            elif guess == secret:
-                                result_image = win_img
-                                game_over = True
-                                status_msg = "Correct! Press R to play again"
-                                if win_sound is not None:
-                                    win_sound.play()
-                            else:
-                                wrong_guesses += 1
-                                guess_text = ""
-                                if wrong_guesses >= MAX_WRONG_GUESSES:
-                                    result_image = lost_img
-                                    game_over = True
-                                    status_msg = f"Out of tries! Number was {secret}. Press R"
-                                    if gameover_sound is not None:
-                                        gameover_sound.play()
-                                elif guess < secret:
-                                    status_msg = "Too low! 1 try left"
-                                else:
-                                    status_msg = "Too high! 1 try left"
-                        else:
-                            status_msg = "Type a number first"
+                        question_text, valid_answers = QUESTIONS[question_number]
+                        cleaned_answer = user_answer.strip()
+                        is_correct = cleaned_answer.lower() in valid_answers
+
+                        if is_correct:
+                            score += 1
+
+                        results.append((question_text, cleaned_answer, is_correct))
+
+                        question_number += 1
+                        user_answer = ""
+
+                        if question_number >= len(QUESTIONS):
+                            finished = True
 
                     elif event.key == pygame.K_BACKSPACE:
-                        guess_text = guess_text[:-1]
+                        user_answer = user_answer[:-1]
 
-                    elif event.unicode.isdigit() and len(guess_text) < 2:
-                        guess_text += event.unicode
+                    elif event.unicode and event.unicode.isprintable():
+                        user_answer += event.unicode
 
-        if not running:
-            break
+        won = score == len(QUESTIONS)
 
-        screen.fill((30, 30, 30))
+        if finished and not end_sound_played:
+            if won and win_sound is not None:
+                win_sound.play()
+            elif not won and gameover_sound is not None:
+                gameover_sound.play()
+            end_sound_played = True
 
-        if game_over and result_image:
-            screen.blit(result_image, (0, 0))
-            restart_hint = small_font.render(
-                "Press R to play again or Esc for menu", True, (255, 255, 255)
+        screen.fill(BG)
+
+        if not finished:
+            draw_text(
+                screen,
+                f"Question {question_number + 1}/{len(QUESTIONS)}",
+                font,
+                WHITE,
+                40,
+                80,
             )
-            screen.blit(restart_hint, (20, 20))
+            draw_text(
+                screen,
+                QUESTIONS[question_number][0],
+                small_font,
+                WHITE,
+                40,
+                220,
+            )
+            draw_text(screen, user_answer, font, WHITE, 40, 350)
+            draw_text(screen, "Press ENTER to submit", small_font, WHITE, 40, 500)
         else:
-            prompt = font.render(status_msg, True, (255, 255, 255))
-            entry = font.render(guess_text, True, (0, 220, 130))
-            prompt_rect = prompt.get_rect(center=(WIDTH // 2, 150))
-            entry_rect = entry.get_rect(center=(WIDTH // 2, 205))
-            screen.blit(prompt, prompt_rect)
-            screen.blit(entry, entry_rect)
+            if won and win_img is not None:
+                screen.blit(win_img, (0, 0))
+            elif not won and lost_img is not None:
+                screen.blit(lost_img, (0, 0))
+
+            draw_text(screen, "Quiz Finished!", font, WHITE, 200, 250)
+            draw_text(
+                screen,
+                f"Score: {score}/{len(QUESTIONS)}",
+                font,
+                WHITE,
+                200,
+                350,
+            )
 
         pygame.display.flip()
         clock.tick(60)
 
+    pygame.mixer.stop()
+    show_thanks_screen(screen, clock, thanks_img)
     pygame.quit()
-    print("Thanks for Playing the guess-the Number Game!")
+
+    print("\n--- Quiz Results ---")
+    print(f"Final Score: {score}/{len(QUESTIONS)}")
+    for idx, (q, ans, correct) in enumerate(results, start=1):
+        status = "Correct" if correct else "Wrong"
+        print(f"{idx}. {q} -> Your answer: '{ans}' [{status}]")
+    print("Thank you for playing our Quiz")
 
 
 if __name__ == "__main__":
-    play_guess_the_number()
+    game()
