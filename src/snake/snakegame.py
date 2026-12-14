@@ -28,7 +28,8 @@ ATTACKER_EYE_COLOR = (255, 240, 120)
 LAVA_COLOR = (255, 70, 20)
 LAVA_CORE_COLOR = (255, 210, 50)
 
-POINTS_PER_SHRINK = 4          # Alle 4 Punkte schrumpft der Bereich
+SHRINK_PER_POINT = 1           # Kontinuierliches Schrumpfen bei jedem Punkt
+SHRINK_PER_TEN_SEC = 1         # Zusätzliches Schrumpfen alle 10 Sekunden Spielzeit
 SHRINK_STEP = CELL_SIZE        # Um 1 Zelle pro Seite nach innen
 MIN_PLAY_WIDTH = 160
 MIN_PLAY_HEIGHT = 120
@@ -40,7 +41,7 @@ POWERUP_SPAWN_CHANCE = 0.35
 ATTACKER_SPAWN_SCORE = 3
 ATTACKER_MOVE_INTERVAL_MS = 220
 
-LAVA_SPAWN_SCORE = 8           # Lava ab 8 Punkten ...
+LAVA_SPAWN_SCORE = 8           # Rand wird zu Lava ab 8 Punkten ...
 LAVA_SPAWN_TIME_MS = 40_000    # ... oder nach 40 Sekunden (40000 ms)
 LAVA_SPREAD_INTERVAL_MS = 3500
 MAX_LAVA_CELLS = 14
@@ -206,13 +207,16 @@ def save_highscores(scores: dict[str, int]) -> None:
         print(f"Hinweis: Highscore konnte nicht gespeichert werden: {err}")
 
 
-def get_shrink_steps(effective_score: int) -> int:
-    return max(0, effective_score // POINTS_PER_SHRINK)
+def get_shrink_steps(score: int, elapsed_ms: int = 0, shrink_reduction: int = 0) -> int:
+    """Berechnet das kontinuierliche Schrumpfen anhand von Punkten und Spielzeit."""
+    time_steps = (max(0, elapsed_ms) // 10_000) * SHRINK_PER_TEN_SEC
+    raw_steps = max(0, score * SHRINK_PER_POINT + time_steps - shrink_reduction)
+    return raw_steps
 
 
-def get_play_bounds(score: int, shrink_reduction: int = 0):
+def get_play_bounds(score: int, elapsed_ms: int = 0, shrink_reduction: int = 0):
     """Gibt (left, top, right, bottom) des aktuellen aktiven Spielbereichs zurück."""
-    steps = get_shrink_steps(max(0, score - shrink_reduction))
+    steps = get_shrink_steps(score, elapsed_ms, shrink_reduction)
     max_shrink_x = max(0, (WIDTH - MIN_PLAY_WIDTH) // 2)
     max_shrink_y = max(0, (HEIGHT - MIN_PLAY_HEIGHT) // 2)
 
@@ -224,6 +228,33 @@ def get_play_bounds(score: int, shrink_reduction: int = 0):
     right = max(left + CELL_SIZE, WIDTH - left)
     bottom = max(top + CELL_SIZE, HEIGHT - top)
     return left, top, right, bottom
+
+
+def draw_perimeter_border_or_lava(screen, bounds, lava_active: bool, blink_timer_ms: int):
+    """Zeichnet den geschrumpften Rand entweder als Rahmen oder komplett als glühende Lava."""
+    left, top, right, bottom = bounds
+    pulse = (blink_timer_ms // 200) % 2 == 0
+
+    if not lava_active:
+        pygame.draw.rect(screen, BORDER_COLOR, (0, 0, WIDTH, HEIGHT))
+        pygame.draw.rect(screen, BLACK, (left, top, right - left, bottom - top))
+        return
+
+    screen.fill(LAVA_COLOR)
+    pygame.draw.rect(screen, BLACK, (left, top, right - left, bottom - top))
+
+    # Glühende Lava-Kacheln entlang des gesamten äußeren Randbereichs zeichnen
+    for y in range(0, HEIGHT, CELL_SIZE):
+        for x in range(0, WIDTH, CELL_SIZE):
+            if not (left <= x < right and top <= y < bottom):
+                pad = 4 if pulse else 6
+                pygame.draw.rect(screen, LAVA_COLOR, (x, y, CELL_SIZE, CELL_SIZE))
+                pygame.draw.rect(
+                    screen,
+                    LAVA_CORE_COLOR,
+                    (x + pad, y + pad, CELL_SIZE - 2 * pad, CELL_SIZE - 2 * pad),
+                    border_radius=3,
+                )
 
 
 def is_pos_near_edge(pos, bounds, margin_cells: int = 2) -> bool:
@@ -257,7 +288,7 @@ def is_in_bounds(pos, bounds) -> bool:
 
 
 def spawn_lava_cells(snake, bounds, food=None, powerup=None, obstacles=None, attacker_segments=None, lava=None, count: int = 3):
-    """Erzeugt neue Lava-Zellen mit Sicherheitsabstand zum Schlangenkopf."""
+    """Erzeugt zusätzliche Lava-Felder im Spielfeld mit Sicherheitsabstand zum Schlangenkopf."""
     existing = list(lava or [])
     if len(existing) >= MAX_LAVA_CELLS:
         return existing
@@ -286,7 +317,7 @@ def spawn_lava_cells(snake, bounds, food=None, powerup=None, obstacles=None, att
 
 
 def draw_lava(screen, lava: list[list[int]], blink_timer_ms: int):
-    """Zeichnet glühende Lava-Felder."""
+    """Zeichnet glühende Lava-Felder im inneren Spielbereich."""
     pulse = (blink_timer_ms // 250) % 2 == 0
     for lx, ly in lava:
         rect = pygame.Rect(lx, ly, CELL_SIZE, CELL_SIZE)
@@ -535,7 +566,8 @@ def reset_game(mode: str = "classic"):
     direction = (CELL_SIZE, 0)
     score = 0
     shrink_reduction = 0
-    bounds = get_play_bounds(score, shrink_reduction)
+    elapsed_ms = 0
+    bounds = get_play_bounds(score, elapsed_ms, shrink_reduction)
     food = create_food(snake, bounds)
     return {
         "mode": mode,
@@ -553,7 +585,7 @@ def reset_game(mode: str = "classic"):
         "score": score,
         "shrink_reduction": shrink_reduction,
         "foods_eaten": 0,
-        "elapsed_ms": 0,
+        "elapsed_ms": elapsed_ms,
         "slowmo_timer_ms": 0,
         "ghost_timer_ms": 0,
         "penalty_timer_ms": 0,
@@ -606,9 +638,9 @@ def draw_menu(
 
     info_lines = [
         ("Steuerung: Pfeile / WASD  |  Pause: P oder Leertaste", WHITE),
-        (f"Attacker ab {ATTACKER_SPAWN_SCORE} Pkt  |  Lava ab {LAVA_SPAWN_SCORE} Pkt oder {LAVA_SPAWN_TIME_MS // 1000}s", LAVA_COLOR),
+        (f"Rand schrumpft stetig & wird ab {LAVA_SPAWN_SCORE} Pkt / {LAVA_SPAWN_TIME_MS // 1000}s zu LAVA", LAVA_COLOR),
         ("Blau = Expand  |  Cyan = Slow-Mo  |  Weiß = Ghost", GHOST_COLOR),
-        (f"Arena schrumpft alle {POINTS_PER_SHRINK} Pkt  |  Uhrzeit: {current_real_clock()}", YELLOW),
+        (f"Attacker ab {ATTACKER_SPAWN_SCORE} Pkt  |  Uhrzeit: {current_real_clock()}", YELLOW),
         ("ENTER = Starten   |   ESC = Beenden", YELLOW),
     ]
     y = mode_y + 64
@@ -673,8 +705,8 @@ def play_snake():
             pygame.display.flip()
             continue
 
-        steps = get_shrink_steps(max(0, state["score"] - state["shrink_reduction"]))
-        current_fps = BASE_FPS if state["slowmo_timer_ms"] > 0 else min(MAX_FPS, BASE_FPS + steps)
+        steps = get_shrink_steps(state["score"], state["elapsed_ms"], state["shrink_reduction"])
+        current_fps = BASE_FPS if state["slowmo_timer_ms"] > 0 else min(MAX_FPS, BASE_FPS + steps // 2)
         dt_ms = clock.tick(current_fps)
 
         for event in pygame.event.get():
@@ -695,7 +727,7 @@ def play_snake():
         if not running:
             break
 
-        bounds = get_play_bounds(state["score"], state["shrink_reduction"])
+        bounds = get_play_bounds(state["score"], state["elapsed_ms"], state["shrink_reduction"])
         left, top, right, bottom = bounds
         state["lava"] = [cell for cell in state["lava"] if is_in_bounds(cell, bounds)]
         attacker_segs = state["attacker"]["segments"] if state["attacker"] else []
@@ -728,7 +760,7 @@ def play_snake():
                         state["obstacles"],
                         state["attacker"]["segments"] if state["attacker"] else None,
                         state["lava"],
-                        count=4,
+                        count=3,
                     )
                 else:
                     state["lava_timer_ms"] += dt_ms
@@ -787,7 +819,7 @@ def play_snake():
                 pu_info = POWERUP_TYPES[kind]
                 state["particles"].extend(spawn_particles(new_head, pu_info["color"], count=12))
                 if kind == "expand":
-                    state["shrink_reduction"] += 2 * POINTS_PER_SHRINK
+                    state["shrink_reduction"] += 3
                 elif kind == "slowmo":
                     state["slowmo_timer_ms"] = pu_info["duration_ms"]
                 elif kind == "ghost":
@@ -802,7 +834,7 @@ def play_snake():
                 state["score"] += bonus
                 state["foods_eaten"] += 1
 
-                bounds = get_play_bounds(state["score"], state["shrink_reduction"])
+                bounds = get_play_bounds(state["score"], state["elapsed_ms"], state["shrink_reduction"])
                 left, top, right, bottom = bounds
 
                 state["snake"] = [seg for seg in state["snake"] if is_in_bounds(seg, bounds)]
@@ -889,20 +921,11 @@ def play_snake():
                 play_sound_or_music(victory_sound, VICTORY_SOUND_PATH)
             state["end_sound_played"] = True
 
-        upcoming_shrink = (
-            max(0, state["score"] - state["shrink_reduction"]) + 1
-        ) % POINTS_PER_SHRINK == 0 and state["game_over"] is None
-        if upcoming_shrink and not state["paused"]:
+        if not state["paused"]:
             state["blink_timer_ms"] = (state["blink_timer_ms"] + dt_ms) % 600
-        elif not upcoming_shrink:
-            state["blink_timer_ms"] = 0
 
         # Rendering
-        screen.fill(BORDER_COLOR)
-        pygame.draw.rect(screen, BLACK, (left, top, right - left, bottom - top))
-
-        if upcoming_shrink and state["blink_timer_ms"] < 300:
-            pygame.draw.rect(screen, ORANGE, (left, top, right - left, bottom - top), width=CELL_SIZE)
+        draw_perimeter_border_or_lava(screen, bounds, state["lava_active"], state["blink_timer_ms"])
 
         if state["game_over"] is None and state["near_edge"]:
             pygame.draw.rect(screen, YELLOW, (left, top, right - left, bottom - top), width=3)
@@ -948,7 +971,7 @@ def play_snake():
         if state["attacker"]:
             hazards.append("ATTACKER")
         if state["lava_active"]:
-            hazards.append("LAVA")
+            hazards.append("RAND=LAVA")
         hazard_tag = f"  |  {' + '.join(hazards)}" if hazards else ""
 
         score_text = fonts["main"].render(
