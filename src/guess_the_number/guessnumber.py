@@ -11,6 +11,11 @@ IMAGES_DIR = ASSET_DIR / "images"
 SOUNDS_DIR = ASSET_DIR / "sounds"
 
 
+
+
+
+
+
 def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
     search_roots = [
         IMAGES_DIR,
