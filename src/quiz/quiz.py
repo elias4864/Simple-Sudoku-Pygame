@@ -92,6 +92,12 @@ DRAW_IMAGE_PATH = _find_asset(
 )
 
 
+WELCOME_PATH = _find_asset(
+    "Welcome.gif",
+    ("*welcome*.gif", "*welcome*.jpg", "*welcome*.jpeg", "*welcome*.png", "*start*.gif", "*start*.png"),
+)
+
+
 def find_win_sound() -> Path:
     return _find_asset(
         "emand_edroff-victory-bell-success-fanfare-576275.mp3",
@@ -103,6 +109,20 @@ def find_gameover_sound() -> Path:
     return _find_asset(
         "koiroylers-game-over-voice-355993.mp3",
         ("*game-over*.mp3", "*gameover*.mp3", "*game_over*.mp3", "*gameover*.wav"),
+    )
+
+def find_welcome_sound() -> Path:
+    return _find_asset(
+        "freesound_community-game-start-6104.mp3",
+        (
+            "*game-start*.mp3",
+            "*game_start*.mp3",
+            "*start*.mp3",
+            "*welcome*.mp3",
+            "*begin*.mp3",
+            "*start*.wav",
+            "*welcome*.wav",
+        ),
     )
 
 
@@ -124,6 +144,7 @@ def find_draw_sound() -> Path:
 WIN_SOUND_PATH = find_win_sound()
 DRAW_SOUND_PATH = find_draw_sound()
 GAMEOVER_SOUND_PATH = find_gameover_sound()
+WELCOME_SOUND_PATH = find_welcome_sound()
 
 
 def _ensure_mixer() -> bool:
@@ -309,10 +330,14 @@ def game():
     win_img = load_image_safely(WIN_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False)
     lost_img = load_image_safely(LOST_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False)
     draw_frames = _load_gif_frames(DRAW_IMAGE_PATH, WIDTH, HEIGHT)
+    welcome_frames = _load_gif_frames(WELCOME_PATH, 420, 220)
 
     win_sound = _load_sound_safely(WIN_SOUND_PATH, "WIN")
     gameover_sound = _load_sound_safely(GAMEOVER_SOUND_PATH, "GAMEOVER")
     draw_sound = _load_sound_safely(DRAW_SOUND_PATH, "DRAW")
+    welcome_sound = _load_sound_safely(WELCOME_SOUND_PATH, "WELCOME")
+
+    _play_sound_safely(welcome_sound, "WELCOME")
 
     font = pygame.font.SysFont("Corbel", 40)
     small_font = pygame.font.SysFont("Corbel", 30)
