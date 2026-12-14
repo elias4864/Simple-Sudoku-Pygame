@@ -323,7 +323,7 @@ def game():
     _ensure_mixer()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Quiz")
-    print("Welcome to the Questionquiz")
+    print("Welcome to the  Official Quiz")
 
     thanks_target = IMAGE_PATH if IMAGE_PATH.exists() else THANKS_IMAGE_PATH
     thanks_img = load_image_safely(thanks_target)
