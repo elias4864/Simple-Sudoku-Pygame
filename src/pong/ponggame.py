@@ -7,6 +7,12 @@ import struct
 import wave
 import pygame
 
+try:
+    from PIL import Image, ImageSequence
+except ImportError:
+    Image = None
+    ImageSequence = None
+
 WIDTH, HEIGHT = 900, 600
 TOP_BAR_HEIGHT = 44
 BOTTOM_BAR_HEIGHT = 36
@@ -67,7 +73,7 @@ def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
             matches = list(root.rglob(pattern))
             if matches:
                 return matches[0]
-    return PROJECT_ROOT / "assets" / "sounds" / filename
+    return PROJECT_ROOT / "assets" / "images" / filename
 
 
 WIN_IMAGE_PATH = _find_asset("Win.jpg", ("*win*.jpg", "*win*.jpeg", "*win*.png"))
@@ -78,6 +84,14 @@ LOST_IMAGE_PATH = _find_asset(
 BG_IMAGE_PATH = _find_asset(
     "background.jpg",
     ("*background*.jpg", "*background*.png", "*bg*.jpg", "*bg*.png"),
+)
+WELCOME_PATH = _find_asset(
+    "Welcome.gif",
+    ("*welcome*.gif", "*welcome*.jpg", "*welcome*.jpeg", "*welcome*.png", "*start*.gif", "*start*.png"),
+)
+THANKS_GIF_PATH = _find_asset(
+    "Thanks.gif",
+    ("*thanks*.gif", "*thanks*.jpg", "*thanks*.png"),
 )
 WIN_SOUND_PATH = _find_asset(
     "emand_edroff-victory-bell-success-fanfare-576275.mp3",
@@ -438,6 +452,16 @@ class PowerUp:
         screen.blit(txt, txt.get_rect(center=self.rect.center))
 
 
+def _round_surface(surf: pygame.Surface, radius: int = 16) -> pygame.Surface:
+    w, h = surf.get_size()
+    mask = pygame.Surface((w, h), pygame.SRCALPHA)
+    pygame.draw.rect(mask, (255, 255, 255, 255), (0, 0, w, h), border_radius=radius)
+    rounded = pygame.Surface((w, h), pygame.SRCALPHA)
+    rounded.blit(surf, (0, 0))
+    rounded.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+    return rounded
+
+
 def _load_win_image():
     if not WIN_IMAGE_PATH.exists():
         return None
@@ -446,6 +470,34 @@ def _load_win_image():
         return pygame.transform.scale(img, (400, 300))
     except pygame.error:
         return None
+
+
+def _load_animated_gif(gif_path: Path, size: tuple[int, int] = (520, 320)) -> list[tuple[pygame.Surface, int]]:
+    """Lädt alle Frames eines GIFs inklusive Dauer in ms. Fallback auf Einzelbild falls nötig."""
+    if not gif_path.exists():
+        return []
+
+    if Image is not None and ImageSequence is not None:
+        try:
+            frames: list[tuple[pygame.Surface, int]] = []
+            with Image.open(str(gif_path)) as pil_img:
+                base_duration = int(pil_img.info.get("duration", 80))
+                for frame in ImageSequence.Iterator(pil_img):
+                    rgba = frame.convert("RGBA").resize(size, Image.Resampling.LANCZOS)
+                    surf = pygame.image.frombuffer(rgba.tobytes(), rgba.size, "RGBA").convert_alpha()
+                    dur_ms = int(frame.info.get("duration", base_duration))
+                    frames.append((_round_surface(surf, radius=16), max(20, dur_ms)))
+            if frames:
+                return frames
+        except Exception as exc:
+            print(f"GIF konnte mit Pillow nicht geladen werden ({gif_path}): {exc}")
+
+    try:
+        single = pygame.image.load(str(gif_path)).convert_alpha()
+        scaled = pygame.transform.smoothscale(single, size)
+        return [(_round_surface(scaled, radius=16), 100)]
+    except pygame.error:
+        return []
 
 
 def _draw_radial_aura(
@@ -552,12 +604,17 @@ def play_pong():
     small_font = pygame.font.Font("freesansbold.ttf", 14)
     background_surf = _create_background_surface(WIDTH, HEIGHT)
     win_image = _load_win_image()
+    welcome_frames = _load_animated_gif(WELCOME_PATH, size=(520, 320))
     win_sound = _load_sound(WIN_SOUND_PATH, fallback_freq=660.0)
     gameover_sound = _load_sound(GAMEOVER_SOUND_PATH, fallback_freq=220.0)
     draw_sound = _load_sound(DRAW_SOUND_PATH, fallback_freq=440.0)
     clock = pygame.time.Clock()
 
     running = True
+    in_welcome = True
+    welcome_elapsed_ms = 0
+    gif_frame_idx = 0
+    gif_frame_timer_ms = 0
     mid_y = (PLAY_TOP + PLAY_BOTTOM) // 2 - 50
 
     geek1 = Striker(20, mid_y, 10, 100, 10, GREEN, player_id=1)
@@ -600,7 +657,9 @@ def play_pong():
                     running = False
                 if event.key == pygame.K_TAB:
                     geek3_bot_enabled = not geek3_bot_enabled
-                if event.key == pygame.K_r and winner_text is not None:
+                if in_welcome and event.key in (pygame.K_SPACE, pygame.K_RETURN):
+                    in_welcome = False
+                elif event.key == pygame.K_r and winner_text is not None:
                     if win_sound is not None:
                         win_sound.stop()
                     if gameover_sound is not None:
@@ -623,7 +682,58 @@ def play_pong():
         if not running:
             break
 
-        if winner_text is None:
+        if in_welcome:
+            welcome_elapsed_ms += dt_ms
+            fade_alpha = min(255, int((welcome_elapsed_ms / 600.0) * 255))
+            bob_y = int(math.sin(welcome_elapsed_ms / 380.0) * 5)
+
+            if welcome_frames:
+                gif_frame_timer_ms += dt_ms
+                current_surf, current_dur_ms = welcome_frames[gif_frame_idx]
+                while gif_frame_timer_ms >= current_dur_ms:
+                    gif_frame_timer_ms -= current_dur_ms
+                    gif_frame_idx = (gif_frame_idx + 1) % len(welcome_frames)
+                    current_surf, current_dur_ms = welcome_frames[gif_frame_idx]
+
+                _draw_radial_aura(screen, (WIDTH // 2, HEIGHT // 2 - 25), 220, ACCENT_GLOW, 32)
+                img_rect = current_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 25 + bob_y))
+
+                frame_rect = img_rect.inflate(10, 10)
+                frame_surf = pygame.Surface((frame_rect.width, frame_rect.height), pygame.SRCALPHA)
+                pygame.draw.rect(
+                    frame_surf,
+                    (*CYAN, int(180 * (fade_alpha / 255.0))),
+                    (0, 0, frame_rect.width, frame_rect.height),
+                    width=2,
+                    border_radius=20,
+                )
+                screen.blit(frame_surf, frame_rect)
+
+                img_copy = current_surf.copy()
+                img_copy.set_alpha(fade_alpha)
+                screen.blit(img_copy, img_rect)
+                title_y = img_rect.top - 26
+            else:
+                title_y = HEIGHT // 2 - 125
+
+            title_surf = font20.render("Pong - 3 Geeks", True, CYAN)
+            screen.blit(title_surf, title_surf.get_rect(center=(WIDTH // 2, title_y)))
+
+            bot_status = "ON" if geek3_bot_enabled else "OFF"
+            hint_surf = font20.render(
+                f"SPACE / ENTER zum Starten  |  [TAB] Geek_3 Bot: {bot_status}",
+                True,
+                WHITE,
+            )
+            screen.blit(hint_surf, hint_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 168)))
+
+            controls_surf = small_font.render(
+                "Steuerung: Geek_1 [W/S]  |  Geek_3 [I/K]  |  Geek_2 [UP/DOWN]  |  Ziel: 5 Punkte",
+                True,
+                YELLOW,
+            )
+            screen.blit(controls_surf, controls_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 198)))
+        elif winner_text is None:
             keys = pygame.key.get_pressed()
             d1, d2, d3 = _read_player_directions(keys, geek3_bot_enabled, geek3, ball)
 
