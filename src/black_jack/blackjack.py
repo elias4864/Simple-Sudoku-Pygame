@@ -19,6 +19,72 @@ CARDS_LIST = [
     "King",
 ]
 
+
+DIFFICULTY_LEVELS = {
+    "1": {
+        "name": "Leicht (Easy)",
+        "start_bankroll": 1500,
+        "num_decks": 2,
+        "target_bankroll": 2000,
+        "payout_multiplier": 1.0,
+        "dealer_hits_soft_17": False,
+        "min_bet": 10,
+    },
+    "2": {
+        "name": "Mittel (Medium)",
+        "start_bankroll": 1000,
+        "num_decks": 4,
+        "target_bankroll": 2500,
+        "payout_multiplier": 1.0,
+        "dealer_hits_soft_17": True,
+        "min_bet": 25,
+    },
+    "3": {
+        "name": "Schwer (Hard)",
+        "start_bankroll": 500,
+        "num_decks": 6,
+        "target_bankroll": 3500,
+        "payout_multiplier": 1.25,
+        "dealer_hits_soft_17": True,
+        "min_bet": 50,
+    },
+}
+
+
+def create_shoe(num_decks: int = 1) -> list[tuple[str, str]]:
+    shoe = [
+        (card, category)
+        for _ in range(max(1, num_decks))
+        for category in CARD_CATEGORIES
+        for card in CARDS_LIST
+    ]
+    random.shuffle(shoe)
+    return shoe
+
+
+def is_soft_hand(cards: list[tuple[str, str]]) -> bool:
+    total_with_ace_11 = sum(card_value(c) for c in cards)
+    has_ace = any(c[0] == "Ace" for c in cards)
+    return has_ace and total_with_ace_11 <= 21 and calculate_score(cards) == total_with_ace_11
+
+
+def choose_difficulty() -> dict:
+    print("\nWähle eine Schwierigkeitsstufe:")
+    for key, cfg in DIFFICULTY_LEVELS.items():
+        print(
+            f"[{key}] {cfg['name']} | Start: {cfg['start_bankroll']} | "
+            f"Ziel: {cfg['target_bankroll']} | Decks: {cfg['num_decks']} | "
+            f"Mindesteinsatz: {cfg['min_bet']}"
+        )
+
+    while True:
+        choice = input("Stufe (1-3): ").strip()
+        if choice in DIFFICULTY_LEVELS:
+            selected = DIFFICULTY_LEVELS[choice]
+            print(f"Gewählt: {selected['name']}\n")
+            return selected
+        print("Bitte 1, 2 oder 3 eingeben.")
+
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parent.parent
 ASSET_DIR = PROJECT_ROOT / "assets"
@@ -68,6 +134,11 @@ DRAW_IMAGE_PATH = _find_asset(
     ("*draw*.gif", "*draw*.jpg", "*draw*.png", "*tie*.gif", "*tie*.jpg", "*tie*.png"),
 )
 
+WELCOME_PATH = _find_asset(
+    "Welcome.gif",
+    ("*welcome*.gif", "*welcome*.jpg", "*welcome*.jpeg", "*welcome*.png", "*start*.gif", "*start*.png"),
+)
+
 
 def find_win_sound() -> Path:
     return _find_asset(
@@ -96,6 +167,22 @@ def find_draw_sound() -> Path:
     )
 
 
+def find_welcome_sound() -> Path:
+    return _find_asset(
+        "freesound_community-game-start-6104.mp3",
+        (
+            "*game-start*.mp3",
+            "*game_start*.mp3",
+            "*start*.mp3",
+            "*welcome*.mp3",
+            "*begin*.mp3",
+            "*start*.wav",
+            "*welcome*.wav",
+        ),
+    )
+
+
+WELCOME_SOUND_PATH = find_welcome_sound()
 WIN_SOUND_PATH = find_win_sound()
 DRAW_SOUND_PATH = find_draw_sound()
 GAMEOVER_SOUND_PATH = find_gameover_sound()
@@ -223,6 +310,10 @@ def _load_gameover_sound() -> pygame.mixer.Sound | None:
     return _load_sound_from_path(GAMEOVER_SOUND_PATH, "Game-Over")
 
 
+def _load_welcome_sound() -> pygame.mixer.Sound | None:
+    return _load_sound_from_path(WELCOME_SOUND_PATH, "Welcome")
+
+
 def _play_sound(sound: pygame.mixer.Sound | None) -> None:
     if sound is not None and _ensure_mixer():
         sound.stop()
@@ -261,39 +352,51 @@ def format_cards(cards: list[tuple[str, str]]) -> str:
     return ", ".join(f"{rank} of {suit}" for rank, suit in cards)
 
 
-
 def play_blackjack() -> None:
     _ensure_mixer()
     win_sound = _load_win_sound()
     draw_sound = _load_draw_sound()
+    welcome_sound = _load_welcome_sound()
     gameover_sound = _load_gameover_sound()
 
-    bankroll = 1000
+    _play_sound(welcome_sound)
+    _show_result_image(WELCOME_PATH, "Welcome to Blackjack!", duration_ms=2200)
     print("\n=== Welcome to Blackjack ===\n")
 
+    level = choose_difficulty()
+    bankroll = level["start_bankroll"]
+    min_bet = level["min_bet"]
+    target_bankroll = level["target_bankroll"]
+    shoe = create_shoe(level["num_decks"])
+    target_celebrated = False
+
     try:
-        while bankroll > 0:
-            print(f"Aktuelles Guthaben: {bankroll}")
+        while bankroll >= min_bet:
+            if len(shoe) < 15:
+                shoe = create_shoe(level["num_decks"])
+                print("Neuer Karten-Schuh wurde gemischt.\n")
+
+            print(f"Aktuelles Guthaben: {bankroll} (Ziel: {target_bankroll} | Min: {min_bet})")
             while True:
-                bet_input = input(f"Einsatz (1-{bankroll}) oder 'q' zum Beenden: ").strip().lower()
+                bet_input = input(
+                    f"Einsatz ({min_bet}-{bankroll}) oder 'q' zum Beenden: "
+                ).strip().lower()
                 if bet_input in ("q", "quit", "exit"):
-                    print("Thanks for playing Blackjack!")
+                    print(f"Thanks for playing Blackjack! Endstand: {bankroll}")
                     _show_result_image(THANKS_IMAGE_PATH, "Thanks for playing!", duration_ms=2500)
                     return
                 try:
                     bet = int(bet_input)
-                    if 1 <= bet <= bankroll:
+                    if min_bet <= bet <= bankroll:
                         break
                 except ValueError:
                     pass
-                print(f"Bitte eine gültige Zahl zwischen 1 und {bankroll} eingeben.")
+                print(f"Bitte eine gültige Zahl zwischen {min_bet} und {bankroll} eingeben.")
 
             bankroll -= bet
-            deck = create_deck()
-            player_cards = [deck.pop(), deck.pop()]
-            dealer_cards = [deck.pop(), deck.pop()]
+            player_cards = [shoe.pop(), shoe.pop()]
+            dealer_cards = [shoe.pop(), shoe.pop()]
             player_busted = False
-            doubled = False
 
             player_score = calculate_score(player_cards)
             dealer_score = calculate_score(dealer_cards)
@@ -304,9 +407,9 @@ def play_blackjack() -> None:
                 _play_sound(draw_sound)
                 _show_result_image(DRAW_IMAGE_PATH, "Blackjack - Unentschieden (Draw)!")
             elif player_score == 21:
-                payout = int(bet * 2.5)  # Einsatz zurück + 1.5x Blackjack-Bonus
-                bankroll += payout
-                print(f"Blackjack! You win +{payout - bet}!")
+                win_amount = int(bet * 1.5 * level["payout_multiplier"])
+                bankroll += bet + win_amount
+                print(f"Blackjack! You win +{win_amount}!")
                 _play_sound(win_sound)
                 _show_result_image(WIN_IMAGE_PATH, "Blackjack - Gewonnen (Won)!")
             else:
@@ -329,7 +432,7 @@ def play_blackjack() -> None:
                     choice = input(prompt).strip().lower()
 
                     if choice in ("h", "play", "hit"):
-                        new_card = deck.pop()
+                        new_card = shoe.pop()
                         player_cards.append(new_card)
                         player_score = calculate_score(player_cards)
                         print(f"Drew: {new_card[0]} of {new_card[1]} -> Score: {player_score}\n")
@@ -342,8 +445,7 @@ def play_blackjack() -> None:
                     elif choice in ("d", "double") and can_double:
                         bankroll -= bet
                         bet *= 2
-                        doubled = True
-                        new_card = deck.pop()
+                        new_card = shoe.pop()
                         player_cards.append(new_card)
                         player_score = calculate_score(player_cards)
                         print(f"Double Down! Drew: {new_card[0]} of {new_card[1]} -> Score: {player_score}\n")
@@ -362,8 +464,12 @@ def play_blackjack() -> None:
                 if not player_busted:
                     dealer_score = calculate_score(dealer_cards)
                     print(f"Dealer reveals: {format_cards(dealer_cards)} (Score: {dealer_score})")
-                    while dealer_score < 17:
-                        new_card = deck.pop()
+                    while dealer_score < 17 or (
+                        level["dealer_hits_soft_17"]
+                        and dealer_score == 17
+                        and is_soft_hand(dealer_cards)
+                    ):
+                        new_card = shoe.pop()
                         dealer_cards.append(new_card)
                         dealer_score = calculate_score(dealer_cards)
                         print(f"Dealer draws {new_card[0]} of {new_card[1]} -> Score: {dealer_score}")
@@ -372,27 +478,31 @@ def play_blackjack() -> None:
                     player_score = calculate_score(player_cards)
 
                     if dealer_score > 21 or player_score > dealer_score:
-                        bankroll += bet * 2
-                        print(f"You win +{bet}!")
+                        win_amount = int(bet * level["payout_multiplier"])
+                        bankroll += bet + win_amount
+                        print(f"You win +{win_amount}!")
                         _play_sound(win_sound)
                         _show_result_image(WIN_IMAGE_PATH, "Blackjack - Gewonnen!")
-                        _load_win_sound()
                     elif dealer_score > player_score:
                         print("Dealer wins!")
                         _play_sound(gameover_sound)
                         _show_result_image(LOST_IMAGE_PATH, "Blackjack - Verloren!")
-                        _load_gameover_sound()
                     else:
                         bankroll += bet
                         print("Push! Bet returned.")
                         _play_sound(draw_sound)
                         _show_result_image(DRAW_IMAGE_PATH, "Blackjack - Unentschieden (Draw)!")
-                        _load_draw_sound()
 
-            if bankroll <= 0:
-                print("\nKein Guthaben mehr übrig – Bankrott!")
+            if bankroll >= target_bankroll and not target_celebrated:
+                target_celebrated = True
+                print(f"\nZiel erreicht ({bankroll} >= {target_bankroll})! Level geschafft!")
+                _play_sound(win_sound)
+                _show_result_image(WIN_IMAGE_PATH, "Level Ziel erreicht!")
+
+            if bankroll < min_bet:
+                print(f"\nGuthaben ({bankroll}) unter Mindesteinsatz ({min_bet}) – Game Over!")
                 _play_sound(gameover_sound)
-                _show_result_image(LOST_IMAGE_PATH, "Blackjack - Kein Guthaben mehr!")
+                _show_result_image(LOST_IMAGE_PATH, "Blackjack - Game Over!")
                 break
 
             again = input('\nPlay another round? ["y" / "n"]: ').strip().lower()
