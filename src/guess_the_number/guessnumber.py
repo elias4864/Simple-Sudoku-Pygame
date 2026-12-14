@@ -1,5 +1,6 @@
 import random
 from pathlib import Path
+import time
 
 import pygame
 
@@ -9,11 +10,6 @@ PROJECT_ROOT = BASE_DIR.parent.parent
 ASSET_DIR = PROJECT_ROOT / "assets"
 IMAGES_DIR = ASSET_DIR / "images"
 SOUNDS_DIR = ASSET_DIR / "sounds"
-
-
-
-
-
 
 
 def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
@@ -125,11 +121,23 @@ def _load_gif_frames(
     return frames if frames else None
 
 
+def _load_static_image(image_path: Path, width: int, height: int) -> pygame.Surface | None:
+    if not image_path.exists():
+        print(f"Hinweis: Bilddatei nicht gefunden unter {image_path}")
+        return None
+    try:
+        surf = pygame.image.load(str(image_path)).convert_alpha()
+        return pygame.transform.smoothscale(surf, (width, height))
+    except pygame.error as err:
+        print(f"Fehler beim Laden des Bildes {image_path}: {err}")
+        return None
+
+
 def _ensure_mixer() -> bool:
     if pygame.mixer.get_init() is not None:
         return True
     try:
-        pygame.mixer.pre_init(44100, -16, 2, 512)
+        pygame.mixer.pre_init(frequency=44100, size=-16, channels=2, buffer=512)
         pygame.mixer.init()
         return True
     except pygame.error as err:
@@ -152,20 +160,87 @@ def _load_sound_safely(path: Path, label: str = ""):
         return path
 
 
-def _play_sound_safely(sound_or_path, label: str = ""):
+def _play_sound_safely(sound_or_path, label: str = "", wait_seconds: float = 0.0):
     if sound_or_path is None or not _ensure_mixer():
         return
     if isinstance(sound_or_path, pygame.mixer.Sound):
         sound_or_path.play()
         print(f"Erfolg: Sound ({label}) abgespielt.")
-        return
-    if isinstance(sound_or_path, Path) and sound_or_path.exists():
+    elif isinstance(sound_or_path, Path) and sound_or_path.exists():
         try:
             pygame.mixer.music.load(str(sound_or_path))
             pygame.mixer.music.play()
             print(f"Erfolg: Musik-Fallback ({label}) abgespielt -> {sound_or_path}")
         except pygame.error as err:
             print(f"Fehler beim Abspielen von {sound_or_path} ({label}): {err}")
+            return
+
+    if wait_seconds > 0:
+        time.sleep(wait_seconds)
+
+
+def _show_outcome_media(
+    title: str,
+    subtitle: str,
+    gif_path: Path | None = None,
+    static_path: Path | None = None,
+    duration_ms: int = 3200,
+):
+    """Öffnet ein kleines Pygame-Fenster und zeigt ein animiertes GIF oder ein statisches Bild."""
+    pygame.init()
+    screen = pygame.display.set_mode((520, 420))
+    pygame.display.set_caption(title)
+    clock = pygame.time.Clock()
+    font_title = pygame.font.Font(None, 38)
+    font_sub = pygame.font.Font(None, 26)
+
+    gif_frames = _load_gif_frames(gif_path, 360, 240) if gif_path else None
+    static_img = None
+    if not gif_frames and static_path:
+        static_img = _load_static_image(static_path, 360, 240)
+
+    frame_idx = 0
+    frame_timer_ms = 0
+    elapsed_ms = 0
+
+    while elapsed_ms < duration_ms:
+        dt_ms = clock.tick(30)
+        elapsed_ms += dt_ms
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                elapsed_ms = duration_ms
+                break
+            if event.type == pygame.KEYDOWN and event.key in (
+                pygame.K_ESCAPE,
+                pygame.K_RETURN,
+                pygame.K_SPACE,
+            ):
+                elapsed_ms = duration_ms
+                break
+
+        screen.fill((20, 24, 34))
+
+        title_surf = font_title.render(title, True, (255, 220, 80))
+        screen.blit(title_surf, title_surf.get_rect(center=(260, 42)))
+
+        if gif_frames:
+            frame_timer_ms += dt_ms
+            _, dur = gif_frames[frame_idx]
+            if frame_timer_ms >= dur:
+                frame_timer_ms = 0
+                frame_idx = (frame_idx + 1) % len(gif_frames)
+            surf, _ = gif_frames[frame_idx]
+            screen.blit(surf, surf.get_rect(center=(260, 200)))
+        elif static_img is not None:
+            screen.blit(static_img, static_img.get_rect(center=(260, 200)))
+
+        sub_surf = font_sub.render(subtitle, True, (240, 240, 245))
+        screen.blit(sub_surf, sub_surf.get_rect(center=(260, 365)))
+
+        pygame.display.flip()
+
+    pygame.display.quit()
 
 
 def play_guess_the_number(
@@ -214,11 +289,58 @@ def play_guess_the_number(
                 f"Du hast sie in {versuche} Versuch(en) erraten (+{punkte} Punkte)!\n"
             )
             _play_sound_safely(win_sound, "WIN")
+            _show_outcome_media(
+                title="Gewonnen!",
+                subtitle=f"Zahl {geheimzahl} in {versuche} Versuch(en) erraten (+{punkte} Pkt)",
+                gif_path=None,
+                static_path=WIN_IMAGE_PATH,
+                duration_ms=3200,
+            )
             return punkte
 
-    print(f"Leider keine Versuche mehr! Die gesuchte Zahl war {geheimzahl}.\n")
-    _play_sound_safely(gameover_sound, "GAMEOVER")
+        if versuche == 4:
+            print(f"Gleichstand (Draw)! Du hast bereits {versuche} Versuche verbraucht.\n")
+            _play_sound_safely(draw_sound, "DRAW")
+            _show_outcome_media(
+                title="Gleichstand (Draw)!",
+                subtitle=f"Du hast bereits {versuche} Versuche verbraucht.",
+                gif_path=DRAW_IMAGE_PATH,
+                static_path=None,
+                duration_ms=3200,
+            )
+
+    if versuche == 7:
+        print(f"Leider keine Versuche mehr! Die gesuchte Zahl war {geheimzahl}.\n")
+        _play_sound_safely(gameover_sound, "GAMEOVER")
+        _show_outcome_media(
+            title="Game Over!",
+            subtitle=f"Die gesuchte Zahl wäre {geheimzahl} gewesen.",
+            gif_path=None,
+            static_path=LOST_IMAGE_PATH,
+            duration_ms=3200,
+        )
+        return 0
+
     return 0
+
+
+
+def show_thanks_and_draw_demo():
+    """Zeigt optional Draw.gif und Thanks.gif im Pygame-Fenster an."""
+    draw_sound = _load_sound_safely(DRAW_SOUND_PATH, "DRAW")
+    _play_sound_safely(draw_sound, "DRAW")
+    _show_outcome_media(
+        title="Unentschieden!",
+        subtitle="Gleichstand – Draw.gif",
+        gif_path=DRAW_IMAGE_PATH,
+        duration_ms=2800,
+    )
+    _show_outcome_media(
+        title="Danke fürs Spielen!",
+        subtitle="Thanks.gif",
+        gif_path=THANKS_IMAGE_PATH,
+        duration_ms=2800,
+    )
 
 
 def guess_the_number() -> int:
