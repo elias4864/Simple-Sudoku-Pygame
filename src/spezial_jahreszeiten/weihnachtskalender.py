@@ -5,7 +5,8 @@ from pathlib import Path
 import random
 from PIL import Image, ImageDraw, ImageFont
 import numpy as np
-from moviepy import AudioFileClip, VideoClip
+from moviepy.audio.io.AudioFileClip import AudioFileClip
+from moviepy.video.VideoClip import VideoClip
 
 from art_pictures_and_more.art import ASCII_MOTIVE, ASCII_SDCII
 
