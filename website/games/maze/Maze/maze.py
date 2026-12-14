@@ -1,4 +1,5 @@
-def play_mazerunner():
+async def play_mazerunner():
+    import asyncio
     from pathlib import Path
     from Maze.maze_loader import load_walls, load_entities
     import pygame
@@ -283,6 +284,7 @@ def play_mazerunner():
 
         pygame.display.flip()
         clock.tick(60)
+        await asyncio.sleep(0)
 
 
     pygame.quit()
