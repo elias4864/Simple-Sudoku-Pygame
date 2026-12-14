@@ -1,6 +1,8 @@
 from pathlib import Path
 import pygame
 
+from pong.ponggame import DRAW_SOUND_PATH
+
 WIDTH = 720
 HEIGHT = 720
 WHITE = (255, 255, 255)
@@ -37,8 +39,28 @@ def find_gameover_sound() -> Path:
     return matches[0] if matches else direct
 
 
+def find_draw_sound() -> Path:
+    direct = BASE_DIR / "drawn-sound.mp3"
+    if direct.exists():
+        return direct
+
+    patterns = (
+        "freesound_community-draw-sword1-44724.mp3",
+        "*draw-sword*.mp3",
+        "*draw*.mp3",
+        "*sword*.mp3",
+    )
+    for pattern in patterns:
+        match = next(BASE_DIR.rglob(pattern), None)
+        if match is not None:
+            return match
+
+    return direct
+
+
 WIN_SOUND_PATH = find_win_sound()
 GAMEOVER_SOUND_PATH = find_gameover_sound()
+DRAW_SOUND_PATH = find_draw_sound()
 
 
 def _ensure_mixer() -> bool:
@@ -99,6 +121,8 @@ def _load_win_sound():
 def _load_gameover_sound():
     return _load_sound_safely(GAMEOVER_SOUND_PATH)
 
+def _load_draw_sound():
+    return _load_sound_safely(DRAW_SOUND_PATH)
 
 def draw_text(screen, text, font, color, x, y):
     rendered = font.render(text, True, color)
@@ -145,6 +169,7 @@ def game():
 
     win_sound = _load_win_sound()
     gameover_sound = _load_gameover_sound()
+    draw_sound = _load_draw_sound()
 
     font = pygame.font.SysFont("Corbel", 40)
     small_font = pygame.font.SysFont("Corbel", 30)
@@ -191,10 +216,13 @@ def game():
                         user_answer += event.unicode
 
         won = score == len(QUESTIONS)
+        is_draw = (not won) and (score == 2)
 
         if finished and not end_sound_played:
             if won and win_sound is not None:
                 win_sound.play()
+            elif is_draw and draw_sound is not None:
+                draw_sound.play()
             elif not won and gameover_sound is not None:
                 gameover_sound.play()
             end_sound_played = True
