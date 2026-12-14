@@ -84,6 +84,8 @@ VICTORY_SOUND_PATH = find_sound_file(
 )
 
 
+
+
 def load_sound_asset(path: Path):
     """Lädt eine Audiodatei als pygame.mixer.Sound (oder gibt None zurück)."""
     if not path.exists():

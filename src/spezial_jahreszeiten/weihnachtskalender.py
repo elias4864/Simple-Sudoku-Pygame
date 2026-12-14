@@ -20,21 +20,7 @@ ABSCHLUSS_BILD_PFAD = ASSET_DIR / "images" / "Weihnachten.jpg"
 GLOCKEN_SOUND_PFAD = ASSET_DIR / "sounds" / "emand_edroff-victory-bell-success-fanfare-576275.mp3"
 TUEREN_VIDEO_ORDNER = ROOT_DIR / "videos"
 
-KALENDER_SOUNDS: list[Path] = [
-    ASSET_DIR / "sounds" / "aicanvas-months-of-the-year-477164.mp3",
-    ASSET_DIR / "sounds" / "alex_jauk-churchbells-advent-mass-449525.mp3",
-    ASSET_DIR / "sounds" / "audiocrudo-christmas-wreaths-426048.mp3",
-    ASSET_DIR / "sounds" / "chisper-gentle-reminder-chime-638363.mp3",
-    ASSET_DIR / "sounds" / "emand_edroff-victory-bell-success-fanfare-576275.mp3",
-    ASSET_DIR / "sounds" / "faespencer-take-a-day-off-184783.mp3",
-    ASSET_DIR / "sounds" / "freesound_community-calendar-flip-29550.mp3",
-    ASSET_DIR / "sounds" / "jerryblessed-calendar-page-tearing-off-binding-544883.mp3",
-    ASSET_DIR / "sounds" / "kaazoom-silent-night-serenade-30-sec-edit-christmas-music-sacred-sounding-616043.mp3",
-    ASSET_DIR / "sounds" / "lightningphoto-calendar-opening-126093.mp3",
-    ASSET_DIR / "sounds" / "magiaz-christmas_bells-444620.mp3",
-    ASSET_DIR / "sounds" / "magiaz-sinos-de-natal-440257.mp3",
-    ASSET_DIR / "sounds" / "szaudio-happy-children-logo-263727.mp3",
-]
+KALENDER_SOUNDS: list[Path] = sorted((ASSET_DIR / "sounds").glob("*.mp3"))
 
 STANDARD_TUEREN: dict[str, dict[str, str]] = {
     str(tag): {
@@ -125,7 +111,7 @@ def _erstelle_hintergrundbild(
     titel_schrift = _lade_schrift(64)
     unter_schrift = _lade_schrift(34)
 
-    hauptzeile = f"Türchen {tag}: {titel}" if tag is not None and titel else "Frohe Weihnachten!"
+    hauptzeile = f"Türchen {tag}: {titel}" if tag is not None and titel else "Frohe Weihnachten alle zusammen!"
     _zeichne_zentrierten_text(zeichner, breite, 230, hauptzeile, titel_schrift, (255, 255, 255))
 
     untertitel = (
@@ -351,7 +337,7 @@ def zeige_kalender_gitter(
     heute_tag = stichtag.day if stichtag.month == 12 else 0
 
     print("\n+------------------------------------------------------+")
-    print("|              ADVENTSKALENDER 1 - 24                  |")
+    print("|              ADVENTSKALENDER 1 - 24 Türchen                  |")
     print("+------------------------------------------------------+")
 
     for reihe in range(4):
