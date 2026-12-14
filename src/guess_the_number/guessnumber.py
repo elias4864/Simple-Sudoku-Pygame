@@ -1,5 +1,5 @@
-import random
 from pathlib import Path
+import random
 import time
 
 import pygame
@@ -10,6 +10,17 @@ PROJECT_ROOT = BASE_DIR.parent.parent
 ASSET_DIR = PROJECT_ROOT / "assets"
 IMAGES_DIR = ASSET_DIR / "images"
 SOUNDS_DIR = ASSET_DIR / "sounds"
+
+RUNDEN = 5
+ZEITLIMIT_SEK = 15.0
+
+# Obergrenzen und Steigerung pro Runde für schwierigere Zufallszahlen
+ZAHL_BEREICHE = {
+    "+": {"min": 25, "basis_max": 250, "steigerung_pro_runde": 120},
+    "-": {"min": 25, "basis_max": 250, "steigerung_pro_runde": 120},
+    "*": {"min": 12, "basis_max": 35, "steigerung_pro_runde": 10},
+    "/": {"min": 20, "basis_max": 40, "steigerung_pro_runde": 20},
+}
 
 
 def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
@@ -53,6 +64,10 @@ DRAW_IMAGE_PATH = _find_asset(
     "Draw.gif",
     ("*draw*.gif", "*draw*.jpg", "*draw*.png", "*tie*.gif", "*tie*.jpg", "*tie*.png"),
 )
+WELCOME_PATH = _find_asset(
+    "Welcome.gif",
+    ("*welcome*.gif", "*welcome*.jpg", "*welcome*.jpeg", "*welcome*.png", "*start*.gif", "*start*.png"),
+)
 
 
 def find_win_sound() -> Path:
@@ -66,6 +81,21 @@ def find_gameover_sound() -> Path:
     return _find_asset(
         "koiroylers-game-over-voice-355993.mp3",
         ("*game-over*.mp3", "*gameover*.mp3", "*game_over*.mp3", "*gameover*.wav"),
+    )
+
+
+def find_welcome_sound() -> Path:
+    return _find_asset(
+        "freesound_community-game-start-6104.mp3",
+        (
+            "*game-start*.mp3",
+            "*game_start*.mp3",
+            "*start*.mp3",
+            "*welcome*.mp3",
+            "*begin*.mp3",
+            "*start*.wav",
+            "*welcome*.wav",
+        ),
     )
 
 
@@ -85,8 +115,58 @@ def find_draw_sound() -> Path:
 
 
 WIN_SOUND_PATH = find_win_sound()
+WELCOME_SOUND_PATH = find_welcome_sound()
 DRAW_SOUND_PATH = find_draw_sound()
 GAMEOVER_SOUND_PATH = find_gameover_sound()
+
+
+def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
+    if operator == "+":
+        return zahl1 + zahl2
+    if operator == "-":
+        return zahl1 - zahl2
+    if operator == "*":
+        return zahl1 * zahl2
+    if operator == "/":
+        return zahl1 // zahl2
+    raise ValueError(f"Unbekannter Operator: {operator}")
+
+
+def _erzeuge_aufgabe(runde: int, faktor: float, operatoren: list[str]) -> tuple[str, int]:
+    """Erzeugt entweder eine klassische Aufgabe oder eine anspruchsvolle Kettenaufgabe."""
+    if runde >= 2 and random.random() < 0.45:
+        a = random.randint(int(12 * faktor), int(45 * faktor))
+        b = random.randint(int(6 * faktor), int(25 * faktor))
+        c = random.randint(2, int(8 + faktor * 2))
+        d = random.randint(int(10 * faktor), int(80 * faktor))
+        variante = random.choice([1, 2, 3])
+        if variante == 1:
+            frage = f"({a} + {b}) * {c} - {d}"
+            loesung = (a + b) * c - d
+        elif variante == 2:
+            frage = f"{a} * {c} + {b} - {d}"
+            loesung = a * c + b - d
+        else:
+            divisor = random.randint(2, 9)
+            produkt = divisor * random.randint(8, int(25 * faktor))
+            frage = f"{produkt} / {divisor} + {b} * {c}"
+            loesung = (produkt // divisor) + b * c
+        return frage, loesung
+
+    operator = random.choice(operatoren)
+    cfg = ZAHL_BEREICHE[operator]
+    obergrenze = int((cfg["min"] + cfg["basis_max"] + runde * cfg["steigerung_pro_runde"]) * faktor)
+    obergrenze = max(cfg["min"] + 5, obergrenze)
+
+    if operator == "/":
+        zahl2 = random.randint(max(2, cfg["min"] // 2), max(10, obergrenze // 3))
+        loesung = random.randint(max(5, cfg["min"] // 2), max(15, obergrenze // 2))
+        zahl1 = loesung * zahl2
+        return f"{zahl1} / {zahl2}", loesung
+
+    zahl1 = random.randint(cfg["min"], obergrenze)
+    zahl2 = random.randint(cfg["min"], obergrenze)
+    return f"{zahl1} {operator} {zahl2}", _berechne_loesung(zahl1, zahl2, operator)
 
 
 def _load_gif_frames(
@@ -243,12 +323,86 @@ def _show_outcome_media(
     pygame.display.quit()
 
 
+def show_welcome_screen(
+    min_zahl: int = 1,
+    max_zahl: int = 10,
+    max_versuche: int = 7,
+    duration_ms: int = 3200,
+):
+    """Spielt den Welcome-Sound ab und zeigt die Begrüssungsanimation bzw. das Begrüssungsbild."""
+    welcome_sound = _load_sound_safely(WELCOME_SOUND_PATH, "WELCOME")
+    _play_sound_safely(welcome_sound, "WELCOME")
+
+    is_gif = WELCOME_PATH.suffix.lower() == ".gif"
+    _show_outcome_media(
+        title="Willkommen beim Zahlenraten!",
+        subtitle=f"Zahl zwischen {min_zahl} und {max_zahl} | {max_versuche} Versuche",
+        gif_path=WELCOME_PATH if is_gif else None,
+        static_path=None if is_gif else WELCOME_PATH,
+        duration_ms=duration_ms,
+    )
+
+
+def show_welcome_animation(
+    max_duration_sec: float = 4.0,
+    size: tuple[int, int] = (520, 320),
+    fps: int = 60,
+) -> None:
+    """Zeigt das Welcome-GIF über ein pygame.time.Clock-gesteuertes Fenster an."""
+    welcome_sound = _load_sound_safely(WELCOME_SOUND_PATH, "WELCOME")
+    _play_sound_safely(welcome_sound, "WELCOME")
+
+    pygame.init()
+    screen = pygame.display.set_mode(size)
+    pygame.display.set_caption("Willkommen beim Mathe-Rätsel")
+    frames = _load_gif_frames(WELCOME_PATH, size[0], size[1])
+    if not frames:
+        pygame.display.quit()
+        return
+
+    clock = pygame.time.Clock()
+    max_duration_ms = max_duration_sec * 1000
+    elapsed_total_ms = 0
+    frame_index = 0
+    elapsed_in_frame = 0
+
+    running = True
+    while running:
+        dt_ms = clock.tick(fps)
+        elapsed_total_ms += dt_ms
+        elapsed_in_frame += dt_ms
+
+        for event in pygame.event.get():
+            if event.type in (pygame.QUIT, pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
+                running = False
+
+        _, frame_dur = frames[frame_index]
+        if elapsed_in_frame >= frame_dur:
+            elapsed_in_frame = 0
+            frame_index = (frame_index + 1) % len(frames)
+
+        screen.fill((24, 28, 36))
+        screen.blit(frames[frame_index][0], (0, 0))
+        pygame.display.flip()
+
+        if elapsed_total_ms >= max_duration_ms:
+            running = False
+
+    pygame.display.quit()
+
+
 def play_guess_the_number(
     min_zahl: int = 1,
     max_zahl: int = 10,
     max_versuche: int = 7,
 ) -> int:
     """Startet das Zahlenraten-Spiel, spielt End-Sounds ab und gibt Punkte zurück."""
+    show_welcome_screen(
+        min_zahl=min_zahl,
+        max_zahl=max_zahl,
+        max_versuche=max_versuche,
+    )
+
     geheimzahl = random.randint(min_zahl, max_zahl)
     versuche = 0
 
@@ -309,7 +463,7 @@ def play_guess_the_number(
                 duration_ms=3200,
             )
 
-    if versuche == 7:
+    if versuche == max_versuche:
         print(f"Leider keine Versuche mehr! Die gesuchte Zahl war {geheimzahl}.\n")
         _play_sound_safely(gameover_sound, "GAMEOVER")
         _show_outcome_media(
@@ -323,6 +477,61 @@ def play_guess_the_number(
 
     return 0
 
+
+def zahlenraten(punkte: int = 0, zeitlimit_sek: float = ZEITLIMIT_SEK) -> int:
+    print("Willkommen beim offiziellen Mathe-Rätsel (Schwierigkeitsstufe: Schwer)!\n")
+    show_welcome_animation()
+
+    win_sound = _load_sound_safely(WIN_SOUND_PATH, "WIN")
+    gameover_sound = _load_sound_safely(GAMEOVER_SOUND_PATH, "GAMEOVER")
+    draw_sound = _load_sound_safely(DRAW_SOUND_PATH, "DRAW")
+
+    gesamtstart = time.perf_counter()
+    operatoren = list(ZAHL_BEREICHE.keys())
+    faktor = 1.0
+
+    for i in range(RUNDEN):
+        frage, loesung = _erzeuge_aufgabe(i, faktor, operatoren)
+        limit_fuer_runde = max(6.0, zeitlimit_sek - i * 1.0)
+
+        aufgaben_start = time.perf_counter()
+        while True:
+            eingabe = input(
+                f"Aufgabe {i + 1}/{RUNDEN} (Limit: {limit_fuer_runde:.0f}s): Was ist {frage}? "
+            ).strip()
+            try:
+                antwort = int(eingabe)
+                break
+            except ValueError:
+                print("Bitte eine gültige Ganzzahl eingeben.")
+
+        aufgaben_sek = time.perf_counter() - aufgaben_start
+        zu_langsam = aufgaben_sek > limit_fuer_runde
+
+        if antwort == loesung and not zu_langsam:
+            print(f"Richtig & rechtzeitig! ({aufgaben_sek:.1f} s)\n")
+            punkte += 1
+            faktor = min(2.2, faktor + (0.2 if aufgaben_sek < limit_fuer_runde * 0.6 else 0.1))
+        elif antwort == loesung and zu_langsam:
+            print(
+                f"Richtig gerechnet, aber zu langsam ({aufgaben_sek:.1f} s > {limit_fuer_runde:.0f} s) – 0 Punkte!\n"
+            )
+            faktor = max(0.85, faktor - 0.05)
+        else:
+            print(f"Falsch! Richtige Antwort: {loesung} ({aufgaben_sek:.1f} s)\n")
+            faktor = max(0.85, faktor - 0.15)
+
+    gesamtzeit_sek = time.perf_counter() - gesamtstart
+    print(
+        f"Fertig! Du hast {punkte} von {RUNDEN} Punkten in {gesamtzeit_sek:.1f} Sekunden erreicht."
+    )
+    if punkte >= RUNDEN:
+        _play_sound_safely(win_sound, "WIN")
+    elif punkte == 0:
+        _play_sound_safely(gameover_sound, "GAMEOVER")
+    else:
+        _play_sound_safely(draw_sound, "DRAW")
+    return punkte
 
 
 def show_thanks_and_draw_demo():
@@ -349,4 +558,4 @@ def guess_the_number() -> int:
 
 
 if __name__ == "__main__":
-    play_guess_the_number()
+    zahlenraten()
