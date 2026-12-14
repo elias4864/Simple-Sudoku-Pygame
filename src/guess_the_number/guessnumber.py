@@ -1,11 +1,10 @@
 from pathlib import Path
 import pygame
 
-from pong.ponggame import DRAW_SOUND_PATH
-
 WIDTH = 720
 HEIGHT = 720
 WHITE = (255, 255, 255)
+BLACK = (0, 0, 0)
 BG = (60, 25, 60)
 
 QUESTIONS = (
@@ -20,6 +19,8 @@ IMAGE_PATH = ASSET_DIR / "images" / "Thanks.jpg"
 WIN_IMAGE_PATH = ASSET_DIR / "images" / "Win.jpg"
 LOST_IMAGE_PATH = ASSET_DIR / "images" / "Lost.jpg"
 DRAW_IMAGE_PATH = ASSET_DIR / "images" / "Draw.gif"
+
+
 def find_win_sound() -> Path:
     direct = Path(__file__).resolve().parent / "emand_edroff-victory-bell-success-fanfare-576275.mp3"
     if direct.exists():
@@ -36,36 +37,6 @@ def find_gameover_sound() -> Path:
 
     matches = list(BASE_DIR.rglob("*game-over*.mp3")) + list(BASE_DIR.rglob("*gameover*.mp3"))
     return matches[0] if matches else direct
-
-
-
-
-
-
-
-
-def _load_draw_frames():
-    if not DRAW_IMAGE_PATH.exists():
-        print(f"Hinweis: Datei existiert nicht unter {DRAW_IMAGE_PATH}")
-        return None
-    if DRAW_IMAGE_PATH.suffix.lower() == ".gif":
-        try:
-            from PIL import Image, ImageSequence
-            frames = []
-            with Image.open(DRAW_IMAGE_PATH) as pil_img:
-                for frame in ImageSequence.Iterator(pil_img):
-                    duration = max(20, int(frame.info.get("duration", 80)))
-                    rgba = frame.convert("RGBA")
-                    surf = pygame.image.frombuffer(rgba.tobytes(), rgba.size, "RGBA").copy()
-                    scaled = pygame.transform.smoothscale(surf, (WIDTH, HEIGHT))
-                    frames.append((scaled, duration))
-            if frames:
-                print(f"Erfolg: GIF geladen ({len(frames)} Frames)")
-                return frames
-        except Exception as err:
-            print(f"Fehler beim Laden des GIFs {DRAW_IMAGE_PATH}: {err}")
-    img = load_image_safely(DRAW_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=True)
-    return [(img, 100)] if img is not None else None
 
 
 def find_draw_sound() -> Path:
@@ -120,17 +91,38 @@ def load_image_safely(path: Path, scale_size=None, convert_alpha: bool = True):
         return None
 
 
+def _load_draw_frames():
+    if not DRAW_IMAGE_PATH.exists():
+        print(f"Hinweis: Datei existiert nicht unter {DRAW_IMAGE_PATH}")
+        return None
+    if DRAW_IMAGE_PATH.suffix.lower() == ".gif":
+        try:
+            from PIL import Image, ImageSequence
+
+            frames = []
+            with Image.open(DRAW_IMAGE_PATH) as pil_img:
+                for frame in ImageSequence.Iterator(pil_img):
+                    duration = max(20, int(frame.info.get("duration", 80)))
+                    rgba = frame.convert("RGBA")
+                    surf = pygame.image.frombuffer(rgba.tobytes(), rgba.size, "RGBA").copy()
+                    scaled = pygame.transform.smoothscale(surf, (WIDTH, HEIGHT))
+                    frames.append((scaled, duration))
+            if frames:
+                print(f"Erfolg: GIF geladen ({len(frames)} Frames)")
+                return frames
+        except Exception as err:
+            print(f"Fehler beim Laden des GIFs {DRAW_IMAGE_PATH}: {err}")
+
+    img = load_image_safely(DRAW_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=True)
+    return [(img, 100)] if img is not None else None
+
+
 def _load_win_image():
     return load_image_safely(WIN_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False)
 
 
 def _load_lost_image():
     return load_image_safely(LOST_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False)
-
-def _load_draw_image():
-    return load_image_safely(DRAW_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False)
-
-
 
 
 def _load_sound_safely(path: Path):
@@ -155,12 +147,23 @@ def _load_win_sound():
 def _load_gameover_sound():
     return _load_sound_safely(GAMEOVER_SOUND_PATH)
 
+
 def _load_draw_sound():
     return _load_sound_safely(DRAW_SOUND_PATH)
+
 
 def draw_text(screen, text, font, color, x, y):
     rendered = font.render(text, True, color)
     screen.blit(rendered, (x, y))
+
+
+def draw_end_banner(screen, title_text: str, score_text: str, font, small_font):
+    """Zeichnet einen halbtransparenten dunklen Balken, damit Text immer klar lesbar ist."""
+    overlay = pygame.Surface((WIDTH, 180), pygame.SRCALPHA)
+    overlay.fill((0, 0, 0, 185))
+    screen.blit(overlay, (0, 225))
+    draw_text(screen, title_text, font, WHITE, 180, 245)
+    draw_text(screen, score_text, small_font, WHITE, 180, 315)
 
 
 def show_thanks_screen(screen, clock, thanks_img):
@@ -200,7 +203,7 @@ def game():
     thanks_img = load_image_safely(IMAGE_PATH)
     win_img = _load_win_image()
     lost_img = _load_lost_image()
-    draw_img = _load_draw_image()
+    draw_frames = _load_draw_frames()
 
     win_sound = _load_win_sound()
     gameover_sound = _load_gameover_sound()
@@ -217,7 +220,6 @@ def game():
     finished = False
     end_sound_played = False
     running = True
-    draw_frames = _load_draw_frames()
     draw_frame_idx = 0
     draw_frame_timer = 0
 
@@ -287,28 +289,42 @@ def game():
             draw_text(screen, user_answer, font, WHITE, 40, 350)
             draw_text(screen, "Press ENTER to submit", small_font, WHITE, 40, 500)
         else:
-            if won and win_img is not None:
-                screen.blit(win_img, (0, 0))
-            elif is_draw and draw_frames:
-                draw_frame_timer += clock.get_time()
-                current_surf, dur = draw_frames[draw_frame_idx]
-                if draw_frame_timer >= dur:
-                    draw_frame_timer = 0
-                    draw_frame_idx = (draw_frame_idx + 1) % len(draw_frames)
-                    current_surf, _ = draw_frames[draw_frame_idx]
-                screen.blit(current_surf, (0, 0))
-            elif not won and lost_img is not None:
-                screen.blit(lost_img, (0, 0))
-
-            draw_text(screen, "Quiz Finished!", font, WHITE, 200, 250)
-            draw_text(
-                screen,
-                f"Score: {score}/{len(QUESTIONS)}",
-                font,
-                WHITE,
-                200,
-                350,
-            )
+            if won:
+                if win_img is not None:
+                    screen.blit(win_img, (0, 0))
+                draw_end_banner(
+                    screen,
+                    "You Win!",
+                    f"Score: {score}/{len(QUESTIONS)}",
+                    font,
+                    small_font,
+                )
+            elif is_draw:
+                if draw_frames:
+                    draw_frame_timer += clock.get_time()
+                    current_surf, dur = draw_frames[draw_frame_idx]
+                    if draw_frame_timer >= dur:
+                        draw_frame_timer = 0
+                        draw_frame_idx = (draw_frame_idx + 1) % len(draw_frames)
+                        current_surf, _ = draw_frames[draw_frame_idx]
+                    screen.blit(current_surf, (0, 0))
+                draw_end_banner(
+                    screen,
+                    "Draw!",
+                    f"Score: {score}/{len(QUESTIONS)}",
+                    font,
+                    small_font,
+                )
+            else:
+                if lost_img is not None:
+                    screen.blit(lost_img, (0, 0))
+                draw_end_banner(
+                    screen,
+                    "Game Over!",
+                    f"Score: {score}/{len(QUESTIONS)}",
+                    font,
+                    small_font,
+                )
 
         pygame.display.flip()
         clock.tick(60)
