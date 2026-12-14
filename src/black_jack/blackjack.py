@@ -20,7 +20,7 @@ CARDS_LIST = [
 ]
 
 BASE_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = BASE_DIR.parent.parent  # C:\Users\elias\Sudoku
+PROJECT_ROOT = BASE_DIR.parent.parent
 ASSET_DIR = PROJECT_ROOT / "assets"
 IMAGES_DIR = ASSET_DIR / "images"
 SOUNDS_DIR = ASSET_DIR / "sounds"
@@ -63,6 +63,10 @@ THANKS_IMAGE_PATH = _find_asset(
     "Thanks.gif",
     ("*thanks*.gif", "*thanks*.jpg", "*thanks*.png"),
 )
+DRAW_IMAGE_PATH = _find_asset(
+    "Draw.gif",
+    ("*draw*.gif", "*draw*.jpg", "*draw*.png", "*tie*.gif", "*tie*.jpg", "*tie*.png"),
+)
 
 
 def find_win_sound() -> Path:
@@ -79,10 +83,43 @@ def find_gameover_sound() -> Path:
     )
 
 
+def find_draw_sound() -> Path:
+    return _find_asset(
+        "drawn-sound.mp3",
+        (
+            "freesound_community-draw-sword1-44724.mp3",
+            "*draw-sword*.mp3",
+            "*draw*.mp3",
+            "*tie*.mp3",
+            "*sword*.mp3",
+        ),
+    )
+
+
 WIN_SOUND_PATH = find_win_sound()
+DRAW_SOUND_PATH = find_draw_sound()
 GAMEOVER_SOUND_PATH = find_gameover_sound()
 
 
+def _load_gif_frames(
+    image_path: Path, width: int, height: int
+) -> list[tuple[pygame.Surface, int]] | None:
+    try:
+        from PIL import Image, ImageSequence
+    except ImportError:
+        return None
+
+    frames: list[tuple[pygame.Surface, int]] = []
+    with Image.open(image_path) as pil_img:
+        for frame in ImageSequence.Iterator(pil_img):
+            duration = max(20, int(frame.info.get("duration", 80)))
+            rgba_frame = frame.convert("RGBA")
+            surface = pygame.image.frombuffer(
+                rgba_frame.tobytes(), rgba_frame.size, "RGBA"
+            ).copy()
+            scaled = pygame.transform.smoothscale(surface, (width, height))
+            frames.append((scaled, duration))
+    return frames if frames else None
 
 
 def _show_result_image(image_path: Path, title: str, duration_ms: int = 3000) -> None:
@@ -151,26 +188,6 @@ def _show_result_image(image_path: Path, title: str, duration_ms: int = 3000) ->
         pygame.display.quit()
 
 
-
-def _load_gif_frames(image_path: Path, width: int, height: int) -> list[tuple[pygame.Surface, int]] | None:
-    try:
-        from PIL import Image, ImageSequence
-    except ImportError:
-        return None
-
-    frames: list[tuple[pygame.Surface, int]] = []
-    with Image.open(image_path) as pil_img:
-        for frame in ImageSequence.Iterator(pil_img):
-            duration = int(frame.info.get("duration", 80))
-            duration = max(20, duration)
-            rgba_frame = frame.convert("RGBA")
-            surface = pygame.image.frombuffer(
-                rgba_frame.tobytes(), rgba_frame.size, "RGBA"
-            ).copy()
-            scaled = pygame.transform.smoothscale(surface, (width, height))
-            frames.append((scaled, duration))
-    return frames if frames else None
-
 def _ensure_mixer() -> bool:
     if pygame.mixer.get_init() is not None:
         return True
@@ -183,47 +200,27 @@ def _ensure_mixer() -> bool:
         return False
 
 
-def _load_win_sound() -> pygame.mixer.Sound | None:
-    if not WIN_SOUND_PATH.exists() or not _ensure_mixer():
-        print(f"Win-Sound nicht gefunden oder Mixer inaktiv: {WIN_SOUND_PATH}")
+def _load_sound_from_path(sound_path: Path, label: str) -> pygame.mixer.Sound | None:
+    if not sound_path.exists() or not _ensure_mixer():
+        print(f"{label}-Sound nicht gefunden oder Mixer inaktiv: {sound_path}")
         return None
     try:
-        return pygame.mixer.Sound(str(WIN_SOUND_PATH))
+        return pygame.mixer.Sound(str(sound_path))
     except pygame.error as exc:
-        print(f"Fehler beim Laden des Win-Sounds: {exc}")
+        print(f"Fehler beim Laden des {label}-Sounds: {exc}")
         return None
 
 
+def _load_win_sound() -> pygame.mixer.Sound | None:
+    return _load_sound_from_path(WIN_SOUND_PATH, "Win")
 
-def _load_gif_frames(image_path: Path, width: int, height: int) -> list[tuple[pygame.Surface, int]] | None:
-    try:
-        from PIL import Image, ImageSequence
-    except ImportError:
-        return None
 
-    frames: list[tuple[pygame.Surface, int]] = []
-    with Image.open(image_path) as pil_img:
-        for frame in ImageSequence.Iterator(pil_img):
-            duration = int(frame.info.get("duration", 80))
-            duration = max(20, duration)
-            rgba_frame = frame.convert("RGBA")
-            surface = pygame.image.frombuffer(
-                rgba_frame.tobytes(), rgba_frame.size, "RGBA"
-            ).copy()
-            scaled = pygame.transform.smoothscale(surface, (width, height))
-            frames.append((scaled, duration))
-    return frames if frames else None
+def _load_draw_sound() -> pygame.mixer.Sound | None:
+    return _load_sound_from_path(DRAW_SOUND_PATH, "Draw")
 
 
 def _load_gameover_sound() -> pygame.mixer.Sound | None:
-    if not GAMEOVER_SOUND_PATH.exists() or not _ensure_mixer():
-        print(f"Game-Over-Sound nicht gefunden oder Mixer inaktiv: {GAMEOVER_SOUND_PATH}")
-        return None
-    try:
-        return pygame.mixer.Sound(str(GAMEOVER_SOUND_PATH))
-    except pygame.error as exc:
-        print(f"Fehler beim Laden des Game-Over-Sounds: {exc}")
-        return None
+    return _load_sound_from_path(GAMEOVER_SOUND_PATH, "Game-Over")
 
 
 def _play_sound(sound: pygame.mixer.Sound | None) -> None:
@@ -267,6 +264,7 @@ def format_cards(cards: list[tuple[str, str]]) -> str:
 def play_blackjack() -> None:
     _ensure_mixer()
     win_sound = _load_win_sound()
+    draw_sound = _load_draw_sound()
     gameover_sound = _load_gameover_sound()
 
     print("\n=== Welcome to Blackjack ===\n")
@@ -278,16 +276,17 @@ def play_blackjack() -> None:
             dealer_cards = [deck.pop(), deck.pop()]
             player_busted = False
 
-            # Sofortiger Blackjack prüfen
             if calculate_score(player_cards) == 21 and calculate_score(dealer_cards) == 21:
                 print("Both you and the dealer have Blackjack! It's a tie.")
                 print("Player:", format_cards(player_cards))
                 print("Dealer:", format_cards(dealer_cards))
+                _play_sound(draw_sound)
+                _show_result_image(DRAW_IMAGE_PATH, "Blackjack - Unentschieden (Draw)!")
             elif calculate_score(player_cards) == 21:
                 print("Blackjack! You win immediately!")
                 print("Your cards:", format_cards(player_cards))
                 _play_sound(win_sound)
-                _show_result_image(WIN_IMAGE_PATH, "Blackjack - Gewonnen(Won)!")
+                _show_result_image(WIN_IMAGE_PATH, "Blackjack - Gewonnen (Won)!")
             else:
                 while True:
                     player_score = calculate_score(player_cards)
@@ -318,8 +317,7 @@ def play_blackjack() -> None:
 
                         if player_score > 21:
                             player_busted = True
-                            print("Bust! Over 21. Dealer wins.,you lose")
-
+                            print("Bust! Over 21. Dealer wins, you lose.")
                             print(
                                 "Final cards:",
                                 format_cards(player_cards),
@@ -363,6 +361,8 @@ def play_blackjack() -> None:
                         _show_result_image(LOST_IMAGE_PATH, "Blackjack - Verloren!")
                     else:
                         print("Push! It's a tie.")
+                        _play_sound(draw_sound)
+                        _show_result_image(DRAW_IMAGE_PATH, "Blackjack - Unentschieden (Draw)!")
 
                     print(f"Final Player: {format_cards(player_cards)} ({player_score})")
                     print(f"Final Dealer: {format_cards(dealer_cards)} ({dealer_score})")
@@ -370,7 +370,6 @@ def play_blackjack() -> None:
             again = input('\nPlay another round? ["y" / "n"]: ').strip().lower()
             if again not in ("y", "j", "yes", "ja"):
                 print("Thanks for playing Blackjack!")
-
                 _show_result_image(THANKS_IMAGE_PATH, "Thanks for playing!", duration_ms=2500)
                 break
             print()
