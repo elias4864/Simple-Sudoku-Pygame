@@ -26,7 +26,7 @@ BLUE = (70, 145, 255)
 ATTACKER_COLOR = (255, 65, 110)
 ATTACKER_EYE_COLOR = (255, 240, 120)
 
-POINTS_PER_SHRINK = 2          # Alle 2 Punkte schrumpft der Bereich
+POINTS_PER_SHRINK = 4         # Alle 4 Punkte schrumpft der Bereich
 SHRINK_STEP = CELL_SIZE        # Um 1 Zelle pro Seite nach innen
 MIN_PLAY_WIDTH = 160
 MIN_PLAY_HEIGHT = 120
