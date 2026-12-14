@@ -491,6 +491,7 @@ class PowerUp:
         "magnet": ("M", MAGENTA),
         "slow": ("SL", GOLD),
         "fire": ("F", ORANGE),
+
     }
 
     def __init__(self, x: int, y: int, kind: str):

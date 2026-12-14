@@ -13,7 +13,7 @@ try:
 except ImportError:
     pygame = None
 
-RUNDEN = 5
+RUNDEN = 10
 ZEITLIMIT_SEK = 15.0  # Basis-Zeitlimit in Sekunden für Runde 1
 MATH_DIR = Path(__file__).resolve().parent
 SRC_DIR = MATH_DIR.parent
@@ -27,6 +27,8 @@ ZAHL_BEREICHE = {
     "-": {"min": 25, "basis_max": 250, "steigerung_pro_runde": 120},
     "*": {"min": 12, "basis_max": 35, "steigerung_pro_runde": 10},
     "/": {"min": 20, "basis_max": 40, "steigerung_pro_runde": 20},
+    "**": {"min": 2, "basis_max": 10, "steigerung_pro_runde": 2},
+    "%": {"min": 15, "basis_max": 120, "steigerung_pro_runde": 40},
 }
 
 
@@ -111,7 +113,15 @@ def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
     if operator == "*":
         return zahl1 * zahl2
     if operator == "/":
+        if zahl2 == 0:
+            raise ZeroDivisionError("Division durch Null ist nicht erlaubt.")
         return zahl1 // zahl2
+    if operator == "**":
+        return zahl1**zahl2
+    if operator == "%":
+        if zahl2 == 0:
+            raise ZeroDivisionError("Modulo durch Null ist nicht erlaubt.")
+        return zahl1 % zahl2
     raise ValueError(f"Unbekannter Operator: {operator}")
 
 
@@ -146,6 +156,16 @@ def _erzeuge_aufgabe(runde: int, faktor: float, operatoren: list[str]) -> tuple[
         loesung = random.randint(max(5, cfg["min"] // 2), max(15, obergrenze // 2))
         zahl1 = loesung * zahl2
         return f"{zahl1} / {zahl2}", loesung
+
+    if operator == "**":
+        basis = random.randint(cfg["min"], min(25, max(cfg["min"] + 3, obergrenze)))
+        exponent = 2  # Immer "hoch zwei"
+        return f"{basis} ** {exponent}", _berechne_loesung(basis, exponent, "**")
+
+    if operator == "%":
+        zahl2 = random.randint(2, max(6, obergrenze // 4))
+        zahl1 = random.randint(max(cfg["min"], zahl2 + 3), obergrenze)
+        return f"{zahl1} % {zahl2}", _berechne_loesung(zahl1, zahl2, "%")
 
     zahl1 = random.randint(cfg["min"], obergrenze)
     zahl2 = random.randint(cfg["min"], obergrenze)
@@ -321,7 +341,7 @@ def zahlenraten(punkte: int = 0, zeitlimit_sek: float = ZEITLIMIT_SEK) -> int:
 
     gesamtstart = time.perf_counter()
     operatoren = list(ZAHL_BEREICHE.keys())
-    faktor = 1.0
+    faktor = 3
 
     for i in range(RUNDEN):
         frage, loesung = _erzeuge_aufgabe(i, faktor, operatoren)
@@ -334,9 +354,15 @@ def zahlenraten(punkte: int = 0, zeitlimit_sek: float = ZEITLIMIT_SEK) -> int:
             ).strip()
             try:
                 antwort = int(eingabe)
-                break
             except ValueError:
                 print("Bitte eine gültige Ganzzahl eingeben.")
+                continue
+
+            if antwort <= 0:
+                print("Bitte gib eine positive Zahl größer als 0 ein.")
+                continue
+
+            break
 
         aufgaben_sek = time.perf_counter() - aufgaben_start
         zu_langsam = aufgaben_sek > limit_fuer_runde
