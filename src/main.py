@@ -129,7 +129,7 @@ def main():
 
         elif choice_one == "q":
             print("Thanks for playing!")
-            _show_result_image(THANKS_IMAGE_PATH, "Thanks for playing!", duration_ms=2500)
+
 
             playgame = False
         else:
