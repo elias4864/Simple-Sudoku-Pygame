@@ -24,6 +24,7 @@ ZAHL_BEREICHE = {
     "+": {"min": 25, "basis_max": 250, "steigerung_pro_runde": 120},
     "-": {"min": 25, "basis_max": 250, "steigerung_pro_runde": 120},
     "*": {"min": 12, "basis_max": 35, "steigerung_pro_runde": 10},
+    "/": {"min": 20, "basis_max": 40, "steigerung_pro_runde": 20},
 }
 
 
@@ -193,7 +194,11 @@ def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
         return zahl1 + zahl2
     if operator == "-":
         return zahl1 - zahl2
-    return zahl1 * zahl2
+    if operator == "*":
+        return zahl1 * zahl2
+    if operator == "/":
+        return zahl1 // zahl2
+    raise ValueError(f"Unbekannter Operator: {operator}")
 
 
 def zahlenraten(punkte: int = 0) -> int:
@@ -207,9 +212,14 @@ def zahlenraten(punkte: int = 0) -> int:
         cfg = ZAHL_BEREICHE[operator]
         obergrenze = cfg["min"] + cfg["basis_max"] + i * cfg["steigerung_pro_runde"]
 
-        zahl1 = random.randint(cfg["min"], obergrenze)
-        zahl2 = random.randint(cfg["min"], obergrenze)
-        loesung = _berechne_loesung(zahl1, zahl2, operator)
+        if operator == "/":
+            zahl2 = random.randint(cfg["min"], obergrenze)
+            loesung = random.randint(cfg["min"], obergrenze)
+            zahl1 = loesung * zahl2
+        else:
+            zahl1 = random.randint(cfg["min"], obergrenze)
+            zahl2 = random.randint(cfg["min"], obergrenze)
+            loesung = _berechne_loesung(zahl1, zahl2, operator)
 
         while True:
             eingabe = input(
