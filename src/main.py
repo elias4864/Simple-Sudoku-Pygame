@@ -10,8 +10,7 @@ if SRC_DIR not in sys.path:
 
 from Maze.maze import play_mazerunner
 from black_jack.blackjack import play_blackjack, _find_asset, _show_result_image
-from art_pictures_and_more.art import Logo
-from art_pictures_and_more.art import start_bild
+from art_pictures_and_more.art import Logo, start_bild, ascii_art_2
 from art_pictures_and_more.game_dixionary import games
 from pong.ponggame import play_pong
 from quiz.quiz import game
@@ -20,10 +19,11 @@ from snake.snakegame import play_snake
 from spezial_jahreszeiten.weihnachtskalender import play_kalendar
 from sudoku.sudoku import play_sudoku
 from tic_tac_toe.tictactoe import play_tictactoe
+from guess_the_number.guessnumber import game
 
 
 def _load_guess_the_number():
-    gtn_path = Path(SRC_DIR) / "guess_the_number" / "guess-the-number.py"
+    gtn_path = Path(SRC_DIR) / "guess_the_number" / "guessnumber.py"
     if not gtn_path.exists():
         print(f"Hinweis: {gtn_path} wurde nicht gefunden.")
         return lambda: print("Guess the Number ist aktuell nicht verfügbar.")
@@ -41,8 +41,8 @@ def _load_guess_the_number():
             return fn
 
     available = [name for name in dir(mod) if not name.startswith("_")]
-    print(f"Hinweis: Keine passende Startfunktion in guess-the-number.py gefunden. Vorhanden: {available}")
-    return lambda: print("In guess-the-number.py fehlt eine aufrufbare Spielfunktion (z. B. play_guess_the_number()).")
+    print(f"Hinweis: Keine passende Startfunktion in guessnumber.py gefunden. Vorhanden: {available}")
+    return lambda: print("In guessnumber.py fehlt eine aufrufbare Spielfunktion (z. B. play_guess_the_number()).")
 
 
 play_guess_the_number = _load_guess_the_number()
@@ -76,6 +76,8 @@ def _load_gif_frames(image_path: Path, width: int, height: int) -> list[tuple[py
 
 def show_start_screen():
     print(Logo)
+    if ascii_art_2:
+        print(ascii_art_2)
     print(start_bild)
 
 
@@ -95,7 +97,7 @@ def main():
             if color_choice == "1":
                 play_mazerunner()
             elif color_choice == "2":
-                play_guess_the_number()
+                game()
             elif color_choice == "3":
                 play_pong()
             elif color_choice == "4":

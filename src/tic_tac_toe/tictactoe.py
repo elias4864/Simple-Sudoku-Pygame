@@ -11,7 +11,7 @@ CYAN = "\033[96m"
 YELLOW = "\033[93m"
 GREEN = "\033[92m"
 RED = "\033[91m"
-BOLD = "\033[1m"
+BOLD = "\033[2m"
 
 # Rectangle Cell for Tic Tac Toe
 RECT = (
@@ -208,7 +208,7 @@ def play_tictactoe() -> None:
             moves += 1
             if check_winner(board, player):
                 print_board(board)
-                print(f"{GREEN}{BOLD}Player {player} wins!{RESET}")
+                print(f"{GREEN}{BOLD}Player 1 {player} wins!{RESET}")
                 print("Thanks for playing Tic-Tac-Toe")
                 _play_sound_file(WIN_SOUND_PATH, "Win")
                 return
