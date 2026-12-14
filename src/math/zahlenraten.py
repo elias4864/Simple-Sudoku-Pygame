@@ -1,13 +1,189 @@
-import random
 from pathlib import Path
+import random
+
+try:
+    from PIL import Image, ImageSequence
+except ImportError:
+    Image = None
+    ImageSequence = None
+
+try:
+    import pygame
+except ImportError:
+    pygame = None
 
 RUNDEN = 5
 MATH_DIR = Path(__file__).resolve().parent
 SRC_DIR = MATH_DIR.parent
 
+BASE_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = BASE_DIR.parent.parent  # C:\Users\elias\Sudoku
+
+
+def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
+    search_roots = [
+        PROJECT_ROOT / "assets" / "sounds",
+        PROJECT_ROOT / "assets" / "images",
+        PROJECT_ROOT / "assets",
+        BASE_DIR,
+        BASE_DIR / "assets",
+        BASE_DIR / "sounds",
+        BASE_DIR / "audio",
+        BASE_DIR.parent,
+    ]
+    seen_roots: list[Path] = []
+    for root in search_roots:
+        resolved = root.resolve()
+        if resolved not in seen_roots and resolved.exists():
+            seen_roots.append(resolved)
+
+    for root in seen_roots:
+        direct = root / filename
+        if direct.exists():
+            return direct
+        for pattern in patterns:
+            matches = list(root.rglob(pattern))
+            if matches:
+                return matches[0]
+    return PROJECT_ROOT / "assets" / "images" / filename
+
+
+WIN_IMAGE_PATH = _find_asset("Win.jpg", ("*win*.jpg", "*win*.jpeg", "*win*.png"))
+LOST_IMAGE_PATH = _find_asset(
+    "Lost.jpg",
+    ("*lost*.jpg", "*lost*.jpeg", "*lost*.png", "*gameover*.jpg", "*gameover*.png"),
+)
+BG_IMAGE_PATH = _find_asset(
+    "background.jpg",
+    ("*background*.jpg", "*background*.png", "*bg*.jpg", "*bg*.png"),
+)
+WELCOME_PATH = _find_asset(
+    "Welcome.gif",
+    ("*welcome*.gif", "*welcome*.jpg", "*welcome*.jpeg", "*welcome*.png", "*start*.gif", "*start*.png"),
+)
+THANKS_GIF_PATH = _find_asset(
+    "Thanks.gif",
+    ("*thanks*.gif", "*thanks*.jpg", "*thanks*.png"),
+)
+WELCOME_SOUND_PATH = _find_asset(
+    "welcome.mp3",
+    ("*welcome*.mp3", "*welcome*.wav", "*intro*.mp3", "*intro*.wav"),
+)
+WIN_SOUND_PATH = _find_asset(
+    "emand_edroff-victory-bell-success-fanfare-576275.mp3",
+    ("*victory-bell*.mp3", "*victory*.mp3", "*win*.mp3"),
+)
+GAMEOVER_SOUND_PATH = _find_asset(
+    "koiroylers-game-over-voice-355993.mp3",
+    ("*game-over*.mp3", "*gameover*.mp3", "*game_over*.mp3"),
+)
+DRAW_SOUND_PATH = _find_asset(
+    "freesound_community-draw-sword1-44724.mp3",
+    ("*draw-sword*.mp3", "*draw*.mp3", "*sword*.mp3"),
+)
+
+
+def _round_surface(surface, radius: int = 16):
+    if pygame is None or radius <= 0:
+        return surface
+    mask = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
+    pygame.draw.rect(mask, (255, 255, 255, 255), mask.get_rect(), border_radius=radius)
+    rounded = surface.copy()
+    rounded.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+    return rounded
+
+
+def _load_win_image():
+    if pygame is None or not WIN_IMAGE_PATH.exists():
+        return None
+    try:
+        img = pygame.image.load(str(WIN_IMAGE_PATH)).convert_alpha()
+        return pygame.transform.scale(img, (400, 300))
+    except pygame.error:
+        return None
+
+
+def _load_animated_gif(gif_path: Path, size: tuple[int, int] = (520, 320)):
+    """Lädt alle Frames eines GIFs inklusive Dauer in ms. Fallback auf Einzelbild falls nötig."""
+    if pygame is None or not gif_path.exists():
+        return []
+
+    if Image is not None and ImageSequence is not None:
+        try:
+            frames = []
+            with Image.open(str(gif_path)) as pil_img:
+                base_duration = int(pil_img.info.get("duration", 80))
+                for frame in ImageSequence.Iterator(pil_img):
+                    rgba = frame.convert("RGBA").resize(size, Image.Resampling.LANCZOS)
+                    surf = pygame.image.frombuffer(rgba.tobytes(), rgba.size, "RGBA").convert_alpha()
+                    dur_ms = int(frame.info.get("duration", base_duration))
+                    frames.append((_round_surface(surf, radius=16), max(20, dur_ms)))
+            if frames:
+                return frames
+        except Exception as exc:
+            print(f"GIF konnte mit Pillow nicht geladen werden ({gif_path}): {exc}")
+
+    try:
+        single = pygame.image.load(str(gif_path)).convert_alpha()
+        scaled = pygame.transform.smoothscale(single, size)
+        return [(_round_surface(scaled, radius=16), 100)]
+    except pygame.error:
+        return []
+
+
+def _ensure_mixer() -> bool:
+    if pygame is None:
+        return False
+    if pygame.mixer.get_init() is not None:
+        return True
+    try:
+        pygame.mixer.pre_init(frequency=44100, size=-16, channels=2, buffer=512)
+        pygame.mixer.init()
+        return pygame.mixer.get_init() is not None
+    except pygame.error as exc:
+        print(f"Sound-Mixer konnte nicht initialisiert werden: {exc}")
+        return False
+
+
+def _play_sound_file(sound_path: Path, volume: float = 1.0) -> bool:
+    """Spielt eine Sounddatei über pygame.mixer.Sound ab (mit Fallback auf mixer.music)."""
+    if not sound_path.exists() or not _ensure_mixer():
+        return False
+    try:
+        sound = pygame.mixer.Sound(str(sound_path))
+        sound.set_volume(max(0.0, min(1.0, volume)))
+        sound.play()
+        return True
+    except pygame.error:
+        try:
+            pygame.mixer.music.load(str(sound_path))
+            pygame.mixer.music.set_volume(max(0.0, min(1.0, volume)))
+            pygame.mixer.music.play()
+            return True
+        except pygame.error as exc:
+            print(f"Sound konnte nicht abgespielt werden ({sound_path}): {exc}")
+            return False
+
+
+def play_welcome_sound(volume: float = 1.0) -> bool:
+    return _play_sound_file(WELCOME_SOUND_PATH, volume=volume)
+
+
+def play_win_sound(volume: float = 1.0) -> bool:
+    return _play_sound_file(WIN_SOUND_PATH, volume=volume)
+
+
+def play_gameover_sound(volume: float = 1.0) -> bool:
+    return _play_sound_file(GAMEOVER_SOUND_PATH, volume=volume)
+
+
+def play_draw_sound(volume: float = 1.0) -> bool:
+    return _play_sound_file(DRAW_SOUND_PATH, volume=volume)
+
 
 def zahlenraten(punkte: int = 0) -> int:
     print("Willkommen beim offiziellen Mathe-Rätsel!\n")
+    play_welcome_sound()
 
     for i in range(RUNDEN):
         zahl1 = random.randint(1, 15)
@@ -38,6 +214,12 @@ def zahlenraten(punkte: int = 0) -> int:
             print(f"Falsch! Die richtige Antwort wäre {loesung} gewesen.\n")
 
     print(f"Fertig! Du hast {punkte} von {RUNDEN} Punkten erreicht.")
+    if punkte >= RUNDEN:
+        play_win_sound()
+    elif punkte == 0:
+        play_gameover_sound()
+    else:
+        play_draw_sound()
     return punkte
 
 

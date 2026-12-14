@@ -101,6 +101,10 @@ def find_sound_file(preferred_name: str, patterns: list[str]) -> Path:
     return direct
 
 
+WELCOME_SOUND_PATH = find_sound_file(
+    "welcome.mp3",
+    ["*welcome*.mp3", "*welcome*.wav", "*intro*.mp3"],
+)
 GAMEOVER_SOUND_PATH = find_sound_file(
     "universfield-game-over-deep-male-voice-clip-352695.mp3",
     ["*game-over*.mp3", "*gameover*.mp3"],
@@ -657,6 +661,7 @@ def play_snake():
     if not pygame.mixer.get_init():
         pygame.mixer.init()
 
+    welcome_sound = load_sound_asset(WELCOME_SOUND_PATH)
     gameover_sound = load_sound_asset(GAMEOVER_SOUND_PATH)
     victory_sound = load_sound_asset(VICTORY_SOUND_PATH)
 
@@ -677,6 +682,7 @@ def play_snake():
     }
 
     in_menu = True
+    welcome_sound_played = False
     selected_mode = "classic"
     menu_gif_state = {"index": 0, "timer_ms": 0}
     state = reset_game(selected_mode)
@@ -684,6 +690,10 @@ def play_snake():
 
     while running:
         if in_menu:
+            if not welcome_sound_played:
+                play_sound_or_music(welcome_sound, WELCOME_SOUND_PATH)
+                welcome_sound_played = True
+
             dt_ms = clock.tick(30)
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
@@ -717,6 +727,7 @@ def play_snake():
                     running = False
                 elif event.key == pygame.K_m and state["game_over"] is not None:
                     in_menu = True
+                    welcome_sound_played = False
                 elif state["game_over"] is not None and event.key == pygame.K_RETURN:
                     state = reset_game(state["mode"])
                 elif state["game_over"] is None and event.key in (pygame.K_p, pygame.K_SPACE):
