@@ -1,3 +1,4 @@
+from datetime import datetime
 import json
 from pathlib import Path
 import random
@@ -60,6 +61,18 @@ ASSET_DIR = BASE_DIR / "assets"
 GIF_PATH = ASSET_DIR / "images" / "Game Over.gif"
 WIN_IMAGE_PATH = ASSET_DIR / "images" / "Win2.gif"
 HIGHSCORE_PATH = SNAKE_DIR / "snake_highscore.json"
+
+
+def format_clock_duration(elapsed_ms: int) -> str:
+    """Formatiert verstrichene Millisekunden als MM:SS."""
+    total_seconds = max(0, elapsed_ms // 1000)
+    minutes, seconds = divmod(total_seconds, 60)
+    return f"{minutes:02d}:{seconds:02d}"
+
+
+def current_real_clock() -> str:
+    """Gibt die aktuelle Systemuhrzeit im Format HH:MM:SS zurück."""
+    return datetime.now().strftime("%H:%M:%S")
 
 
 def find_sound_file(preferred_name: str, patterns: list[str]) -> Path:
@@ -324,14 +337,12 @@ def step_attacker(attacker: dict, snake: list[list[int]], bounds, obstacles: lis
             continue
         if nxt in obstacles or nxt in segments[:-1]:
             continue
-        # Manhattan-Distanz zum Schlangenkopf minimieren
         dist = abs(nxt[0] - target_x) + abs(nxt[1] - target_y)
         valid_moves.append((dist, (dx, dy), nxt))
 
     if not valid_moves:
         return
 
-    # 80 % bester Verfolgungszug, 20 % leichter Zufall für unberechenbareres Verhalten
     valid_moves.sort(key=lambda item: item[0])
     if random.random() < 0.8 or len(valid_moves) == 1:
         _, chosen_dir, chosen_pos = valid_moves[0]
@@ -489,6 +500,7 @@ def reset_game(mode: str = "classic"):
         "score": score,
         "shrink_reduction": shrink_reduction,
         "foods_eaten": 0,
+        "elapsed_ms": 0,
         "slowmo_timer_ms": 0,
         "ghost_timer_ms": 0,
         "penalty_timer_ms": 0,
@@ -523,7 +535,7 @@ def draw_menu(screen, fonts: dict, selected_mode: str, highscores: dict[str, int
         (f"Attacker-Bot greift ab {ATTACKER_SPAWN_SCORE} Punkten an (GHOST schützt!)", ATTACKER_COLOR),
         ("Blau = Arena vergrößern   |   Cyan = Slow-Mo", BLUE),
         ("Weiß = Geist-Modus (durch Wände, Körper & Attacker)", GHOST_COLOR),
-        ("Drücke ENTER zum Starten (oder ESC zum Beenden)", YELLOW),
+        (f"Uhrzeit: {current_real_clock()}  |  ENTER = Start, ESC = Ende", YELLOW),
     ]
     y = 198
     for text, color in info_lines:
@@ -535,6 +547,7 @@ def draw_menu(screen, fonts: dict, selected_mode: str, highscores: dict[str, int
 def play_snake():
     pygame.mixer.pre_init(frequency=44100, size=-16, channels=2, buffer=512)
     pygame.init()
+
     if not pygame.mixer.get_init():
         pygame.mixer.init()
 
@@ -614,6 +627,8 @@ def play_snake():
         )
 
         if state["game_over"] is None and not state["paused"]:
+            state["elapsed_ms"] += dt_ms
+
             if state["direction_queue"]:
                 state["direction"] = state["direction_queue"].pop(0)
 
@@ -625,7 +640,6 @@ def play_snake():
                 if state["powerup"]["ttl_ms"] <= 0 or not is_in_bounds(state["powerup"]["pos"], bounds):
                     state["powerup"] = None
 
-            # Attacker ab ATTACKER_SPAWN_SCORE aktivieren und in bounds halten
             if state["score"] >= ATTACKER_SPAWN_SCORE:
                 if state["attacker"] is None:
                     state["attacker"] = create_attacker(
@@ -724,15 +738,17 @@ def play_snake():
             else:
                 state["snake"].pop()
 
-            # Attacker-Bewegung aktualisieren
             if state["game_over"] is None and state["attacker"] is not None:
-                atk_interval = int(ATTACKER_MOVE_INTERVAL_MS * 1.4) if state["slowmo_timer_ms"] > 0 else ATTACKER_MOVE_INTERVAL_MS
+                atk_interval = (
+                    int(ATTACKER_MOVE_INTERVAL_MS * 1.4)
+                    if state["slowmo_timer_ms"] > 0
+                    else ATTACKER_MOVE_INTERVAL_MS
+                )
                 state["attacker"]["move_timer_ms"] += dt_ms
                 if state["attacker"]["move_timer_ms"] >= atk_interval:
                     state["attacker"]["move_timer_ms"] = 0
                     step_attacker(state["attacker"], state["snake"], bounds, state["obstacles"])
 
-            # Kollisionsprüfung für Schlange und Attacker
             if state["game_over"] is None and not ghost_active:
                 atk_segs = state["attacker"]["segments"] if state["attacker"] else []
                 if not is_in_bounds(new_head, bounds):
@@ -803,17 +819,28 @@ def play_snake():
         if state["powerup"] is not None:
             pu = state["powerup"]
             pu_color = POWERUP_TYPES[pu["kind"]]["color"]
-            pygame.draw.rect(screen, pu_color, (pu["pos"][0] + 2, pu["pos"][1] + 2, CELL_SIZE - 4, CELL_SIZE - 4), border_radius=6)
+            pygame.draw.rect(
+                screen, pu_color, (pu["pos"][0] + 2, pu["pos"][1] + 2, CELL_SIZE - 4, CELL_SIZE - 4), border_radius=6
+            )
 
-        state["particles"] = update_and_draw_particles(screen, state["particles"], dt_ms if not state["paused"] else 0)
+        state["particles"] = update_and_draw_particles(
+            screen, state["particles"], dt_ms if not state["paused"] else 0
+        )
 
-        # HUD
+        # HUD: Score & Clock
         mode_tag = f"Best: {highscores['endless_best']}" if state["mode"] == "endless" else f"Ziel: {CLASSIC_WIN_SCORE}"
-        atk_tag = "  |  ATTACKER AKTIV" if state["attacker"] else ""
+        atk_tag = "  |  ATTACKER" if state["attacker"] else ""
         score_text = fonts["main"].render(
             f"Score: {state['score']} ({mode_tag}){atk_tag}", True, WHITE
         )
         screen.blit(score_text, (10, 8))
+
+        clock_text = fonts["main"].render(
+            f"Clock: {format_clock_duration(state['elapsed_ms'])}  |  {current_real_clock()}",
+            True,
+            CYAN,
+        )
+        screen.blit(clock_text, clock_text.get_rect(topright=(WIDTH - 10, 8)))
 
         active_effects = []
         if state["slowmo_timer_ms"] > 0:
@@ -822,43 +849,59 @@ def play_snake():
             active_effects.append(f"GHOST {state['ghost_timer_ms'] / 1000:.1f}s")
         if state["near_edge"] and state["game_over"] is None:
             rem_s = max(0.0, (EDGE_PENALTY_COOLDOWN_MS - state["penalty_timer_ms"]) / 1000)
-            active_effects.append(f"RAND -1 in {rem_s:.1f}s")
+            active_effects.append(f"RAND -{rem_s:.1f}s")
+
         if active_effects:
             fx_surf = fonts["small"].render("  |  ".join(active_effects), True, YELLOW)
-            screen.blit(fx_surf, (10, HEIGHT - 24))
+            screen.blit(fx_surf, (10, 36))
 
         if state["paused"] and state["game_over"] is None:
-            pause_surf = fonts["message"].render("PAUSIERT", True, YELLOW)
-            hint_surf = fonts["small"].render("P / Leertaste zum Fortsetzen", True, WHITE)
-            screen.blit(pause_surf, pause_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 15)))
-            screen.blit(hint_surf, hint_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 20)))
+            pause_surf = fonts["message"].render("PAUSE", True, YELLOW)
+            screen.blit(pause_surf, pause_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2)))
 
         if state["game_over"] is not None:
-            message = (
-                f"You Win! Score: {state['score']}"
-                if state["game_over"] == "won"
-                else f"Game Over! Score: {state['score']}"
-            )
-            message_text = fonts["message"].render(message, True, WHITE)
-            restart_text = fonts["small"].render(
-                "Enter: Neustart  |  M: Menü  |  Esc: Beenden", True, WHITE
-            )
-            screen.blit(message_text, message_text.get_rect(center=(WIDTH // 2, 70)))
-            screen.blit(restart_text, restart_text.get_rect(center=(WIDTH // 2, 105)))
+            overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+            overlay.fill((0, 0, 0, 165))
+            screen.blit(overlay, (0, 0))
 
             if state["game_over"] == "won":
+                msg = fonts["message"].render("GEWONNEN!", True, GREEN)
                 state["gif_index"], state["gif_timer_ms"] = draw_gif_animation(
-                    screen, win_frames, state["gif_index"], state["gif_timer_ms"], dt_ms, (WIDTH // 2, 235)
+                    screen,
+                    win_frames,
+                    state["gif_index"],
+                    state["gif_timer_ms"],
+                    dt_ms,
+                    (WIDTH // 2, HEIGHT // 2 - 45),
                 )
-            elif state["game_over"] == "lost":
+            else:
+                msg = fonts["message"].render("GAME OVER", True, RED)
                 state["gif_index"], state["gif_timer_ms"] = draw_gif_animation(
-                    screen, gameover_frames, state["gif_index"], state["gif_timer_ms"], dt_ms, (WIDTH // 2, 235)
+                    screen,
+                    gameover_frames,
+                    state["gif_index"],
+                    state["gif_timer_ms"],
+                    dt_ms,
+                    (WIDTH // 2, HEIGHT // 2 - 45),
                 )
+
+            screen.blit(msg, msg.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 42)))
+
+            time_summary = fonts["small"].render(
+                f"Spielzeit: {format_clock_duration(state['elapsed_ms'])}  |  Ende: {current_real_clock()}",
+                True,
+                CYAN,
+            )
+            screen.blit(time_summary, time_summary.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 74)))
+
+            sub = fonts["small"].render(
+                "ENTER = Neustart   |   M = Menü   |   ESC = Beenden", True, WHITE
+            )
+            screen.blit(sub, sub.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 104)))
 
         pygame.display.flip()
 
     pygame.quit()
-    print("Thanks for Playing Snake")
 
 
 if __name__ == "__main__":

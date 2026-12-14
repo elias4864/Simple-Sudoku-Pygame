@@ -645,7 +645,7 @@ def play_pong():
     POWERUP_INTERVAL_MS = 7000
 
     while running:
-        dt_ms = clock.tick(FPS)
+        dt_ms = clock.tick(100)
         frame_scale = min(2.5, (dt_ms / 1000.0) * FRAME_TIME_SCALE_BASE)
         screen.blit(background_surf, (0, 0))
 

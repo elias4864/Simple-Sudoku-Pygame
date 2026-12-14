@@ -1,3 +1,4 @@
+from datetime import datetime
 from pathlib import Path
 from random import choice, choices as weighted_choices, random
 import subprocess
@@ -123,6 +124,18 @@ DIFFICULTIES: dict[str, dict] = {
 }
 
 
+def _current_clock() -> str:
+    """Gibt die aktuelle Uhrzeit im Format HH:MM:SS zurück."""
+    return datetime.now().strftime("%H:%M:%S")
+
+
+def _format_duration(seconds: float) -> str:
+    """Formatiert Sekunden als MM:SS."""
+    total_seconds = max(0, int(seconds))
+    minutes, secs = divmod(total_seconds, 60)
+    return f"{minutes:02d}:{secs:02d}"
+
+
 def _colorize(text: str, role: str, theme: dict[str, str]) -> str:
     if not sys.stdout.isatty():
         return text
@@ -194,12 +207,16 @@ def _print_match_result(
     computer_score: int,
     difficulty_name: str,
     theme: dict[str, str],
+    elapsed_seconds: float,
     *,
     finished_match: bool = False,
 ) -> None:
+    clock_str = _current_clock()
+    duration_str = _format_duration(elapsed_seconds)
     print(
         _colorize(
-            f"\n[{difficulty_name}] Final score: you {player_score}, computer {computer_score}.",
+            f"\n[{clock_str} | {difficulty_name} | Time: {duration_str}] "
+            f"Final score: you {player_score}, computer {computer_score}.",
             "title",
             theme,
         )
@@ -301,10 +318,11 @@ def rock_paper_scissors() -> None:
     player_score = 0
     computer_score = 0
     last_player_move: str | None = None
+    match_start = time.monotonic()
 
     print(
         _colorize(
-            f"\nWelcome to {diff['label']} Rock, Paper, Scissors, Well, Feather! "
+            f"\n[{_current_clock()}] Welcome to {diff['label']} Rock, Paper, Scissors, Well, Feather! "
             f"(First to {WIN_SCORE})",
             "title",
             theme,
@@ -312,15 +330,21 @@ def rock_paper_scissors() -> None:
     )
 
     while True:
+        round_start = time.monotonic()
         raw_input = (
-            input("\nrock, paper, scissors, well, feather or quit: ")
+            input(f"\n[{_current_clock()}] rock, paper, scissors, well, feather or quit: ")
             .strip()
             .lower()
         )
 
         if raw_input == "quit":
             _print_match_result(
-                player_score, computer_score, diff["label"], theme, finished_match=False
+                player_score,
+                computer_score,
+                diff["label"],
+                theme,
+                time.monotonic() - match_start,
+                finished_match=False,
             )
             break
 
@@ -382,8 +406,11 @@ def rock_paper_scissors() -> None:
             else:
                 print(_colorize("Computer wins this round.", "loss", theme))
 
+        round_time = time.monotonic() - round_start
+        total_time = time.monotonic() - match_start
         print(
             _colorize(
+                f"[{_current_clock()} | Round: {round_time:.1f}s | Total: {_format_duration(total_time)}] "
                 f"Score -> You: {player_score} | Computer: {computer_score}",
                 "title",
                 theme,
@@ -392,7 +419,12 @@ def rock_paper_scissors() -> None:
 
         if player_score >= WIN_SCORE or computer_score >= WIN_SCORE:
             _print_match_result(
-                player_score, computer_score, diff["label"], theme, finished_match=True
+                player_score,
+                computer_score,
+                diff["label"],
+                theme,
+                time.monotonic() - match_start,
+                finished_match=True,
             )
             break
 
