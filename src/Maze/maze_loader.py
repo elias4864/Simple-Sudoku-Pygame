@@ -32,3 +32,33 @@ def load_walls(path):
             walls.append(pygame.Rect(OFFSET + i * GRID, OFFSET + start * GRID, THICK, n * GRID + THICK))
 
     return walls
+# Loader for Player , Hunter and Speed up
+def load_entities(path):
+    lines = Path(path).read_text(encoding="utf-8").splitlines()
+# Wie Viele es von der Kategorie gibt
+    entities = {
+        "player": None,
+        "hunter": None,
+        "speedups": []
+    }
+
+    for y, line in enumerate(lines):
+        if y % 2 == 0:
+            continue
+
+        for x, char in enumerate(line):
+            pos = pygame.Vector2(
+                OFFSET + (x // 3) * GRID + GRID / 2,
+                OFFSET + (y // 2) * GRID + GRID / 2
+            )
+# Player besitzt Symbol @, Hunter # und Speed_up=S
+            if char == "@":
+                entities["player"] = pos
+
+            elif char == "#":
+                entities["hunter"] = pos
+
+            elif char == "S":
+                entities["speedups"].append(pos)
+
+    return entities
