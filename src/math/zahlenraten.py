@@ -1,5 +1,6 @@
 from pathlib import Path
 import random
+import time
 
 try:
     from PIL import Image, ImageSequence
@@ -53,7 +54,7 @@ def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
             matches = list(root.rglob(pattern))
             if matches:
                 return matches[0]
-    return PROJECT_ROOT / "assets" / "images" / filename
+    return PROJECT_ROOT / "assets" / "sounds" / filename
 
 
 WIN_IMAGE_PATH = _find_asset("Win.jpg", ("*win*.jpg", "*win*.jpeg", "*win*.png"))
@@ -116,6 +117,8 @@ def _load_animated_gif(gif_path: Path, size: tuple[int, int] = (520, 320)):
     if pygame is None or not gif_path.exists():
         return []
 
+    has_display = pygame.display.get_surface() is not None
+
     if Image is not None and ImageSequence is not None:
         try:
             frames = []
@@ -123,7 +126,9 @@ def _load_animated_gif(gif_path: Path, size: tuple[int, int] = (520, 320)):
                 base_duration = int(pil_img.info.get("duration", 80))
                 for frame in ImageSequence.Iterator(pil_img):
                     rgba = frame.convert("RGBA").resize(size, Image.Resampling.LANCZOS)
-                    surf = pygame.image.frombuffer(rgba.tobytes(), rgba.size, "RGBA").convert_alpha()
+                    surf = pygame.image.frombuffer(rgba.tobytes(), rgba.size, "RGBA")
+                    if has_display:
+                        surf = surf.convert_alpha()
                     dur_ms = int(frame.info.get("duration", base_duration))
                     frames.append((_round_surface(surf, radius=16), max(20, dur_ms)))
             if frames:
@@ -132,7 +137,9 @@ def _load_animated_gif(gif_path: Path, size: tuple[int, int] = (520, 320)):
             print(f"GIF konnte mit Pillow nicht geladen werden ({gif_path}): {exc}")
 
     try:
-        single = pygame.image.load(str(gif_path)).convert_alpha()
+        single = pygame.image.load(str(gif_path))
+        if has_display:
+            single = single.convert_alpha()
         scaled = pygame.transform.smoothscale(single, size)
         return [(_round_surface(scaled, radius=16), 100)]
     except pygame.error:
@@ -148,33 +155,52 @@ def _ensure_mixer() -> bool:
         pygame.mixer.pre_init(frequency=44100, size=-16, channels=2, buffer=512)
         pygame.mixer.init()
         return pygame.mixer.get_init() is not None
-    except pygame.error as exc:
-        print(f"Sound-Mixer konnte nicht initialisiert werden: {exc}")
-        return False
-
-
-def _play_sound_file(sound_path: Path, volume: float = 1.0) -> bool:
-    """Spielt eine Sounddatei über pygame.mixer.Sound ab (mit Fallback auf mixer.music)."""
-    if not sound_path.exists() or not _ensure_mixer():
-        return False
-    try:
-        sound = pygame.mixer.Sound(str(sound_path))
-        sound.set_volume(max(0.0, min(1.0, volume)))
-        sound.play()
-        return True
     except pygame.error:
         try:
-            pygame.mixer.music.load(str(sound_path))
-            pygame.mixer.music.set_volume(max(0.0, min(1.0, volume)))
-            pygame.mixer.music.play()
-            return True
+            pygame.mixer.quit()
+            pygame.mixer.init()
+            return pygame.mixer.get_init() is not None
+        except pygame.error as exc:
+            print(f"Sound-Mixer konnte nicht initialisiert werden: {exc}")
+            return False
+
+
+def _play_sound_file(sound_path: Path, volume: float = 1.0, wait_sec: float = 0.0) -> bool:
+    """Spielt eine Sounddatei über pygame.mixer ab (mit Fallback zwischen music und Sound)."""
+    if not sound_path.exists():
+        print(f"Sounddatei nicht gefunden: {sound_path}")
+        return False
+    if not _ensure_mixer():
+        return False
+
+    clamped_vol = max(0.0, min(1.0, volume))
+    played = False
+
+    try:
+        pygame.mixer.music.load(str(sound_path))
+        pygame.mixer.music.set_volume(clamped_vol)
+        pygame.mixer.music.play()
+        played = True
+    except pygame.error:
+        played = False
+
+    if not played:
+        try:
+            sound = pygame.mixer.Sound(str(sound_path))
+            sound.set_volume(clamped_vol)
+            sound.play()
+            played = True
         except pygame.error as exc:
             print(f"Sound konnte nicht abgespielt werden ({sound_path}): {exc}")
             return False
 
+    if wait_sec > 0:
+        time.sleep(wait_sec)
+    return True
 
-def play_welcome_sound(volume: float = 1.0) -> bool:
-    return _play_sound_file(WELCOME_SOUND_PATH, volume=volume)
+
+def play_welcome_sound(volume: float = 1.0, wait_sec: float = 0.2) -> bool:
+    return _play_sound_file(WELCOME_SOUND_PATH, volume=volume, wait_sec=wait_sec)
 
 
 def play_win_sound(volume: float = 1.0) -> bool:
@@ -187,6 +213,50 @@ def play_gameover_sound(volume: float = 1.0) -> bool:
 
 def play_draw_sound(volume: float = 1.0) -> bool:
     return _play_sound_file(DRAW_SOUND_PATH, volume=volume)
+
+
+def show_welcome_animation(max_duration_sec: float = 4.0, size: tuple[int, int] = (520, 320)) -> None:
+    """Zeigt das Welcome-GIF in einem pygame-Fenster an und startet den Welcome-Sound."""
+    play_welcome_sound(wait_sec=0.0)
+
+    if pygame is None:
+        return
+
+    pygame.init()
+    screen = pygame.display.set_mode(size)
+    pygame.display.set_caption("Willkommen beim Mathe-Rätsel")
+    frames = _load_animated_gif(WELCOME_PATH, size=size)
+    if not frames:
+        pygame.display.quit()
+        return
+
+    clock = pygame.time.Clock()
+    start_time = time.monotonic()
+    frame_index = 0
+    elapsed_in_frame = 0
+
+    running = True
+    while running:
+        dt_ms = clock.tick(60)
+        elapsed_in_frame += dt_ms
+
+        for event in pygame.event.get():
+            if event.type in (pygame.QUIT, pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
+                running = False
+
+        _, frame_dur = frames[frame_index]
+        if elapsed_in_frame >= frame_dur:
+            elapsed_in_frame = 0
+            frame_index = (frame_index + 1) % len(frames)
+
+        screen.fill((24, 28, 36))
+        screen.blit(frames[frame_index][0], (0, 0))
+        pygame.display.flip()
+
+        if (time.monotonic() - start_time) >= max_duration_sec:
+            running = False
+
+    pygame.display.quit()
 
 
 def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
@@ -203,7 +273,7 @@ def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
 
 def zahlenraten(punkte: int = 0) -> int:
     print("Willkommen beim offiziellen Mathe-Rätsel (Schwierigkeitsstufe: Schwer)!\n")
-    play_welcome_sound()
+    show_welcome_animation()
 
     operatoren = list(ZAHL_BEREICHE.keys())
 
