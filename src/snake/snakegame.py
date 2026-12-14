@@ -1089,8 +1089,8 @@ def play_snake():
 
         # Top-HUD
         if is_multi:
-            p1_txt = f"P1: {players[0]['score']}" + (" [KO]" if not players[0]["alive"] else "")
-            p2_txt = f"P2: {players[1]['score']}" + (" [KO]" if not players[1]["alive"] else "")
+            p1_txt = f"Player 1: {players[0]['score']}" + (" [KO]" if not players[0]["alive"] else "")
+            p2_txt = f"Player 2: {players[1]['score']}" + (" [KO]" if not players[1]["alive"] else "")
             hud_str = f"{p1_txt}  |  {p2_txt}  |  {format_clock_duration(state['elapsed_ms'])}"
         else:
             hud_str = f"Score: {players[0]['score']}  |  Zeit: {format_clock_duration(state['elapsed_ms'])}"

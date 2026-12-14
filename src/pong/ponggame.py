@@ -24,8 +24,10 @@ FPS = 30
 FRAME_TIME_SCALE_BASE = 30.0  # Normiert Bewegung auf 30 FPS
 
 BASE_BALL_SPEED = 4.0
-MAX_BALL_SPEED = 9.0
-SPEED_INCREMENT = 0.18
+MAX_BALL_SPEED = 10.5
+SPEED_INCREMENT = 0.50
+FIRE_BOOST_SPEED = 8.8
+FIRE_DURATION_MS = 3500
 BALL_TRAIL_LENGTH = 20
 BUFF_DURATION_MS = 5000
 
@@ -36,7 +38,9 @@ CYAN = (0, 200, 255)
 YELLOW = (255, 215, 0)
 MAGENTA = (255, 90, 210)
 GRAY = (60, 60, 70)
-GOLD=(255, 215, 0)
+GOLD = (255, 215, 0)
+ORANGE = (255, 120, 20)
+FIRE_RED = (255, 50, 25)
 
 BG_TOP_COLOR = (8, 12, 24)
 BG_MID_COLOR = (14, 22, 40)
@@ -108,6 +112,21 @@ DRAW_SOUND_PATH = _find_asset(
 )
 
 
+def find_welcome_sound() -> Path:
+    return _find_asset(
+        "freesound_community-game-start-6104.mp3",
+        (
+            "*game-start*.mp3",
+            "*game_start*.mp3",
+            "*start*.mp3",
+            "*welcome*.mp3",
+            "*begin*.mp3",
+            "*start*.wav",
+            "*welcome*.wav",
+        ),
+    )
+
+
 def _ensure_mixer() -> bool:
     if pygame.mixer.get_init() is not None:
         return True
@@ -164,6 +183,13 @@ def _load_sound(path: Path, fallback_freq: float | None = None) -> pygame.mixer.
         if fallback_freq is not None:
             return _make_beep_sound(freq_hz=fallback_freq)
         return None
+
+
+def _load_welcome_sound(
+    path: Path | None = None, fallback_freq: float | None = 587.33
+) -> pygame.mixer.Sound | None:
+    sound_path = path if (path is not None and path.exists()) else find_welcome_sound()
+    return _load_sound(sound_path, fallback_freq=fallback_freq)
 
 
 def _is_draw_tie(scores: list[int]) -> bool:
@@ -278,12 +304,12 @@ class Striker:
                 )
 
     def compute_bot_direction(self, ball: "Ball") -> float:
-        """Einfache KI für Geek_3 mit leichter Deadzone, damit der Bot nicht unbesiegbar zittert."""
+        """Starke KI für Bot-Schläger mit kleiner Deadzone."""
         striker_center_y = self.posy + self.height / 2.0
         diff_y = ball.posy - striker_center_y
-        if abs(diff_y) < 10.0:
+        if abs(diff_y) < 3.0:
             return 0.0
-        return 0.85 if diff_y > 0 else -0.85
+        return 1.0 if diff_y > 0 else -1.0
 
     def display(self, screen):
         pygame.draw.rect(screen, self.color, self.geekRect, border_radius=4)
@@ -330,6 +356,7 @@ class Ball:
         self.xFac = 1.0
         self.yFac = -1.0
         self.scored = False
+        self.fire_timer_ms = 0
         self.history: deque[tuple[int, int]] = deque(maxlen=trail_length)
 
         glow_size = self.radius * 5
@@ -339,27 +366,48 @@ class Ball:
             alpha = int(42 * (1.0 - r / center) ** 1.7)
             pygame.draw.circle(self._glow_surf, (*self.trail_color, alpha), (center, center), r)
 
+    def activate_fireball(self, duration_ms: int = FIRE_DURATION_MS, boost_speed: float = FIRE_BOOST_SPEED):
+        self.fire_timer_ms = duration_ms
+        self.speed = min(MAX_BALL_SPEED, max(self.speed, boost_speed))
+
+    def tick_timers(self, dt_ms: int):
+        if self.fire_timer_ms > 0:
+            self.fire_timer_ms = max(0, self.fire_timer_ms - dt_ms)
+            if self.fire_timer_ms == 0:
+                self.speed = min(MAX_BALL_SPEED, max(self.base_speed, self.speed * 0.85))
+
     def display(self, screen):
+        is_fire = self.fire_timer_ms > 0
+        active_trail_col = ORANGE if is_fire else self.trail_color
+        core_col = YELLOW if is_fire else self.color
+        ring_col = FIRE_RED if is_fire else CYAN
+
         total = len(self.history)
         for idx, (hx, hy) in enumerate(self.history, start=1):
             factor = idx / max(1, total)
-            trail_radius = max(2, int(self.radius * (factor ** 0.75) * 0.9))
+            trail_radius = max(2, int(self.radius * (factor ** 0.75) * (1.1 if is_fire else 0.9)))
             trail_surf = pygame.Surface((trail_radius * 2 + 4, trail_radius * 2 + 4), pygame.SRCALPHA)
-            alpha = int(155 * (factor ** 1.4))
+            alpha = int((185 if is_fire else 155) * (factor ** 1.4))
             pygame.draw.circle(
                 trail_surf,
-                (*self.trail_color, alpha),
+                (*active_trail_col, alpha),
                 (trail_radius + 2, trail_radius + 2),
                 trail_radius,
             )
             screen.blit(trail_surf, (hx - trail_radius - 2, hy - trail_radius - 2))
 
         cx, cy = int(self.posx), int(self.posy)
-        glow_rect = self._glow_surf.get_rect(center=(cx, cy))
-        screen.blit(self._glow_surf, glow_rect)
+        if is_fire:
+            fire_aura_r = self.radius * 3
+            aura_surf = pygame.Surface((fire_aura_r * 2, fire_aura_r * 2), pygame.SRCALPHA)
+            pygame.draw.circle(aura_surf, (*ORANGE, 75), (fire_aura_r, fire_aura_r), fire_aura_r)
+            screen.blit(aura_surf, aura_surf.get_rect(center=(cx, cy)))
+        else:
+            glow_rect = self._glow_surf.get_rect(center=(cx, cy))
+            screen.blit(self._glow_surf, glow_rect)
 
-        pygame.draw.circle(screen, self.color, (cx, cy), self.radius)
-        pygame.draw.circle(screen, CYAN, (cx, cy), self.radius, width=1)
+        pygame.draw.circle(screen, core_col, (cx, cy), self.radius + (1 if is_fire else 0))
+        pygame.draw.circle(screen, ring_col, (cx, cy), self.radius + (1 if is_fire else 0), width=2 if is_fire else 1)
         highlight_offset = max(2, self.radius // 3)
         pygame.draw.circle(
             screen,
@@ -396,6 +444,7 @@ class Ball:
         self.posx = float(WIDTH // 2)
         self.posy = float((PLAY_TOP + PLAY_BOTTOM) // 2)
         self.speed = self.base_speed
+        self.fire_timer_ms = 0
         self.xFac *= -1.0
         self.yFac = random.choice([-1.0, 1.0]) * random.uniform(0.65, 1.05)
         self.scored = False
@@ -404,6 +453,8 @@ class Ball:
     def hit(self, striker: Striker):
         striker.hit_cooldown_ms = 120
         self.speed = min(MAX_BALL_SPEED, self.speed + SPEED_INCREMENT)
+        if self.speed >= 7.2 and self.fire_timer_ms == 0 and random.random() < 0.35:
+            self.activate_fireball()
 
         if striker.player_id == 1:
             self.xFac = abs(self.xFac) if self.xFac != 0 else 1.0
@@ -438,7 +489,8 @@ class PowerUp:
         "speed": ("S", YELLOW),
         "big": ("B", YELLOW),
         "magnet": ("M", MAGENTA),
-         "slow":("SL",GOLD)
+        "slow": ("SL", GOLD),
+        "fire": ("F", ORANGE),
     }
 
     def __init__(self, x: int, y: int, kind: str):
@@ -581,7 +633,21 @@ def _create_background_surface(width: int, height: int) -> pygame.Surface:
     return surf
 
 
-def _read_player_directions(keys, geek3_bot_enabled: bool, geek3: Striker, ball: Ball) -> tuple[float, float, float]:
+def _read_player_directions(
+    keys,
+    geek3_bot_enabled: bool,
+    all_bots_enabled: bool,
+    geek1: Striker,
+    geek2: Striker,
+    geek3: Striker,
+    ball: Ball,
+) -> tuple[float, float, float]:
+    if all_bots_enabled:
+        d1 = geek1.compute_bot_direction(ball)
+        d2 = geek2.compute_bot_direction(ball)
+        d3 = geek3.compute_bot_direction(ball)
+        return d1, d2, d3
+
     d1 = (1.0 if keys[pygame.K_s] else 0.0) - (1.0 if keys[pygame.K_w] else 0.0)
     d2 = (1.0 if keys[pygame.K_DOWN] else 0.0) - (1.0 if keys[pygame.K_UP] else 0.0)
 
@@ -608,6 +674,7 @@ def play_pong():
     win_image = _load_win_image()
     welcome_frames = _load_animated_gif(WELCOME_PATH, size=(520, 320))
     win_sound = _load_sound(WIN_SOUND_PATH, fallback_freq=660.0)
+    welcome_sound = _load_welcome_sound(find_welcome_sound(), fallback_freq=587.33)
     gameover_sound = _load_sound(GAMEOVER_SOUND_PATH, fallback_freq=220.0)
     draw_sound = _load_sound(DRAW_SOUND_PATH, fallback_freq=440.0)
     clock = pygame.time.Clock()
@@ -636,11 +703,13 @@ def play_pong():
 
     geek1Score, geek2Score, geek3Score = 0, 0, 0
     geek3_bot_enabled = False
+    all_bots_enabled = False
     lastTouch: int | None = None
     winner_text: str | None = None
     win_sound_played = False
     is_draw = False
     is_draw_end = False
+    welcome_sound_played = False
 
     powerup: PowerUp | None = None
     powerup_spawn_timer_ms = 0
@@ -659,7 +728,11 @@ def play_pong():
                     running = False
                 if event.key == pygame.K_TAB:
                     geek3_bot_enabled = not geek3_bot_enabled
+                if event.key == pygame.K_b:
+                    all_bots_enabled = not all_bots_enabled
                 if in_welcome and event.key in (pygame.K_SPACE, pygame.K_RETURN):
+                    if welcome_sound is not None:
+                        welcome_sound.stop()
                     in_welcome = False
                 elif event.key == pygame.K_r and winner_text is not None:
                     if win_sound is not None:
@@ -685,6 +758,11 @@ def play_pong():
             break
 
         if in_welcome:
+            if not welcome_sound_played:
+                welcome_sound_played = True
+                if welcome_sound is not None:
+                    welcome_sound.play()
+
             welcome_elapsed_ms += dt_ms
             fade_alpha = min(255, int((welcome_elapsed_ms / 600.0) * 255))
             bob_y = int(math.sin(welcome_elapsed_ms / 380.0) * 5)
@@ -721,24 +799,28 @@ def play_pong():
             title_surf = font20.render("Pong - 3 Geeks", True, CYAN)
             screen.blit(title_surf, title_surf.get_rect(center=(WIDTH // 2, title_y)))
 
-            bot_status = "ON" if geek3_bot_enabled else "OFF"
+            bot3_status = "ON" if (geek3_bot_enabled or all_bots_enabled) else "OFF"
+            all_bots_status = "ON" if all_bots_enabled else "OFF"
             hint_surf = font20.render(
-                f"SPACE / ENTER zum Starten  |  [TAB] AI-Bot: {bot_status}",
+                f"SPACE / ENTER Start  |  [TAB] Geek3-Bot: {bot3_status}  |  [B] All Bots: {all_bots_status}",
                 True,
                 WHITE,
             )
             screen.blit(hint_surf, hint_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 168)))
 
             controls_surf = small_font.render(
-                "Steuerung: Geek 1 [W/S]  |  Geek_3 [I/K]  |  Geek 2 [UP/DOWN]  |  Ziel: 5 Punkte",
+                "Steuerung: Geek 1 [W/S]  |  Geek 3 [I/K]  |  Geek 2 [UP/DOWN]  |  [F] Fireball-Speed",
                 True,
                 YELLOW,
             )
             screen.blit(controls_surf, controls_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 198)))
         elif winner_text is None:
             keys = pygame.key.get_pressed()
-            d1, d2, d3 = _read_player_directions(keys, geek3_bot_enabled, geek3, ball)
+            d1, d2, d3 = _read_player_directions(
+                keys, geek3_bot_enabled, all_bots_enabled, geek1, geek2, geek3, ball
+            )
 
+            ball.tick_timers(dt_ms)
             for g in listOfGeeks:
                 g.tick_timers(dt_ms)
                 g.apply_magnet_pull(ball, frame_scale)
@@ -749,7 +831,7 @@ def play_pong():
                     powerup_spawn_timer_ms = 0
                     px = random.randint(160, WIDTH - 160)
                     py = random.randint(PLAY_TOP + 35, PLAY_BOTTOM - 35)
-                    kind = random.choice(["speed", "big", "magnet","slow"])
+                    kind = random.choice(["speed", "big", "magnet", "slow", "fire"])
                     powerup = PowerUp(px, py, kind)
 
             geek1.update(d1, frame_scale)
@@ -773,7 +855,9 @@ def play_pong():
                         ball_rect = ball.getRect()
 
                 if powerup is not None and ball_rect.colliderect(powerup.rect):
-                    if lastTouch in geeks_by_id:
+                    if powerup.kind == "fire":
+                        ball.activate_fireball()
+                    elif lastTouch in geeks_by_id:
                         geeks_by_id[lastTouch].apply_buff(powerup.kind, duration_ms=BUFF_DURATION_MS)
                     powerup = None
 
@@ -817,12 +901,13 @@ def play_pong():
             geek3.display(screen)
             ball.display(screen)
 
-            bot_label = "ON" if geek3_bot_enabled else "OFF"
+            bot_label = "ALL" if all_bots_enabled else ("G3" if geek3_bot_enabled else "OFF")
+            fire_badge = "  |  [FIRE BOOST]" if ball.fire_timer_ms > 0 else ""
             draw_badge = "  |  [DRAW - GLEICHSTAND]" if is_draw else ""
             info_txt = small_font.render(
-                f"Ball: {ball.speed:.1f}  |  [TAB] AI-Bot: {bot_label}  |  [S] Speed, [B] Groß, [M] Magnet{draw_badge}",
+                f"Ball: {ball.speed:.1f}  |  [TAB] G3-Bot  |  [B] All-Bots: {bot_label}  |  [F] Fire{fire_badge}{draw_badge}",
                 True,
-                YELLOW if is_draw else WHITE,
+                ORANGE if ball.fire_timer_ms > 0 else (YELLOW if is_draw else WHITE),
             )
             screen.blit(info_txt, (WIDTH // 2 - info_txt.get_width() // 2, HEIGHT - 24))
         else:
@@ -834,16 +919,17 @@ def play_pong():
             label_rect = label.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 160))
             screen.blit(label, label_rect)
 
-        geek1.displayScore(screen, font20, "Geek 1 : ", geek1Score, 210, 22, WHITE)
-        geek3_title = "AI-BOT : " if geek3_bot_enabled else "Geek3 : "
-        geek3.displayScore(screen, font20, geek3_title, geek3Score, WIDTH // 2, 22, CYAN)
-        geek2.displayScore(screen, font20, "Geek 2: ", geek2Score, WIDTH - 110, 22, WHITE)
+        g1_prefix = "Bot_1 : " if all_bots_enabled else "Geek_1 : "
+        g3_prefix = "Bot_3 : " if (geek3_bot_enabled or all_bots_enabled) else "Geek_3 : "
+        g2_prefix = "Bot_2 : " if all_bots_enabled else "Geek_2 : "
+
+        geek1.displayScore(screen, font20, g1_prefix, geek1Score, 190, 22, WHITE)
+        geek3.displayScore(screen, font20, g3_prefix, geek3Score, WIDTH // 2, 22, CYAN)
+        geek2.displayScore(screen, font20, g2_prefix, geek2Score, WIDTH - 190, 22, WHITE)
 
         pygame.display.update()
 
-    pygame.mixer.quit()
     pygame.quit()
-    print("Thanks for Playing the Pong Game!")
 
 
 if __name__ == "__main__":
