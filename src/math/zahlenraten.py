@@ -19,6 +19,13 @@ SRC_DIR = MATH_DIR.parent
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parent.parent  # C:\Users\elias\Sudoku
 
+# Obergrenzen und Steigerung pro Runde für schwierigere Zufallszahlen
+ZAHL_BEREICHE = {
+    "+": {"min": 25, "basis_max": 250, "steigerung_pro_runde": 120},
+    "-": {"min": 25, "basis_max": 250, "steigerung_pro_runde": 120},
+    "*": {"min": 12, "basis_max": 35, "steigerung_pro_runde": 10},
+}
+
 
 def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
     search_roots = [
@@ -181,25 +188,32 @@ def play_draw_sound(volume: float = 1.0) -> bool:
     return _play_sound_file(DRAW_SOUND_PATH, volume=volume)
 
 
+def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
+    if operator == "+":
+        return zahl1 + zahl2
+    if operator == "-":
+        return zahl1 - zahl2
+    return zahl1 * zahl2
+
+
 def zahlenraten(punkte: int = 0) -> int:
-    print("Willkommen beim offiziellen Mathe-Rätsel!\n")
+    print("Willkommen beim offiziellen Mathe-Rätsel (Schwierigkeitsstufe: Schwer)!\n")
     play_welcome_sound()
 
-    for i in range(RUNDEN):
-        zahl1 = random.randint(1, 15)
-        zahl2 = random.randint(1, 15)
-        operator = random.choice(["+", "-", "*"])
+    operatoren = list(ZAHL_BEREICHE.keys())
 
-        if operator == "+":
-            loesung = zahl1 + zahl2
-        elif operator == "-":
-            loesung = zahl1 - zahl2
-        else:
-            loesung = zahl1 * zahl2
+    for i in range(RUNDEN):
+        operator = random.choice(operatoren)
+        cfg = ZAHL_BEREICHE[operator]
+        obergrenze = cfg["min"] + cfg["basis_max"] + i * cfg["steigerung_pro_runde"]
+
+        zahl1 = random.randint(cfg["min"], obergrenze)
+        zahl2 = random.randint(cfg["min"], obergrenze)
+        loesung = _berechne_loesung(zahl1, zahl2, operator)
 
         while True:
             eingabe = input(
-                f"Aufgabe {i + 1}: Was ist {zahl1} {operator} {zahl2}? "
+                f"Aufgabe {i + 1}/{RUNDEN}: Was ist {zahl1} {operator} {zahl2}? "
             ).strip()
             try:
                 antwort = int(eingabe)
