@@ -18,6 +18,8 @@ from quiz.quiz import game as play_quiz
 from rock_paper_sissirs.rockpapersissors import rock_paper_scissors
 from snake.snakegame import play_snake
 from spezial_jahreszeiten.weihnachtskalender import play_kalendar
+from  guess_the_number.guessnumber import guess_the_number
+from quiz.quiz import   game
 from sudoku.sudoku import play_sudoku
 from tic_tac_toe.tictactoe import play_tictactoe
 
@@ -173,11 +175,11 @@ def main():
             if color_choice == "1":
                 play_mazerunner()
             elif color_choice == "2":
-                play_quiz()
+                guess_the_number()
             elif color_choice == "3":
                 play_pong()
             elif color_choice == "4":
-                play_guess_the_number()
+                game()
             elif color_choice == "5":
                 play_snake()
             elif color_choice == "6":

@@ -1,72 +1,130 @@
+import random
 from pathlib import Path
+
 import pygame
 
-WIDTH = 720
-HEIGHT = 720
-WHITE = (255, 255, 255)
-BLACK = (0, 0, 0)
-BG = (60, 25, 60)
+MODULE_DIR = Path(__file__).resolve().parent
+BASE_DIR = MODULE_DIR
+PROJECT_ROOT = BASE_DIR.parent.parent
+ASSET_DIR = PROJECT_ROOT / "assets"
+IMAGES_DIR = ASSET_DIR / "images"
+SOUNDS_DIR = ASSET_DIR / "sounds"
 
-QUESTIONS = (
-    ("Which keyword defines a function in Python?", ["def"]),
-    ("What file extension do Python source files use?", ["py", ".py"]),
-    ("Which function prints text in the terminal?", ["print", "print()"]),
+
+def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
+    search_roots = [
+        IMAGES_DIR,
+        SOUNDS_DIR,
+        ASSET_DIR,
+        BASE_DIR,
+        BASE_DIR / "assets",
+        BASE_DIR / "sounds",
+        BASE_DIR / "images",
+        BASE_DIR.parent,
+    ]
+    seen_roots: list[Path] = []
+    for root in search_roots:
+        resolved = root.resolve()
+        if resolved not in seen_roots and resolved.exists():
+            seen_roots.append(resolved)
+
+    for root in seen_roots:
+        direct = root / filename
+        if direct.exists():
+            return direct
+        for pattern in patterns:
+            matches = list(root.rglob(pattern))
+            if matches:
+                return matches[0]
+    return IMAGES_DIR / filename
+
+
+WIN_IMAGE_PATH = _find_asset("Win.jpg", ("*win*.jpg", "*win*.jpeg", "*win*.png"))
+LOST_IMAGE_PATH = _find_asset(
+    "Lost.jpg",
+    ("*lost*.jpg", "*lost*.jpeg", "*lost*.png", "*gameover*.jpg", "*gameover*.png"),
 )
-
-BASE_DIR = Path(__file__).resolve().parents[2]
-ASSET_DIR = BASE_DIR / "assets"
-IMAGE_PATH = ASSET_DIR / "images" / "Thanks.jpg"
-WIN_IMAGE_PATH = ASSET_DIR / "images" / "Win.jpg"
-LOST_IMAGE_PATH = ASSET_DIR / "images" / "Lost.jpg"
-DRAW_IMAGE_PATH = ASSET_DIR / "images" / "Draw.gif"
+THANKS_IMAGE_PATH = _find_asset(
+    "Thanks.gif",
+    ("*thanks*.gif", "*thanks*.jpg", "*thanks*.png"),
+)
+DRAW_IMAGE_PATH = _find_asset(
+    "Draw.gif",
+    ("*draw*.gif", "*draw*.jpg", "*draw*.png", "*tie*.gif", "*tie*.jpg", "*tie*.png"),
+)
 
 
 def find_win_sound() -> Path:
-    direct = Path(__file__).resolve().parent / "emand_edroff-victory-bell-success-fanfare-576275.mp3"
-    if direct.exists():
-        return direct
-
-    matches = list(BASE_DIR.rglob("*victory-bell*.mp3")) + list(BASE_DIR.rglob("*win*.mp3"))
-    return matches[0] if matches else direct
+    return _find_asset(
+        "emand_edroff-victory-bell-success-fanfare-576275.mp3",
+        ("*victory-bell*.mp3", "*victory*.mp3", "*win*.mp3", "*win*.wav"),
+    )
 
 
 def find_gameover_sound() -> Path:
-    direct = Path(__file__).resolve().parent / "koiroylers-game-over-voice-355993.mp3"
-    if direct.exists():
-        return direct
-
-    matches = list(BASE_DIR.rglob("*game-over*.mp3")) + list(BASE_DIR.rglob("*gameover*.mp3"))
-    return matches[0] if matches else direct
+    return _find_asset(
+        "koiroylers-game-over-voice-355993.mp3",
+        ("*game-over*.mp3", "*gameover*.mp3", "*game_over*.mp3", "*gameover*.wav"),
+    )
 
 
 def find_draw_sound() -> Path:
-    direct = BASE_DIR / "drawn-sound.mp3"
-    if direct.exists():
-        return direct
-
-    patterns = (
-        "freesound_community-draw-sword1-44724.mp3",
-        "*draw-sword*.mp3",
-        "*draw*.mp3",
-        "*sword*.mp3",
+    return _find_asset(
+        "drawn-sound.mp3",
+        (
+            "drawn-sound.mp3",
+            "freesound_community-draw-sword1-44724.mp3",
+            "*draw-sword*.mp3",
+            "*draw*.mp3",
+            "*tie*.mp3",
+            "*sword*.mp3",
+            "*draw*.wav",
+        ),
     )
-    for pattern in patterns:
-        match = next(BASE_DIR.rglob(pattern), None)
-        if match is not None:
-            return match
-
-    return direct
 
 
 WIN_SOUND_PATH = find_win_sound()
-GAMEOVER_SOUND_PATH = find_gameover_sound()
 DRAW_SOUND_PATH = find_draw_sound()
+GAMEOVER_SOUND_PATH = find_gameover_sound()
+
+
+def _load_gif_frames(
+    image_path: Path, width: int, height: int
+) -> list[tuple[pygame.Surface, int]] | None:
+    if not image_path.exists():
+        print(f"Hinweis: GIF-Datei nicht gefunden unter {image_path}")
+        return None
+    try:
+        from PIL import Image, ImageSequence
+    except ImportError:
+        print("Hinweis: Pillow (PIL) nicht installiert – GIF-Frames können nicht geladen werden.")
+        return None
+
+    frames: list[tuple[pygame.Surface, int]] = []
+    try:
+        with Image.open(image_path) as pil_img:
+            for frame in ImageSequence.Iterator(pil_img):
+                duration = max(20, int(frame.info.get("duration", 80)))
+                rgba_frame = frame.convert("RGBA")
+                surface = pygame.image.frombuffer(
+                    rgba_frame.tobytes(), rgba_frame.size, "RGBA"
+                ).copy()
+                scaled = pygame.transform.smoothscale(surface, (width, height))
+                frames.append((scaled, duration))
+    except Exception as err:
+        print(f"Fehler beim Laden des GIFs {image_path}: {err}")
+        return None
+
+    if frames:
+        print(f"Erfolg: GIF geladen ({len(frames)} Frames) -> {image_path}")
+    return frames if frames else None
 
 
 def _ensure_mixer() -> bool:
     if pygame.mixer.get_init() is not None:
         return True
     try:
+        pygame.mixer.pre_init(44100, -16, 2, 512)
         pygame.mixer.init()
         return True
     except pygame.error as err:
@@ -74,272 +132,94 @@ def _ensure_mixer() -> bool:
         return False
 
 
-def load_image_safely(path: Path, scale_size=None, convert_alpha: bool = True):
+def _load_sound_safely(path: Path, label: str = ""):
     if not path.exists():
-        print(f"Hinweis: Datei existiert nicht unter {path}")
-        return None
-
-    try:
-        image = pygame.image.load(str(path))
-        image = image.convert_alpha() if convert_alpha else image.convert()
-        if scale_size is not None:
-            image = pygame.transform.scale(image, scale_size)
-        print(f"Erfolg: Bild geladen ({image.get_width()}x{image.get_height()} px)")
-        return image
-    except pygame.error as err:
-        print(f"Fehler beim Laden von {path}: {err}")
-        return None
-
-
-def _load_draw_frames():
-    if not DRAW_IMAGE_PATH.exists():
-        print(f"Hinweis: Datei existiert nicht unter {DRAW_IMAGE_PATH}")
-        return None
-    if DRAW_IMAGE_PATH.suffix.lower() == ".gif":
-        try:
-            from PIL import Image, ImageSequence
-
-            frames = []
-            with Image.open(DRAW_IMAGE_PATH) as pil_img:
-                for frame in ImageSequence.Iterator(pil_img):
-                    duration = max(20, int(frame.info.get("duration", 80)))
-                    rgba = frame.convert("RGBA")
-                    surf = pygame.image.frombuffer(rgba.tobytes(), rgba.size, "RGBA").copy()
-                    scaled = pygame.transform.smoothscale(surf, (WIDTH, HEIGHT))
-                    frames.append((scaled, duration))
-            if frames:
-                print(f"Erfolg: GIF geladen ({len(frames)} Frames)")
-                return frames
-        except Exception as err:
-            print(f"Fehler beim Laden des GIFs {DRAW_IMAGE_PATH}: {err}")
-
-    img = load_image_safely(DRAW_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=True)
-    return [(img, 100)] if img is not None else None
-
-
-def _load_win_image():
-    return load_image_safely(WIN_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False)
-
-
-def _load_lost_image():
-    return load_image_safely(LOST_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False)
-
-
-def _load_sound_safely(path: Path):
-    if not path.exists():
-        print(f"Hinweis: Sounddatei nicht gefunden unter {path}")
+        print(f"Hinweis: Sound ({label}) nicht gefunden unter {path}")
         return None
     if not _ensure_mixer():
         return None
     try:
         sound = pygame.mixer.Sound(str(path))
-        print(f"Erfolg: Sound geladen ({path.name})")
+        print(f"Erfolg: Sound ({label}) geladen -> {path}")
         return sound
     except pygame.error as err:
-        print(f"Fehler beim Laden von {path}: {err}")
-        return None
+        print(f"Hinweis: Sound-Objekt für {path} fehlgeschlagen ({err}), nutze Path-Fallback.")
+        return path
 
 
-def _load_win_sound():
-    return _load_sound_safely(WIN_SOUND_PATH)
-
-
-def _load_gameover_sound():
-    return _load_sound_safely(GAMEOVER_SOUND_PATH)
-
-
-def _load_draw_sound():
-    return _load_sound_safely(DRAW_SOUND_PATH)
-
-
-def draw_text(screen, text, font, color, x, y):
-    rendered = font.render(text, True, color)
-    screen.blit(rendered, (x, y))
-
-
-def draw_end_banner(screen, title_text: str, score_text: str, font, small_font):
-    """Zeichnet einen halbtransparenten dunklen Balken, damit Text immer klar lesbar ist."""
-    overlay = pygame.Surface((WIDTH, 180), pygame.SRCALPHA)
-    overlay.fill((0, 0, 0, 185))
-    screen.blit(overlay, (0, 225))
-    draw_text(screen, title_text, font, WHITE, 180, 245)
-    draw_text(screen, score_text, small_font, WHITE, 180, 315)
-
-
-def show_thanks_screen(screen, clock, thanks_img):
-    """Zeigt das Thanks-Bild kurz an, bis eine Taste gedrückt, geklickt oder 3 Sek. gewartet wird."""
-    if thanks_img is None:
+def _play_sound_safely(sound_or_path, label: str = ""):
+    if sound_or_path is None or not _ensure_mixer():
         return
-
-    scaled_img = pygame.transform.scale(thanks_img, (520, 400))
-    rect = scaled_img.get_rect(center=(WIDTH // 2, HEIGHT // 2))
-
-    start_ticks = pygame.time.get_ticks()
-    waiting = True
-
-    while waiting:
-        for event in pygame.event.get():
-            if event.type in (pygame.QUIT, pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
-                waiting = False
-
-        if pygame.time.get_ticks() - start_ticks >= 3000:
-            waiting = False
-
-        screen.fill(WHITE)
-        screen.blit(scaled_img, rect)
-        pygame.display.flip()
-        clock.tick(60)
+    if isinstance(sound_or_path, pygame.mixer.Sound):
+        sound_or_path.play()
+        print(f"Erfolg: Sound ({label}) abgespielt.")
+        return
+    if isinstance(sound_or_path, Path) and sound_or_path.exists():
+        try:
+            pygame.mixer.music.load(str(sound_or_path))
+            pygame.mixer.music.play()
+            print(f"Erfolg: Musik-Fallback ({label}) abgespielt -> {sound_or_path}")
+        except pygame.error as err:
+            print(f"Fehler beim Abspielen von {sound_or_path} ({label}): {err}")
 
 
-def game():
-    pygame.mixer.pre_init(44100, -16, 2, 512)
-    pygame.init()
-    _ensure_mixer()
+def play_guess_the_number(
+    min_zahl: int = 1,
+    max_zahl: int = 10,
+    max_versuche: int = 7,
+) -> int:
+    """Startet das Zahlenraten-Spiel, spielt End-Sounds ab und gibt Punkte zurück."""
+    geheimzahl = random.randint(min_zahl, max_zahl)
+    versuche = 0
 
-    screen = pygame.display.set_mode((WIDTH, HEIGHT))
-    pygame.display.set_caption("Quiz")
-    print("Welcome to the Questionquiz")
+    win_sound = _load_sound_safely(WIN_SOUND_PATH, "WIN")
+    gameover_sound = _load_sound_safely(GAMEOVER_SOUND_PATH, "GAMEOVER")
+    draw_sound = _load_sound_safely(DRAW_SOUND_PATH, "DRAW")
 
-    thanks_img = load_image_safely(IMAGE_PATH)
-    win_img = _load_win_image()
-    lost_img = _load_lost_image()
-    draw_frames = _load_draw_frames()
+    print("\nWelcome to the Guess the Number Game")
+    print(f"Ich habe mir eine Zahl zwischen {min_zahl} und {max_zahl} ausgedacht.")
+    print(f"Du hast {max_versuche} Versuche.\n")
 
-    win_sound = _load_win_sound()
-    gameover_sound = _load_gameover_sound()
-    draw_sound = _load_draw_sound()
+    while versuche < max_versuche:
+        verbleibend = max_versuche - versuche
+        eingabe = input(
+            f"Versuch {versuche + 1}/{max_versuche} ({verbleibend} übrig) – Deine Zahl: "
+        ).strip()
 
-    font = pygame.font.SysFont("Corbel", 40)
-    small_font = pygame.font.SysFont("Corbel", 30)
-    clock = pygame.time.Clock()
+        try:
+            tipp = int(eingabe)
+        except ValueError:
+            print("Bitte eine gültige Ganzzahl eingeben (z. B. 42).\n")
+            continue
 
-    score = 0
-    question_number = 0
-    user_answer = ""
-    results = []
-    finished = False
-    end_sound_played = False
-    running = True
-    draw_frame_idx = 0
-    draw_frame_timer = 0
+        if tipp < min_zahl or tipp > max_zahl:
+            print(f"Bitte eine Zahl zwischen {min_zahl} und {max_zahl} wählen.\n")
+            continue
 
-    while running:
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
+        versuche += 1
 
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    running = False
-
-                elif not finished:
-                    if event.key == pygame.K_RETURN:
-                        question_text, valid_answers = QUESTIONS[question_number]
-                        cleaned_answer = user_answer.strip()
-                        is_correct = cleaned_answer.lower() in valid_answers
-
-                        if is_correct:
-                            score += 1
-
-                        results.append((question_text, cleaned_answer, is_correct))
-
-                        question_number += 1
-                        user_answer = ""
-
-                        if question_number >= len(QUESTIONS):
-                            finished = True
-
-                    elif event.key == pygame.K_BACKSPACE:
-                        user_answer = user_answer[:-1]
-
-                    elif event.unicode and event.unicode.isprintable():
-                        user_answer += event.unicode
-
-        won = score == len(QUESTIONS)
-        is_draw = (not won) and (score == 2)
-
-        if finished and not end_sound_played:
-            if won and win_sound is not None:
-                win_sound.play()
-            elif is_draw and draw_sound is not None:
-                draw_sound.play()
-            elif not won and gameover_sound is not None:
-                gameover_sound.play()
-            end_sound_played = True
-
-        screen.fill(BG)
-
-        if not finished:
-            draw_text(
-                screen,
-                f"Question {question_number + 1}/{len(QUESTIONS)}",
-                font,
-                WHITE,
-                40,
-                80,
-            )
-            draw_text(
-                screen,
-                QUESTIONS[question_number][0],
-                small_font,
-                WHITE,
-                40,
-                220,
-            )
-            draw_text(screen, user_answer, font, WHITE, 40, 350)
-            draw_text(screen, "Press ENTER to submit", small_font, WHITE, 40, 500)
+        if tipp < geheimzahl:
+            print("Zu niedrig! Versuche eine grössere Zahl.\n")
+        elif tipp > geheimzahl:
+            print("Zu hoch! Versuche eine kleinere Zahl.\n")
         else:
-            if won:
-                if win_img is not None:
-                    screen.blit(win_img, (0, 0))
-                draw_end_banner(
-                    screen,
-                    "You Win!",
-                    f"Score: {score}/{len(QUESTIONS)}",
-                    font,
-                    small_font,
-                )
-            elif is_draw:
-                if draw_frames:
-                    draw_frame_timer += clock.get_time()
-                    current_surf, dur = draw_frames[draw_frame_idx]
-                    if draw_frame_timer >= dur:
-                        draw_frame_timer = 0
-                        draw_frame_idx = (draw_frame_idx + 1) % len(draw_frames)
-                        current_surf, _ = draw_frames[draw_frame_idx]
-                    screen.blit(current_surf, (0, 0))
-                draw_end_banner(
-                    screen,
-                    "Draw!",
-                    f"Score: {score}/{len(QUESTIONS)}",
-                    font,
-                    small_font,
-                )
-            else:
-                if lost_img is not None:
-                    screen.blit(lost_img, (0, 0))
-                draw_end_banner(
-                    screen,
-                    "Game Over!",
-                    f"Score: {score}/{len(QUESTIONS)}",
-                    font,
-                    small_font,
-                )
+            punkte = (max_versuche - versuche + 1) * 10
+            print(
+                f"Richtig! Die Zahl war {geheimzahl}. "
+                f"Du hast sie in {versuche} Versuch(en) erraten (+{punkte} Punkte)!\n"
+            )
+            _play_sound_safely(win_sound, "WIN")
+            return punkte
 
-        pygame.display.flip()
-        clock.tick(60)
+    print(f"Leider keine Versuche mehr! Die gesuchte Zahl war {geheimzahl}.\n")
+    _play_sound_safely(gameover_sound, "GAMEOVER")
+    return 0
 
-    pygame.mixer.stop()
-    show_thanks_screen(screen, clock, thanks_img)
-    pygame.quit()
 
-    print("\n--- Quiz Results ---")
-    print(f"Final Score: {score}/{len(QUESTIONS)}")
-    for idx, (q, ans, correct) in enumerate(results, start=1):
-        status = "Correct" if correct else "Wrong"
-        print(f"{idx}. {q} -> Your answer: '{ans}' [{status}]")
-    print("Thank you for playing our Quiz")
+def guess_the_number() -> int:
+    """Alias-Funktion, falls ein Launcher nach guess_the_number() sucht."""
+    return play_guess_the_number()
 
 
 if __name__ == "__main__":
-    game()
+    play_guess_the_number()
