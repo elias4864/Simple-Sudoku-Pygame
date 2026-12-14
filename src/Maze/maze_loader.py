@@ -35,30 +35,52 @@ def load_walls(path):
 # Loader for Player , Hunter and Speed up
 def load_entities(path):
     lines = Path(path).read_text(encoding="utf-8").splitlines()
-# Wie Viele es von der Kategorie gibt
+# Wie viele es gibt
     entities = {
         "player": None,
         "hunter": None,
-        "speedups": []
+        "speedups": [],
+        "goal": None
     }
 
     for y, line in enumerate(lines):
         if y % 2 == 0:
             continue
 
-        for x, char in enumerate(line):
+        n_cols = len(line) // 3
+# Definierung pro Zelle
+        for col in range(n_cols):
+            cell = line[3 * col:3 * col + 3]
+
             pos = pygame.Vector2(
-                OFFSET + (x // 3) * GRID + GRID / 2,
+                OFFSET + col * GRID + GRID / 2,
                 OFFSET + (y // 2) * GRID + GRID / 2
             )
-# Player besitzt Symbol @, Hunter # und Speed_up=S
-            if char == "@":
+
+            # Player = @
+            if "@" in cell:
                 entities["player"] = pos
 
-            elif char == "#":
+            # Hunter = #
+            elif "#" in cell:
                 entities["hunter"] = pos
 
-            elif char == "S":
+            # Speedup = S
+            elif "S" in cell:
                 entities["speedups"].append(pos)
+
+            # Goal = G
+            elif "G" in cell:
+                entities["goal"] = pos
+
+    # Überprüfen, ob Player, Hunter und Goal existieren
+    if entities["player"] is None:
+        raise ValueError("Kein Player (@) gefunden!")
+
+    if entities["hunter"] is None:
+        raise ValueError("Kein Hunter (#) gefunden!")
+
+    if entities["goal"] is None:
+        raise ValueError("Kein Goal (G) gefunden!")
 
     return entities
