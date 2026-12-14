@@ -1,16 +1,29 @@
 def play_mazerunner():
     from pathlib import Path
-    from Maze.maze_loader import load_walls
+    from Maze.maze_loader import load_walls, load_entities
     import pygame
     import random
 
-    maze_folder = Path(__file__).parent / "maze_data"
 
+    maze_folder = Path(__file__).parent / "maze_data"
     maze_files = list(maze_folder.glob("*.txt"))
 
-    random_maze = random.choice(maze_files)
+    if not maze_files:
+        raise FileNotFoundError("Keine Maze-Dateien gefunden!")
 
-    walls = load_walls(random_maze)
+    # Zufälliges Maze laden
+    def load_random_maze():
+        random_maze = random.choice(maze_files)
+
+        walls = load_walls(random_maze)
+        entities = load_entities(random_maze)
+
+        return walls, entities
+
+    # Erstes Maze laden
+    walls, entities = load_random_maze()
+
+
 
     # =====Hintergrund==========
     # Definierung Farbe des Spieler
@@ -41,13 +54,29 @@ def play_mazerunner():
     player_speed = 5
     # Zusatzt Spieler
     p2_mazehunter_speed = 5
-    # Start Punkt des Spieler
-    player = pygame.Rect(150,30 , 10, 10)
-    goal = pygame.Rect(700, 500, 30, 30)
-    p2_mazehunter = pygame.Rect(30, 30, 10, 10)
-    speed_up = (606, 206)
+
+
+    # ===== Figuren aus Maze laden =====
+
+    # Player
+    player = pygame.Rect(0, 0, 10, 10)
+    player.center = entities["player"]
+
+    # Hunter
+    p2_mazehunter = pygame.Rect(0, 0, 10, 10)
+    p2_mazehunter.center = entities["hunter"]
+
+    # Goal
+    goal = pygame.Rect(0, 0, 30, 30)
+    goal.center = entities["goal"]
+
+    # Speedups
+    speed_ups = entities["speedups"]
     speed_up_radius = 7
 
+    # Startpositionen speichern
+    player_start = player.copy()
+    hunter_start = p2_mazehunter.copy()
 
     # =========Das Spiel======
 
@@ -69,7 +98,8 @@ def play_mazerunner():
     pygame.display.set_caption("Mazerunner 2 Player")
     # Anzeige des Mazehunters
     mazehunter_visible = False
-    speed_up_visible = True
+    #Sichbarkeit des Speed ups definiert mit dem Loader
+    speed_up_visible = [True] * len(speed_ups)
 
     # While Schleife zum Start des Spieles
     while mazerunning:
@@ -79,12 +109,42 @@ def play_mazerunner():
             # Neues Keydown Menü für neue events
             if event.type == pygame.KEYDOWN:
                 if game_state == "game_over":
+
                     # Enter um das Spiel Neuzustarten
+
                     if event.key == pygame.K_RETURN:
-                        player.topleft = (100, 100)
-                        p2_mazehunter.topleft = (200, 120)
+
+                        # Neues zufälliges Maze laden
+                        walls, entities = load_random_maze()
+
+                        # Player neu positionieren
+                        player = pygame.Rect(0, 0, 10, 10)
+                        player.center = entities["player"]
+
+                        # Hunter neu positionieren
+                        p2_mazehunter = pygame.Rect(0, 0, 10, 10)
+                        p2_mazehunter.center = entities["hunter"]
+
+                        # Goal neu positionieren
+                        goal = pygame.Rect(0, 0, 30, 30)
+                        goal.center = entities["goal"]
+
+                        # Speedups neu laden
+                        speed_ups = entities["speedups"]
+                        speed_up_visible = [True] * len(speed_ups)
+
+                        # Startpositionen aktualisieren
+                        player_start = player.copy()
+                        hunter_start = p2_mazehunter.copy()
+
+                        # Geschwindigkeiten zurücksetzen
+                        player_speed = 5
+                        p2_mazehunter_speed = 5
+
+                        # Spielstatus zurücksetzen
                         mazehunter_visible = False
                         game_state = "playing"
+
 
                     # Wenn Escape gedrückt wird Game Schliest sich
                     elif event.key == pygame.K_ESCAPE:
@@ -142,29 +202,24 @@ def play_mazerunner():
                 h_score += 1
 
             #Speed_Boost definierung
-            if speed_up_visible:
-                if player.colliderect(
-                        pygame.Rect(
-                            speed_up[0] - speed_up_radius,
-                            speed_up[1] - speed_up_radius,
-                            speed_up_radius * 2,
-                            speed_up_radius * 2
-                        )
-                ):
-                    player_speed = 8
-                    speed_up_visible = False
+            for i, speed_up in enumerate(speed_ups):
 
-                elif p2_mazehunter.colliderect(
-                        pygame.Rect(
-                            speed_up[0] - speed_up_radius,
-                            speed_up[1] - speed_up_radius,
-                            speed_up_radius * 2,
-                            speed_up_radius * 2
-                        )
-                ):
-                    p2_mazehunter_speed = 8
-                    speed_up_visible = False
+                if speed_up_visible[i]:
 
+                    speed_rect = pygame.Rect(
+                        speed_up.x - speed_up_radius,
+                        speed_up.y - speed_up_radius,
+                        speed_up_radius * 2,
+                        speed_up_radius * 2
+                    )
+
+                    if player.colliderect(speed_rect):
+                        player_speed = 8
+                        speed_up_visible[i] = False
+
+                    elif p2_mazehunter.colliderect(speed_rect):
+                        p2_mazehunter_speed = 8
+                        speed_up_visible[i] = False
 
         # Definerung des Letzten Ortes
 
@@ -194,9 +249,17 @@ def play_mazerunner():
     # Erstellung der Figur
         pygame.draw.rect(screen, mazerunner, player)
         pygame.draw.rect(screen, goalcolor, goal)
+
         #Speed_up erstellung
-        if speed_up_visible:
-            pygame.draw.circle(screen, speed_up_color, speed_up, speed_up_radius)
+        for i, speed_up in enumerate(speed_ups):
+            if speed_up_visible[i]:
+                pygame.draw.circle(
+                    screen,
+                    speed_up_color,
+                    (int(speed_up.x), int(speed_up.y)),
+                    speed_up_radius
+                )
+
         # Abruf der Liste um alle Mauern Gleichzeitig erstellen zu können
         for wall in walls:
             pygame.draw.rect(screen, wallcolor, wall)
