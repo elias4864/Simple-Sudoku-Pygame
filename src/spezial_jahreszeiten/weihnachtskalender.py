@@ -19,6 +19,7 @@ ASSET_DIR = ROOT_DIR / "assets"
 ABSCHLUSS_BILD_PFAD = ASSET_DIR / "images" / "Weihnachten.jpg"
 GLOCKEN_SOUND_PFAD = ASSET_DIR / "sounds" / "emand_edroff-victory-bell-success-fanfare-576275.mp3"
 TUEREN_VIDEO_ORDNER = ROOT_DIR / "videos"
+TUEREN_BILD_ORDNER = ROOT_DIR / "bilder"
 
 KALENDER_SOUNDS: list[Path] = sorted((ASSET_DIR / "sounds").glob("*.mp3"))
 
@@ -29,6 +30,59 @@ STANDARD_TUEREN: dict[str, dict[str, str]] = {
     }
     for tag in range(1, 25)
 }
+
+
+def erstelle_tuerchen_bild(
+    tag: int,
+    titel: str = "",
+    pfad: Path | str | None = None,
+    geoeffnet_anzahl: int = 0,
+    breite: int = 1280,
+    hoehe: int = 720,
+) -> Path:
+    """Erstellt für einen bestimmten Tag (1–24) ein eigenes Bild."""
+    if not 1 <= tag <= 24:
+        raise ValueError("Tag muss zwischen 1 und 24 liegen.")
+
+    TUEREN_BILD_ORDNER.mkdir(parents=True, exist_ok=True)
+    ziel = Path(pfad) if pfad is not None else (TUEREN_BILD_ORDNER / f"tuerchen_{tag:02d}.png")
+
+    bild_array = _erstelle_hintergrundbild(
+        breite=breite,
+        hoehe=hoehe,
+        geoeffnet_anzahl=geoeffnet_anzahl,
+        tag=tag,
+        titel=titel or f"Türchen {tag}",
+    )
+    bild = Image.fromarray(bild_array, mode="RGB")
+    bild.save(ziel)
+    print(f"🖼️ Bild für das {tag}. Türchen erstellt: {ziel}")
+    return ziel
+
+
+def erstelle_alle_24_bilder(
+    tueren_pfad: Path = DATEI,
+    ziel_ordner: Path = TUEREN_BILD_ORDNER,
+) -> list[Path]:
+    """Erzeugt für alle 24 Tage jeweils ein eigenes Bild."""
+    ziel_ordner.mkdir(parents=True, exist_ok=True)
+    tueren = lade_tueren(tueren_pfad)
+    erstellte_dateien: list[Path] = []
+
+    for tag in range(1, 25):
+        eintrag = tueren.get(str(tag), {})
+        titel = eintrag.get("titel", f"Türchen {tag}")
+        datei_pfad = ziel_ordner / f"tuerchen_{tag:02d}.png"
+        erstelle_tuerchen_bild(
+            tag=tag,
+            titel=titel,
+            pfad=datei_pfad,
+            geoeffnet_anzahl=tag,
+        )
+        erstellte_dateien.append(datei_pfad)
+
+    print(f"✅ Fertig: {len(erstellte_dateien)} Bilder in '{ziel_ordner}' gespeichert.")
+    return erstellte_dateien
 
 
 def _sound_fuer_tag(tag: int | None = None) -> Path | None:
@@ -84,16 +138,18 @@ def _erstelle_hintergrundbild(
     # Schneeboden
     zeichner.rectangle([0, hoehe - 80, breite, hoehe], fill=(230, 240, 255))
 
-    # Kleine feste Sterne am Himmel
-    rng = random.Random(2412)
-    for _ in range(45):
+    # Pro Tag leicht variierender Sternenhimmel und Baumposition
+    seed = 2412 + (tag or 0)
+    rng = random.Random(seed)
+    stern_anzahl = 35 + ((tag or 0) % 25)
+    for _ in range(stern_anzahl):
         sx = rng.randint(20, breite - 20)
         sy = rng.randint(20, hoehe // 2)
         r = rng.randint(1, 3)
         zeichner.ellipse([sx - r, sy - r, sx + r, sy + r], fill=(255, 245, 190))
 
-    # Tannenbaum-Silhouette links
-    baum_x = 170
+    # Tannenbaum-Silhouette
+    baum_x = rng.randint(140, 240)
     zeichner.rectangle([baum_x - 16, hoehe - 135, baum_x + 16, hoehe - 80], fill=(95, 58, 32))
     for stufe, (oben_y, halbbreite, hoehe_d) in enumerate(
         [(310, 55, 110), (390, 80, 125), (485, 105, 145)]
@@ -227,6 +283,7 @@ def erstelle_abschluss_mp4(
 
 def abschlussbild(pfad: Path = ABSCHLUSS_BILD_PFAD, geoeffnet_anzahl: int = 0) -> Path:
     """Erstellt und zeigt das weihnachtliche Abschlussbild."""
+    pfad.parent.mkdir(parents=True, exist_ok=True)
     bild_array = _erstelle_hintergrundbild(800, 450, geoeffnet_anzahl)
     bild = Image.fromarray(bild_array, mode="RGB")
     bild.save(pfad)
@@ -405,6 +462,11 @@ def oeffne_tuerchen(
         print(motiv)
 
     if interaktiv:
+        erstelle_tuerchen_bild(
+            tag=tag,
+            titel=titel,
+            geoeffnet_anzahl=len(geoeffnet),
+        )
         spiele_glockensound(tag=tag)
         print(f"\n🎬 Erstelle MP4 für Türchen {tag}...")
         erstelle_tuerchen_mp4(
@@ -436,7 +498,7 @@ def play_kalendar(
         modus_hinweis = " [TESTMODUS AN]" if testmodus else ""
         auswahl = (
             input(
-                f"\nTürchen (1–24), 'test', 'video', 'bild' oder 'q' (Beenden){modus_hinweis}: "
+                f"\nTürchen (1–24), 'test', 'video', 'bild', 'alle24' oder 'q' (Beenden){modus_hinweis}: "
             )
             .strip()
             .lower()
@@ -459,6 +521,10 @@ def play_kalendar(
 
         if auswahl == "bild":
             abschlussbild(geoeffnet_anzahl=len(geoeffnet))
+            continue
+
+        if auswahl == "alle24":
+            erstelle_alle_24_bilder(tueren_pfad=pfad)
             continue
 
         try:
