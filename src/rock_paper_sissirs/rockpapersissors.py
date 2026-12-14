@@ -43,6 +43,55 @@ GAMEOVER_SOUND_PATH = _find_asset(
     ("*game-over*.mp3", "*gameover*.mp3"),
 )
 
+# Farb-Themes (ANSI-Escape-Codes) für die Konsolenausgabe
+COLOR_THEMES: dict[str, dict[str, str]] = {
+    "classic": {
+        "label": "Classic",
+        "title": "\033[1;36m",    # Heller Cyan
+        "win": "\033[1;32m",      # Helles Grün
+        "loss": "\033[1;31m",     # Helles Rot
+        "warn": "\033[1;33m",     # Helles Gelb
+        "info": "\033[0;37m",     # Hellgrau
+        "reset": "\033[0m",
+    },
+    "neon": {
+        "label": "Neon",
+        "title": "\033[1;35m",    # Magenta
+        "win": "\033[1;92m",      # Neon-Grün
+        "loss": "\033[1;91m",     # Neon-Rot
+        "warn": "\033[1;96m",     # Neon-Cyan
+        "info": "\033[1;93m",     # Neon-Gelb
+        "reset": "\033[0m",
+    },
+    "crimson": {
+        "label": "Crimson",
+        "title": "\033[1;91m",    # Kräftiges Rot
+        "win": "\033[1;33m",      # Goldgelb
+        "loss": "\033[0;31m",     # Dunkelrot
+        "warn": "\033[1;35m",     # Violett
+        "info": "\033[0;37m",     # Weiß/Grau
+        "reset": "\033[0m",
+    },
+    "matrix": {
+        "label": "Matrix",
+        "title": "\033[1;32m",    # Helles Grün
+        "win": "\033[1;92m",      # Leuchtendes Grün
+        "loss": "\033[0;32m",     # Dunkles Grün
+        "warn": "\033[1;33m",     # Gelb
+        "info": "\033[0;32m",     # Grün
+        "reset": "\033[0m",
+    },
+    "none": {
+        "label": "None (No Colors)",
+        "title": "",
+        "win": "",
+        "loss": "",
+        "warn": "",
+        "info": "",
+        "reset": "",
+    },
+}
+
 """Difficult Levels(Nightmare
 """
 DIFFICULTIES: dict[str, dict] = {
@@ -72,6 +121,29 @@ DIFFICULTIES: dict[str, dict] = {
         "jam_chance": 0.22,
     },
 }
+
+
+def _colorize(text: str, role: str, theme: dict[str, str]) -> str:
+    if not sys.stdout.isatty():
+        return text
+    prefix = theme.get(role, "")
+    reset = theme.get("reset", "")
+    if not prefix or not reset:
+        return text
+    return f"{prefix}{text}{reset}"
+
+
+def _choose_color_theme() -> dict[str, str]:
+    print("Choose a color theme:")
+    for key, theme in COLOR_THEMES.items():
+        sample = _colorize(theme["label"], "title", theme)
+        print(f"  - {key}: {sample}")
+
+    while True:
+        selected = input("Color theme (classic, neon, crimson, matrix, none): ").strip().lower()
+        if selected in COLOR_THEMES:
+            return COLOR_THEMES[selected]
+        print("Invalid color theme. Choose classic, neon, crimson, matrix, or none.")
 
 
 def _ensure_mixer() -> bool:
@@ -121,27 +193,34 @@ def _print_match_result(
     player_score: int,
     computer_score: int,
     difficulty_name: str,
+    theme: dict[str, str],
     *,
     finished_match: bool = False,
 ) -> None:
-    print(f"\n[{difficulty_name}] Final score: you {player_score}, computer {computer_score}.")
+    print(
+        _colorize(
+            f"\n[{difficulty_name}] Final score: you {player_score}, computer {computer_score}.",
+            "title",
+            theme,
+        )
+    )
     if player_score > computer_score:
-        print("Player has won overall!")
+        print(_colorize("Player has won overall!", "win", theme))
         if finished_match:
             _open_image(WIN_IMAGE_PATH)
             _play_sound(WIN_SOUND_PATH)
     elif computer_score > player_score:
-        print("Computer has won overall!")
+        print(_colorize("Computer has won overall!", "loss", theme))
         if finished_match:
             _open_image(LOST_IMAGE_PATH)
             _play_sound(GAMEOVER_SOUND_PATH)
     else:
-        print("Overall match is a tie!")
+        print(_colorize("Overall match is a tie!", "warn", theme))
     print("Thanks for playing Rock, Paper, Scissors, Well, Feather!")
 
 
-def _choose_difficulty() -> dict:
-    print("Choose a brutal difficulty level:")
+def _choose_difficulty(theme: dict[str, str]) -> dict:
+    print(_colorize("Choose a brutal difficulty level:", "title", theme))
     for key, attrs in DIFFICULTIES.items():
         print(
             f"  - {key} ({attrs['label']}): "
@@ -156,7 +235,8 @@ def _choose_difficulty() -> dict:
         selected = input("Difficulty (nightmare, abyss, godmode): ").strip().lower()
         if selected in DIFFICULTIES:
             return DIFFICULTIES[selected]
-        print("Invalid difficulty. Choose nightmare, abyss, or godmode.")
+        print(_colorize("Invalid difficulty. Choose nightmare, abyss, or godmode.", "loss", theme))
+
 
 """Method for every Computer Move
 """
@@ -184,6 +264,7 @@ def _apply_jam_if_triggered(
     valid_choices: tuple[str, ...],
     beats: dict[str, set[str]],
     jam_chance: float,
+    theme: dict[str, str],
 ) -> str:
     if jam_chance <= 0.0 or random() >= jam_chance:
         return player_move
@@ -193,7 +274,13 @@ def _apply_jam_if_triggered(
     if not weaker_moves:
         return player_move
     jammed = choice(weaker_moves)
-    print(f"Jam! Your move '{player_move}' was corrupted into '{jammed}'.")
+    print(
+        _colorize(
+            f"Jam! Your move '{player_move}' was corrupted into '{jammed}'.",
+            "warn",
+            theme,
+        )
+    )
     return jammed
 
 
@@ -209,14 +296,19 @@ def rock_paper_scissors() -> None:
         "word": set(valid_choices),
     }
 
-    diff = _choose_difficulty()
+    theme = _choose_color_theme()
+    diff = _choose_difficulty(theme)
     player_score = 0
     computer_score = 0
     last_player_move: str | None = None
 
     print(
-        f"\nWelcome to {diff['label']} Rock, Paper, Scissors, Well, Feather! "
-        f"(First to {WIN_SCORE})"
+        _colorize(
+            f"\nWelcome to {diff['label']} Rock, Paper, Scissors, Well, Feather! "
+            f"(First to {WIN_SCORE})",
+            "title",
+            theme,
+        )
     )
 
     while True:
@@ -228,55 +320,80 @@ def rock_paper_scissors() -> None:
 
         if raw_input == "quit":
             _print_match_result(
-                player_score, computer_score, diff["label"], finished_match=False
+                player_score, computer_score, diff["label"], theme, finished_match=False
             )
             break
 
         if raw_input not in all_choices:
-            print("Invalid choice. Choose rock, paper, scissors, well, feather or quit.")
+            print(
+                _colorize(
+                    "Invalid choice. Choose rock, paper, scissors, well, feather or quit.",
+                    "loss",
+                    theme,
+                )
+            )
             continue
 
         effective_player = _apply_jam_if_triggered(
-            raw_input, valid_choices, beats, diff["jam_chance"]
+            raw_input, valid_choices, beats, diff["jam_chance"], theme
         )
         computer = _pick_computer_move(
             valid_choices, beats, last_player_move, diff["counter_weight"]
         )
         last_player_move = effective_player
 
-        print(f"Computer chose {computer}.")
+        print(_colorize(f"Computer chose {computer}.", "info", theme))
 
         if effective_player == computer:
-            print("Draw.")
+            print(_colorize("Draw.", "warn", theme))
             if diff["draw_player_penalty"] > 0:
                 player_score = max(0, player_score - diff["draw_player_penalty"])
                 print(
-                    f"Draw penalty! You lose {diff['draw_player_penalty']} point(s)."
+                    _colorize(
+                        f"Draw penalty! You lose {diff['draw_player_penalty']} point(s).",
+                        "loss",
+                        theme,
+                    )
                 )
         elif computer in beats[effective_player]:
             if diff["shield_chance"] > 0.0 and random() < diff["shield_chance"]:
-                print("Computer raised a shield! Your winning hit was blocked.")
+                print(
+                    _colorize(
+                        "Computer raised a shield! Your winning hit was blocked.",
+                        "warn",
+                        theme,
+                    )
+                )
             else:
                 player_score += 1
-                print("You win this round.")
+                print(_colorize("You win this round.", "win", theme))
         else:
             computer_score += 1
             drop = diff["loss_score_drop"]
             if drop > 0:
                 player_score = max(0, player_score - drop)
                 print(
-                    f"Computer wins this round! Heavy attribute: you lose {drop} point(s)."
+                    _colorize(
+                        f"Computer wins this round! Heavy attribute: you lose {drop} point(s).",
+                        "loss",
+                        theme,
+                    )
                 )
             else:
-                print("Computer wins this round.")
+                print(_colorize("Computer wins this round.", "loss", theme))
 
-        print(f"Score -> You: {player_score} | Computer: {computer_score}")
+        print(
+            _colorize(
+                f"Score -> You: {player_score} | Computer: {computer_score}",
+                "title",
+                theme,
+            )
+        )
 
         if player_score >= WIN_SCORE or computer_score >= WIN_SCORE:
             _print_match_result(
-                player_score, computer_score, diff["label"], finished_match=True
+                player_score, computer_score, diff["label"], theme, finished_match=True
             )
-
             break
 
 
