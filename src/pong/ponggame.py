@@ -36,6 +36,7 @@ CYAN = (0, 200, 255)
 YELLOW = (255, 215, 0)
 MAGENTA = (255, 90, 210)
 GRAY = (60, 60, 70)
+GOLD=(255, 215, 0)
 
 BG_TOP_COLOR = (8, 12, 24)
 BG_MID_COLOR = (14, 22, 40)
@@ -437,6 +438,7 @@ class PowerUp:
         "speed": ("S", YELLOW),
         "big": ("B", YELLOW),
         "magnet": ("M", MAGENTA),
+         "slow":("SL",GOLD)
     }
 
     def __init__(self, x: int, y: int, kind: str):
@@ -721,14 +723,14 @@ def play_pong():
 
             bot_status = "ON" if geek3_bot_enabled else "OFF"
             hint_surf = font20.render(
-                f"SPACE / ENTER zum Starten  |  [TAB] Geek_3 Bot: {bot_status}",
+                f"SPACE / ENTER zum Starten  |  [TAB] AI-Bot: {bot_status}",
                 True,
                 WHITE,
             )
             screen.blit(hint_surf, hint_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 168)))
 
             controls_surf = small_font.render(
-                "Steuerung: Geek_1 [W/S]  |  Geek_3 [I/K]  |  Geek_2 [UP/DOWN]  |  Ziel: 5 Punkte",
+                "Steuerung: Geek 1 [W/S]  |  Geek_3 [I/K]  |  Geek 2 [UP/DOWN]  |  Ziel: 5 Punkte",
                 True,
                 YELLOW,
             )
@@ -747,7 +749,7 @@ def play_pong():
                     powerup_spawn_timer_ms = 0
                     px = random.randint(160, WIDTH - 160)
                     py = random.randint(PLAY_TOP + 35, PLAY_BOTTOM - 35)
-                    kind = random.choice(["speed", "big", "magnet"])
+                    kind = random.choice(["speed", "big", "magnet","slow"])
                     powerup = PowerUp(px, py, kind)
 
             geek1.update(d1, frame_scale)
@@ -818,7 +820,7 @@ def play_pong():
             bot_label = "ON" if geek3_bot_enabled else "OFF"
             draw_badge = "  |  [DRAW - GLEICHSTAND]" if is_draw else ""
             info_txt = small_font.render(
-                f"Ball: {ball.speed:.1f}  |  [TAB] Geek_3 Bot: {bot_label}  |  [S] Speed, [B] Groß, [M] Magnet{draw_badge}",
+                f"Ball: {ball.speed:.1f}  |  [TAB] AI-Bot: {bot_label}  |  [S] Speed, [B] Groß, [M] Magnet{draw_badge}",
                 True,
                 YELLOW if is_draw else WHITE,
             )
@@ -832,10 +834,10 @@ def play_pong():
             label_rect = label.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 160))
             screen.blit(label, label_rect)
 
-        geek1.displayScore(screen, font20, "Geek_1 : ", geek1Score, 210, 22, WHITE)
-        geek3_title = "Geek_3 [BOT] : " if geek3_bot_enabled else "Geek_3 : "
+        geek1.displayScore(screen, font20, "Geek 1 : ", geek1Score, 210, 22, WHITE)
+        geek3_title = "AI-BOT : " if geek3_bot_enabled else "Geek3 : "
         geek3.displayScore(screen, font20, geek3_title, geek3Score, WIDTH // 2, 22, CYAN)
-        geek2.displayScore(screen, font20, "Geek_2 : ", geek2Score, WIDTH - 110, 22, WHITE)
+        geek2.displayScore(screen, font20, "Geek 2: ", geek2Score, WIDTH - 110, 22, WHITE)
 
         pygame.display.update()
 

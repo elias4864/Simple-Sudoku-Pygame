@@ -15,6 +15,8 @@ BLACK = (18, 18, 18)
 WHITE = (255, 255, 255)
 GREEN = (70, 200, 90)
 DARK_GREEN = (35, 130, 55)
+P2_HEAD_COLOR = (255, 190, 60)
+P2_TAIL_COLOR = (190, 95, 25)
 YELLOW = (240, 200, 60)
 ORANGE = (255, 145, 40)
 RED = (230, 60, 70)
@@ -39,7 +41,6 @@ POWERUP_SPAWN_CHANCE = 0.25
 
 MAX_OBSTACLES = 10
 ATTACKER_SPAWN_SCORE = 2
-# Attacker Intervall
 ATTACKER_MOVE_INTERVAL_MS = 60
 
 LAVA_SPAWN_SCORE = 5
@@ -53,15 +54,23 @@ POWERUP_TYPES = {
     "ghost": {"color": GHOST_COLOR, "label": "GHOST", "duration_ms": 3000},
 }
 
-KEY_DIRECTIONS = {
-    pygame.K_UP: (0, -CELL_SIZE),
+P1_KEYS = {
     pygame.K_w: (0, -CELL_SIZE),
-    pygame.K_DOWN: (0, CELL_SIZE),
     pygame.K_s: (0, CELL_SIZE),
-    pygame.K_LEFT: (-CELL_SIZE, 0),
     pygame.K_a: (-CELL_SIZE, 0),
-    pygame.K_RIGHT: (CELL_SIZE, 0),
     pygame.K_d: (CELL_SIZE, 0),
+}
+
+P2_KEYS = {
+    pygame.K_UP: (0, -CELL_SIZE),
+    pygame.K_DOWN: (0, CELL_SIZE),
+    pygame.K_LEFT: (-CELL_SIZE, 0),
+    pygame.K_RIGHT: (CELL_SIZE, 0),
+}
+
+SOLO_KEYS = {
+    **P1_KEYS,
+    **P2_KEYS,
 }
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -178,7 +187,7 @@ def draw_gif_animation(screen, frames, gif_index: int, gif_timer_ms: int, dt_ms:
 
 
 def load_highscores() -> dict[str, int]:
-    default_scores = {"endless_best": 0, "classic_best": 0}
+    default_scores = {"endless_best": 0, "classic_best": 0, "multiplayer_best": 0}
     if not HIGHSCORE_PATH.exists():
         return default_scores
     try:
@@ -186,6 +195,7 @@ def load_highscores() -> dict[str, int]:
         return {
             "endless_best": int(data.get("endless_best", 0)),
             "classic_best": int(data.get("classic_best", data.get("classic_wins", 0))),
+            "multiplayer_best": int(data.get("multiplayer_best", 0)),
         }
     except (OSError, ValueError, TypeError):
         return default_scores
@@ -278,22 +288,44 @@ def is_in_bounds(pos, bounds) -> bool:
     return left <= pos[0] < right and top <= pos[1] < bottom
 
 
-def spawn_lava_cells(snake, bounds, food=None, powerup=None, obstacles=None, attacker_segments=None, lava=None, count: int = 4):
+def all_snake_cells(players: list[dict], include_dead: bool = False) -> list[list[int]]:
+    cells: list[list[int]] = []
+    for p in players:
+        if include_dead or p["alive"]:
+            cells.extend(p["segments"])
+    return cells
+
+
+def spawn_lava_cells(
+    players: list[dict],
+    bounds,
+    food=None,
+    powerup=None,
+    obstacles=None,
+    attacker_segments=None,
+    lava=None,
+    count: int = 4,
+):
     existing = list(lava or [])
     if len(existing) >= MAX_LAVA_CELLS:
         return existing
 
-    occupied = list(snake) + (obstacles or []) + (attacker_segments or []) + existing
+    occupied = all_snake_cells(players, include_dead=False) + (obstacles or []) + (attacker_segments or []) + existing
     if food is not None:
         occupied.append(food)
     if powerup is not None:
         occupied.append(powerup["pos"])
 
-    head_x, head_y = snake[0]
+    alive_heads = [p["segments"][0] for p in players if p["alive"] and p["segments"]]
     free = get_free_cells(bounds, occupied)
-    safe_cells = [
-        cell for cell in free if abs(cell[0] - head_x) + abs(cell[1] - head_y) >= 3 * CELL_SIZE
-    ]
+    if alive_heads:
+        safe_cells = [
+            cell
+            for cell in free
+            if all(abs(cell[0] - hx) + abs(cell[1] - hy) >= 3 * CELL_SIZE for hx, hy in alive_heads)
+        ]
+    else:
+        safe_cells = free
     pool = safe_cells if safe_cells else free
 
     added = 0
@@ -323,16 +355,16 @@ def draw_obstacles(screen, obstacles: list[list[int]]):
         pygame.draw.rect(screen, BORDER_COLOR, rect, width=2, border_radius=3)
 
 
-def create_food(snake, bounds, obstacles=None, powerup=None, attacker_segments=None, lava=None):
-    occupied = list(snake) + (obstacles or []) + (attacker_segments or []) + (lava or [])
+def create_food(players: list[dict], bounds, obstacles=None, powerup=None, attacker_segments=None, lava=None):
+    occupied = all_snake_cells(players, include_dead=False) + (obstacles or []) + (attacker_segments or []) + (lava or [])
     if powerup is not None:
         occupied.append(powerup["pos"])
     free_cells = get_free_cells(bounds, occupied)
     return random.choice(free_cells) if free_cells else None
 
 
-def create_powerup(snake, bounds, food, obstacles=None, attacker_segments=None, lava=None):
-    occupied = list(snake) + (obstacles or []) + (attacker_segments or []) + (lava or [])
+def create_powerup(players: list[dict], bounds, food, obstacles=None, attacker_segments=None, lava=None):
+    occupied = all_snake_cells(players, include_dead=False) + (obstacles or []) + (attacker_segments or []) + (lava or [])
     if food is not None:
         occupied.append(food)
     free_cells = get_free_cells(bounds, occupied)
@@ -342,34 +374,34 @@ def create_powerup(snake, bounds, food, obstacles=None, attacker_segments=None, 
     return {"pos": random.choice(free_cells), "kind": kind, "ttl_ms": POWERUP_LIFETIME_MS}
 
 
-def create_obstacle(snake, bounds, food, powerup, obstacles, attacker_segments=None, lava=None):
-    occupied = list(snake) + obstacles + (attacker_segments or []) + (lava or [])
+def create_obstacle(players: list[dict], bounds, food, powerup, obstacles, attacker_segments=None, lava=None):
+    occupied = all_snake_cells(players, include_dead=False) + obstacles + (attacker_segments or []) + (lava or [])
     if food is not None:
         occupied.append(food)
     if powerup is not None:
         occupied.append(powerup["pos"])
 
-    head_x, head_y = snake[0]
+    alive_heads = [p["segments"][0] for p in players if p["alive"] and p["segments"]]
     candidates = [
         cell
         for cell in get_free_cells(bounds, occupied)
-        if abs(cell[0] - head_x) + abs(cell[1] - head_y) >= 3 * CELL_SIZE
+        if all(abs(cell[0] - hx) + abs(cell[1] - hy) >= 3 * CELL_SIZE for hx, hy in alive_heads)
     ]
     return random.choice(candidates) if candidates else None
 
 
-def create_attacker(snake, bounds, food=None, powerup=None, obstacles=None, lava=None):
-    occupied = list(snake) + (obstacles or []) + (lava or [])
+def create_attacker(players: list[dict], bounds, food=None, powerup=None, obstacles=None, lava=None):
+    occupied = all_snake_cells(players, include_dead=False) + (obstacles or []) + (lava or [])
     if food is not None:
         occupied.append(food)
     if powerup is not None:
         occupied.append(powerup["pos"])
 
-    head_x, head_y = snake[0]
+    alive_heads = [p["segments"][0] for p in players if p["alive"] and p["segments"]]
     candidates = [
         cell
         for cell in get_free_cells(bounds, occupied)
-        if abs(cell[0] - head_x) + abs(cell[1] - head_y) >= 4 * CELL_SIZE
+        if all(abs(cell[0] - hx) + abs(cell[1] - hy) >= 4 * CELL_SIZE for hx, hy in alive_heads)
     ]
     if not candidates:
         candidates = get_free_cells(bounds, occupied)
@@ -387,14 +419,17 @@ def create_attacker(snake, bounds, food=None, powerup=None, obstacles=None, lava
     }
 
 
-def step_attacker(attacker: dict, snake: list[list[int]], bounds, obstacles: list[list[int]], lava=None):
+def step_attacker(attacker: dict, players: list[dict], bounds, obstacles: list[list[int]], lava=None):
     segments = attacker["segments"]
     if not segments:
         return
 
+    alive_heads = [p["segments"][0] for p in players if p["alive"] and p["segments"]]
+    if not alive_heads:
+        return
+
     lava_set = lava or []
     head_x, head_y = segments[0]
-    target_x, target_y = snake[0]
     possible_dirs = [
         (CELL_SIZE, 0),
         (-CELL_SIZE, 0),
@@ -409,14 +444,13 @@ def step_attacker(attacker: dict, snake: list[list[int]], bounds, obstacles: lis
             continue
         if nxt in obstacles or nxt in segments[:-1] or nxt in lava_set:
             continue
-        dist = abs(nxt[0] - target_x) + abs(nxt[1] - target_y)
-        valid_moves.append((dist, (dx, dy), nxt))
+        nearest_dist = min(abs(nxt[0] - tx) + abs(nxt[1] - ty) for tx, ty in alive_heads)
+        valid_moves.append((nearest_dist, (dx, dy), nxt))
 
     if not valid_moves:
         return
 
     valid_moves.sort(key=lambda item: item[0])
-    # 90 % direkte Verfolgung für höheren Druck
     if random.random() < 0.9 or len(valid_moves) == 1:
         _, chosen_dir, chosen_pos = valid_moves[0]
     else:
@@ -450,16 +484,17 @@ def draw_attacker(screen, attacker: dict | None):
                 pygame.draw.circle(screen, ATTACKER_EYE_COLOR, (ex, ey), 2)
 
 
-def ensure_food_in_bounds(food, snake, bounds, obstacles=None, powerup=None, attacker_segments=None, lava=None):
+def ensure_food_in_bounds(food, players: list[dict], bounds, obstacles=None, powerup=None, attacker_segments=None, lava=None):
+    occupied = all_snake_cells(players, include_dead=False)
     if (
         food is None
-        or food in snake
+        or food in occupied
         or (obstacles and food in obstacles)
         or (attacker_segments and food in attacker_segments)
         or (lava and food in lava)
         or not is_in_bounds(food, bounds)
     ):
-        return create_food(snake, bounds, obstacles, powerup, attacker_segments, lava)
+        return create_food(players, bounds, obstacles, powerup, attacker_segments, lava)
     return food
 
 
@@ -494,7 +529,16 @@ def update_and_draw_particles(screen, particles: list[dict], dt_ms: int):
     return alive
 
 
-def draw_snake(screen, snake: list[list[int]], direction: tuple[int, int], near_edge: bool, ghost_active: bool, game_over):
+def draw_snake(
+    screen,
+    snake: list[list[int]],
+    direction: tuple[int, int],
+    near_edge: bool,
+    ghost_active: bool,
+    game_over,
+    head_color: tuple[int, int, int] = GREEN,
+    tail_color: tuple[int, int, int] = DARK_GREEN,
+):
     total = max(1, len(snake))
     for idx, segment in enumerate(snake):
         if ghost_active:
@@ -504,9 +548,9 @@ def draw_snake(screen, snake: list[list[int]], direction: tuple[int, int], near_
         else:
             ratio = idx / total
             seg_color = (
-                int(GREEN[0] * (1 - ratio) + DARK_GREEN[0] * ratio),
-                int(GREEN[1] * (1 - ratio) + DARK_GREEN[1] * ratio),
-                int(GREEN[2] * (1 - ratio) + DARK_GREEN[2] * ratio),
+                int(head_color[0] * (1 - ratio) + tail_color[0] * ratio),
+                int(head_color[1] * (1 - ratio) + tail_color[1] * ratio),
+                int(head_color[2] * (1 - ratio) + tail_color[2] * ratio),
             )
 
         rect = pygame.Rect(segment[0], segment[1], CELL_SIZE, CELL_SIZE)
@@ -543,29 +587,71 @@ def queue_direction(direction_queue: list[tuple[int, int]], current_dir: tuple[i
     direction_queue.append(new_dir)
 
 
+def _make_player(
+    name: str,
+    segments: list[list[int]],
+    direction: tuple[int, int],
+    head_color: tuple[int, int, int],
+    tail_color: tuple[int, int, int],
+) -> dict:
+    return {
+        "name": name,
+        "segments": [list(s) for s in segments],
+        "direction": direction,
+        "direction_queue": [],
+        "alive": True,
+        "score": 0,
+        "shrink_reduction": 0,
+        "foods_eaten": 0,
+        "slowmo_timer_ms": 0,
+        "ghost_timer_ms": 0,
+        "near_edge": False,
+        "head_color": head_color,
+        "tail_color": tail_color,
+    }
+
+
 def reset_game(mode: str = "classic"):
-    snake = [
-        [200, 200],
-        [180, 200],
-        [160, 200],
-    ]
-    direction = (CELL_SIZE, 0)
-    score = 0
-    shrink_reduction = 0
+    if mode == "multiplayer":
+        players = [
+            _make_player(
+                "Spieler 1",
+                [[140, 140], [120, 140], [100, 140]],
+                (CELL_SIZE, 0),
+                GREEN,
+                DARK_GREEN,
+            ),
+            _make_player(
+                "Spieler 2",
+                [[460, 260], [480, 260], [500, 260]],
+                (-CELL_SIZE, 0),
+                P2_HEAD_COLOR,
+                P2_TAIL_COLOR,
+            ),
+        ]
+    else:
+        players = [
+            _make_player(
+                "Spieler 1",
+                [[200, 200], [180, 200], [160, 200]],
+                (CELL_SIZE, 0),
+                GREEN,
+                DARK_GREEN,
+            )
+        ]
+
     elapsed_ms = 0
-    bounds = get_play_bounds(score, elapsed_ms, shrink_reduction)
-    food = create_food(snake, bounds)
+    bounds = get_play_bounds(0, elapsed_ms, 0)
+    food = create_food(players, bounds)
     initial_obstacles = []
     for _ in range(2):
-        obs = create_obstacle(snake, bounds, food, None, initial_obstacles)
+        obs = create_obstacle(players, bounds, food, None, initial_obstacles)
         if obs:
             initial_obstacles.append(obs)
 
     return {
         "mode": mode,
-        "snake": snake,
-        "direction": direction,
-        "direction_queue": [],
+        "players": players,
         "food": food,
         "powerup": None,
         "obstacles": initial_obstacles,
@@ -574,21 +660,22 @@ def reset_game(mode: str = "classic"):
         "lava_active": False,
         "lava_timer_ms": 0,
         "particles": [],
-        "score": score,
-        "shrink_reduction": shrink_reduction,
-        "foods_eaten": 0,
         "elapsed_ms": elapsed_ms,
-        "slowmo_timer_ms": 0,
-        "ghost_timer_ms": 0,
-        "penalty_timer_ms": 0,
         "blink_timer_ms": 0,
-        "near_edge": False,
         "paused": False,
         "game_over": None,
+        "winner_label": None,
         "end_sound_played": False,
         "gif_index": 0,
         "gif_timer_ms": 0,
     }
+
+
+def _aggregate_progress(players: list[dict]) -> tuple[int, int, int, bool]:
+    total_score = sum(p["score"] for p in players)
+    total_shrink_red = sum(p["shrink_reduction"] for p in players)
+    any_slowmo = any(p["alive"] and p["slowmo_timer_ms"] > 0 for p in players)
+    return total_score, total_shrink_red, len(players), any_slowmo
 
 
 def draw_menu(
@@ -604,7 +691,7 @@ def draw_menu(
     pygame.draw.rect(screen, BORDER_COLOR, (16, 16, WIDTH - 32, HEIGHT - 32), width=3, border_radius=8)
 
     title = fonts["message"].render("SNAKE - BRUTAL EDITION", True, RED)
-    screen.blit(title, title.get_rect(center=(WIDTH // 2, 42)))
+    screen.blit(title, title.get_rect(center=(WIDTH // 2, 34)))
 
     if welcome_frames:
         menu_gif_state["index"], menu_gif_state["timer_ms"] = draw_gif_animation(
@@ -613,32 +700,35 @@ def draw_menu(
             menu_gif_state["index"],
             menu_gif_state["timer_ms"],
             dt_ms,
-            (WIDTH // 2, 92),
+            (WIDTH // 2, 82),
         )
-        mode_y = 148
+        mode_y = 132
     else:
-        mode_y = 104
+        mode_y = 88
 
-    classic_color = YELLOW if selected_mode == "classic" else WHITE
-    endless_color = YELLOW if selected_mode == "endless" else WHITE
+    c1 = YELLOW if selected_mode == "classic" else WHITE
+    c2 = YELLOW if selected_mode == "endless" else WHITE
+    c3 = YELLOW if selected_mode == "multiplayer" else WHITE
 
-    opt1 = fonts["main"].render(f"[1] Survival-Modus (Best: {highscores['classic_best']})", True, classic_color)
-    opt2 = fonts["main"].render(f"[2] Endlos-Modus (Best: {highscores['endless_best']})", True, endless_color)
+    opt1 = fonts["main"].render(f"[1] Survival-Modus (Best: {highscores['classic_best']})", True, c1)
+    opt2 = fonts["main"].render(f"[2] Endlos-Modus (Best: {highscores['endless_best']})", True, c2)
+    opt3 = fonts["main"].render(f"[3] Multiplayer 2 Snakes (Best: {highscores['multiplayer_best']})", True, c3)
     screen.blit(opt1, opt1.get_rect(center=(WIDTH // 2, mode_y)))
-    screen.blit(opt2, opt2.get_rect(center=(WIDTH // 2, mode_y + 30)))
+    screen.blit(opt2, opt2.get_rect(center=(WIDTH // 2, mode_y + 26)))
+    screen.blit(opt3, opt3.get_rect(center=(WIDTH // 2, mode_y + 52)))
 
     info_lines = [
-        ("Kein Sieg möglich – überlebe so lange wie möglich!", RED),
-        (f"Rand schrumpft schnell & wird ab {LAVA_SPAWN_SCORE} Pkt / {LAVA_SPAWN_TIME_MS // 1000}s zu LAVA", LAVA_COLOR),
+        ("P1: WASD  |  P2: Pfeiltasten (im Multiplayer)", GREEN),
+        (f"Rand schrumpft & wird ab {LAVA_SPAWN_SCORE} Pkt / {LAVA_SPAWN_TIME_MS // 1000}s zu LAVA", LAVA_COLOR),
         ("Blau = Expand  |  Cyan = Slow-Mo  |  Weiß = Ghost", GHOST_COLOR),
         (f"Attacker ab {ATTACKER_SPAWN_SCORE} Pkt  |  Uhrzeit: {current_real_clock()}", YELLOW),
         ("ENTER = Starten   |   ESC = Beenden", YELLOW),
     ]
-    y = mode_y + 64
+    y = mode_y + 84
     for text, color in info_lines:
         surf = fonts["small"].render(text, True, color)
         screen.blit(surf, surf.get_rect(center=(WIDTH // 2, y)))
-        y += 26
+        y += 22
 
 
 def play_snake():
@@ -659,6 +749,7 @@ def play_snake():
     gameover_frames = load_gif_frames(GIF_PATH, size=(120, 120))
     highscores = load_highscores()
 
+    modes_order = ["classic", "endless", "multiplayer"]
     clock = pygame.time.Clock()
     fonts = {
         "main": pygame.font.Font(None, 30),
@@ -690,8 +781,12 @@ def play_snake():
                         selected_mode = "classic"
                     elif event.key == pygame.K_2:
                         selected_mode = "endless"
+                    elif event.key == pygame.K_3:
+                        selected_mode = "multiplayer"
                     elif event.key in (pygame.K_UP, pygame.K_w, pygame.K_DOWN, pygame.K_s):
-                        selected_mode = "endless" if selected_mode == "classic" else "classic"
+                        idx = modes_order.index(selected_mode)
+                        delta = -1 if event.key in (pygame.K_UP, pygame.K_w) else 1
+                        selected_mode = modes_order[(idx + delta) % len(modes_order)]
                     elif event.key == pygame.K_RETURN:
                         state = reset_game(selected_mode)
                         in_menu = False
@@ -700,8 +795,11 @@ def play_snake():
             pygame.display.flip()
             continue
 
-        steps = get_shrink_steps(state["score"], state["elapsed_ms"], state["shrink_reduction"])
-        current_fps = BASE_FPS if state["slowmo_timer_ms"] > 0 else min(MAX_FPS, BASE_FPS + steps)
+        players = state["players"]
+        is_multi = state["mode"] == "multiplayer"
+        total_score, total_shrink_red, _, any_slowmo = _aggregate_progress(players)
+        steps = get_shrink_steps(total_score, state["elapsed_ms"], total_shrink_red)
+        current_fps = BASE_FPS if any_slowmo else min(MAX_FPS, BASE_FPS + steps)
         dt_ms = clock.tick(current_fps)
 
         for event in pygame.event.get():
@@ -717,44 +815,50 @@ def play_snake():
                     state = reset_game(state["mode"])
                 elif state["game_over"] is None and event.key in (pygame.K_p, pygame.K_SPACE):
                     state["paused"] = not state["paused"]
-                elif state["game_over"] is None and not state["paused"] and event.key in KEY_DIRECTIONS:
-                    queue_direction(state["direction_queue"], state["direction"], KEY_DIRECTIONS[event.key])
+                elif state["game_over"] is None and not state["paused"]:
+                    if is_multi:
+                        if event.key in P1_KEYS and players[0]["alive"]:
+                            queue_direction(players[0]["direction_queue"], players[0]["direction"], P1_KEYS[event.key])
+                        if event.key in P2_KEYS and len(players) > 1 and players[1]["alive"]:
+                            queue_direction(players[1]["direction_queue"], players[1]["direction"], P2_KEYS[event.key])
+                    else:
+                        if event.key in SOLO_KEYS and players[0]["alive"]:
+                            queue_direction(players[0]["direction_queue"], players[0]["direction"], SOLO_KEYS[event.key])
 
         if not running:
             break
 
-        bounds = get_play_bounds(state["score"], state["elapsed_ms"], state["shrink_reduction"])
+        bounds = get_play_bounds(total_score, state["elapsed_ms"], total_shrink_red)
         left, top, right, bottom = bounds
         state["lava"] = [cell for cell in state["lava"] if is_in_bounds(cell, bounds)]
         state["obstacles"] = [obs for obs in state["obstacles"] if is_in_bounds(obs, bounds)]
         attacker_segs = state["attacker"]["segments"] if state["attacker"] else []
         state["food"] = ensure_food_in_bounds(
-            state["food"], state["snake"], bounds, state["obstacles"], state["powerup"], attacker_segs, state["lava"]
+            state["food"], players, bounds, state["obstacles"], state["powerup"], attacker_segs, state["lava"]
         )
-
-        ghost_active = state["ghost_timer_ms"] > 0
 
         if state["game_over"] is None and not state["paused"]:
             state["elapsed_ms"] += dt_ms
             state["blink_timer_ms"] += dt_ms
 
-            if state["direction_queue"]:
-                state["direction"] = state["direction_queue"].pop(0)
-
-            state["slowmo_timer_ms"] = max(0, state["slowmo_timer_ms"] - dt_ms)
-            state["ghost_timer_ms"] = max(0, state["ghost_timer_ms"] - dt_ms)
-            ghost_active = state["ghost_timer_ms"] > 0
+            for p in players:
+                if not p["alive"]:
+                    continue
+                if p["direction_queue"]:
+                    p["direction"] = p["direction_queue"].pop(0)
+                p["slowmo_timer_ms"] = max(0, p["slowmo_timer_ms"] - dt_ms)
+                p["ghost_timer_ms"] = max(0, p["ghost_timer_ms"] - dt_ms)
 
             if state["powerup"] is not None:
                 state["powerup"]["ttl_ms"] -= dt_ms
                 if state["powerup"]["ttl_ms"] <= 0 or not is_in_bounds(state["powerup"]["pos"], bounds):
                     state["powerup"] = None
 
-            if state["score"] >= LAVA_SPAWN_SCORE or state["elapsed_ms"] >= LAVA_SPAWN_TIME_MS:
+            if total_score >= LAVA_SPAWN_SCORE or state["elapsed_ms"] >= LAVA_SPAWN_TIME_MS:
                 if not state["lava_active"]:
                     state["lava_active"] = True
                     state["lava"] = spawn_lava_cells(
-                        state["snake"],
+                        players,
                         bounds,
                         state["food"],
                         state["powerup"],
@@ -768,7 +872,7 @@ def play_snake():
                     if state["lava_timer_ms"] >= LAVA_SPREAD_INTERVAL_MS:
                         state["lava_timer_ms"] = 0
                         state["lava"] = spawn_lava_cells(
-                            state["snake"],
+                            players,
                             bounds,
                             state["food"],
                             state["powerup"],
@@ -778,10 +882,10 @@ def play_snake():
                             count=3,
                         )
 
-            if state["score"] >= ATTACKER_SPAWN_SCORE:
+            if total_score >= ATTACKER_SPAWN_SCORE:
                 if state["attacker"] is None:
                     state["attacker"] = create_attacker(
-                        state["snake"], bounds, state["food"], state["powerup"], state["obstacles"], state["lava"]
+                        players, bounds, state["food"], state["powerup"], state["obstacles"], state["lava"]
                     )
                 else:
                     state["attacker"]["segments"] = [
@@ -789,162 +893,209 @@ def play_snake():
                     ]
                     if not state["attacker"]["segments"]:
                         state["attacker"] = create_attacker(
-                            state["snake"], bounds, state["food"], state["powerup"], state["obstacles"], state["lava"]
+                            players, bounds, state["food"], state["powerup"], state["obstacles"], state["lava"]
                         )
             else:
                 state["attacker"] = None
 
-            new_head = [
-                state["snake"][0][0] + state["direction"][0],
-                state["snake"][0][1] + state["direction"][1],
-            ]
+            # Köpfe bewegen und Food/Powerup prüfen
+            new_heads: dict[int, list[int]] = {}
+            for idx, p in enumerate(players):
+                if not p["alive"] or not p["segments"]:
+                    continue
+                ghost_active = p["ghost_timer_ms"] > 0
+                nx = p["segments"][0][0] + p["direction"][0]
+                ny = p["segments"][0][1] + p["direction"][1]
 
-            if ghost_active:
-                if new_head[0] < left:
-                    new_head[0] = right - CELL_SIZE
-                elif new_head[0] >= right:
-                    new_head[0] = left
-                if new_head[1] < top:
-                    new_head[1] = bottom - CELL_SIZE
-                elif new_head[1] >= bottom:
-                    new_head[1] = top
+                if ghost_active:
+                    if nx < left:
+                        nx = right - CELL_SIZE
+                    elif nx >= right:
+                        nx = left
+                    if ny < top:
+                        ny = bottom - CELL_SIZE
+                    elif ny >= bottom:
+                        ny = top
 
-            state["snake"].insert(0, new_head)
+                new_heads[idx] = [nx, ny]
+                p["segments"].insert(0, [nx, ny])
 
-            ate_food = state["food"] is not None and new_head == state["food"]
-            ate_powerup = state["powerup"] is not None and new_head == state["powerup"]["pos"]
+                ate_powerup = state["powerup"] is not None and [nx, ny] == state["powerup"]["pos"]
+                if ate_powerup:
+                    kind = state["powerup"]["kind"]
+                    pu_info = POWERUP_TYPES[kind]
+                    state["particles"].extend(spawn_particles([nx, ny], pu_info["color"], count=12))
+                    if kind == "expand":
+                        p["shrink_reduction"] += 2
+                    elif kind == "slowmo":
+                        p["slowmo_timer_ms"] = pu_info["duration_ms"]
+                    elif kind == "ghost":
+                        p["ghost_timer_ms"] = pu_info["duration_ms"]
+                    state["powerup"] = None
 
-            if ate_powerup:
-                kind = state["powerup"]["kind"]
-                pu_info = POWERUP_TYPES[kind]
-                state["particles"].extend(spawn_particles(new_head, pu_info["color"], count=12))
-                if kind == "expand":
-                    state["shrink_reduction"] += 2
-                elif kind == "slowmo":
-                    state["slowmo_timer_ms"] = pu_info["duration_ms"]
-                elif kind == "ghost":
-                    state["ghost_timer_ms"] = pu_info["duration_ms"]
-                    ghost_active = True
-                state["powerup"] = None
-
-            if ate_food:
-                bonus = 2 if is_pos_near_edge(state["food"], bounds, margin_cells=2) else 1
-                state["particles"].extend(
-                    spawn_particles(state["food"], ORANGE if bonus == 2 else RED, count=10)
-                )
-                state["score"] += bonus
-                state["foods_eaten"] += 1
-
-                if len(state["obstacles"]) < MAX_OBSTACLES:
-                    new_obs = create_obstacle(
-                        state["snake"],
-                        bounds,
-                        state["food"],
-                        state["powerup"],
-                        state["obstacles"],
-                        state["attacker"]["segments"] if state["attacker"] else None,
-                        state["lava"],
+                ate_food = state["food"] is not None and [nx, ny] == state["food"]
+                if ate_food:
+                    bonus = 2 if is_pos_near_edge(state["food"], bounds, margin_cells=2) else 1
+                    state["particles"].extend(
+                        spawn_particles(state["food"], ORANGE if bonus == 2 else RED, count=10)
                     )
-                    if new_obs is not None:
-                        state["obstacles"].append(new_obs)
+                    p["score"] += bonus
+                    p["foods_eaten"] += 1
 
-                bounds = get_play_bounds(state["score"], state["elapsed_ms"], state["shrink_reduction"])
-                left, top, right, bottom = bounds
-
-                state["snake"] = [seg for seg in state["snake"] if is_in_bounds(seg, bounds)]
-                state["obstacles"] = [obs for obs in state["obstacles"] if is_in_bounds(obs, bounds)]
-                state["lava"] = [cell for cell in state["lava"] if is_in_bounds(cell, bounds)]
-
-                if not state["snake"]:
-                    state["game_over"] = "lost"
-                else:
-                    state["food"] = create_food(
-                        state["snake"],
-                        bounds,
-                        state["obstacles"],
-                        state["powerup"],
-                        state["attacker"]["segments"] if state["attacker"] else None,
-                        state["lava"],
-                    )
-                    if state["powerup"] is None and random.random() < POWERUP_SPAWN_CHANCE:
-                        state["powerup"] = create_powerup(
-                            state["snake"],
+                    if len(state["obstacles"]) < MAX_OBSTACLES:
+                        new_obs = create_obstacle(
+                            players,
                             bounds,
                             state["food"],
+                            state["powerup"],
                             state["obstacles"],
                             state["attacker"]["segments"] if state["attacker"] else None,
                             state["lava"],
                         )
-            else:
-                state["snake"].pop()
+                        if new_obs is not None:
+                            state["obstacles"].append(new_obs)
 
-            if state["game_over"] is None and state["attacker"] is not None:
+                    total_score, total_shrink_red, _, _ = _aggregate_progress(players)
+                    bounds = get_play_bounds(total_score, state["elapsed_ms"], total_shrink_red)
+                    left, top, right, bottom = bounds
+
+                    for other in players:
+                        if other["alive"]:
+                            other["segments"] = [seg for seg in other["segments"] if is_in_bounds(seg, bounds)]
+                            if not other["segments"]:
+                                other["alive"] = False
+                    state["obstacles"] = [obs for obs in state["obstacles"] if is_in_bounds(obs, bounds)]
+                    state["lava"] = [cell for cell in state["lava"] if is_in_bounds(cell, bounds)]
+
+                    if p["alive"]:
+                        state["food"] = create_food(
+                            players,
+                            bounds,
+                            state["obstacles"],
+                            state["powerup"],
+                            state["attacker"]["segments"] if state["attacker"] else None,
+                            state["lava"],
+                        )
+                        if state["powerup"] is None and random.random() < POWERUP_SPAWN_CHANCE:
+                            state["powerup"] = create_powerup(
+                                players,
+                                bounds,
+                                state["food"],
+                                state["obstacles"],
+                                state["attacker"]["segments"] if state["attacker"] else None,
+                                state["lava"],
+                            )
+                else:
+                    p["segments"].pop()
+
+            # Attacker bewegen
+            if state["attacker"] is not None and any(p["alive"] for p in players):
                 state["attacker"]["move_timer_ms"] += dt_ms
                 if state["attacker"]["move_timer_ms"] >= ATTACKER_MOVE_INTERVAL_MS:
                     state["attacker"]["move_timer_ms"] = 0
-                    step_attacker(state["attacker"], state["snake"], bounds, state["obstacles"], state["lava"])
+                    step_attacker(state["attacker"], players, bounds, state["obstacles"], state["lava"])
 
-                attacker_segs = state["attacker"]["segments"]
-                if state["snake"] and state["snake"][0] in attacker_segs and not ghost_active:
-                    state["game_over"] = "lost"
+            # Kollisionen prüfen
+            attacker_segs = state["attacker"]["segments"] if state["attacker"] else []
+            for idx, p in enumerate(players):
+                if not p["alive"] or not p["segments"]:
+                    continue
+                head = p["segments"][0]
+                ghost_active = p["ghost_timer_ms"] > 0
 
-            if state["game_over"] is None and state["snake"]:
-                head = state["snake"][0]
                 hit_wall = not is_in_bounds(head, bounds)
-                hit_lava = head in state["lava"] or (state["lava_active"] and hit_wall)
-                hit_obstacle = head in state["obstacles"] and not ghost_active
-                hit_self = head in state["snake"][1:] and not ghost_active
+                hit_obstacle = head in state["obstacles"]
+                hit_lava = head in state["lava"]
+                hit_attacker = head in attacker_segs
+                hit_own_body = head in p["segments"][1:]
 
-                if hit_lava or (hit_wall and not ghost_active) or hit_obstacle or hit_self:
+                hit_other_snake = False
+                for other_idx, other in enumerate(players):
+                    if other_idx == idx or not other["alive"]:
+                        continue
+                    if head in other["segments"]:
+                        hit_other_snake = True
+                        break
+
+                if ghost_active:
+                    if hit_wall or hit_obstacle or hit_lava or hit_attacker or hit_own_body or hit_other_snake:
+                        p["alive"] = False
+                else:
+                    if hit_wall or hit_obstacle or hit_lava or hit_attacker or hit_own_body or hit_other_snake:
+                        p["alive"] = False
+
+                p["near_edge"] = p["alive"] and is_pos_near_edge(head, bounds, margin_cells=2)
+
+            # Game-Over-Bedingung prüfen
+            alive_players = [p for p in players if p["alive"]]
+            if not is_multi:
+                if not alive_players:
                     state["game_over"] = "lost"
-
-            state["near_edge"] = is_pos_near_edge(
-                state["snake"][0] if state["snake"] else None, bounds, margin_cells=2
-            )
-
-        if state["game_over"] is not None and not state["end_sound_played"]:
-            play_sound_or_music(gameover_sound, GAMEOVER_SOUND_PATH)
-            state["end_sound_played"] = True
-            if state["mode"] == "endless":
-                highscores["endless_best"] = max(highscores["endless_best"], state["score"])
+                    state["winner_label"] = None
             else:
-                highscores["classic_best"] = max(highscores["classic_best"], state["score"])
-            save_highscores(highscores)
+                if len(alive_players) <= 1:
+                    state["game_over"] = "lost"
+                    if len(alive_players) == 1:
+                        state["winner_label"] = f"{alive_players[0]['name']} gewinnt!"
+                    else:
+                        state["winner_label"] = "Unentschieden!"
 
-        # Zeichnen: Hintergrund, Grenzen, Blockaden, Lava, Items, Schlange
+            if state["game_over"] is not None:
+                best_key = (
+                    "multiplayer_best"
+                    if state["mode"] == "multiplayer"
+                    else ("endless_best" if state["mode"] == "endless" else "classic_best")
+                )
+                run_best = max(p["score"] for p in players)
+                if run_best > highscores[best_key]:
+                    highscores[best_key] = run_best
+                    save_highscores(highscores)
+
+                if not state["end_sound_played"]:
+                    state["end_sound_played"] = True
+                    play_sound_or_music(gameover_sound, GAMEOVER_SOUND_PATH)
+
+        # Zeichnen
         draw_perimeter_border_or_lava(screen, bounds, state["lava_active"], state["blink_timer_ms"])
         draw_background_grid(screen, bounds)
-
         draw_lava(screen, state["lava"], state["blink_timer_ms"])
         draw_obstacles(screen, state["obstacles"])
+        draw_attacker(screen, state["attacker"])
 
         if state["food"] is not None:
             fx, fy = state["food"]
-            food_color = ORANGE if is_pos_near_edge(state["food"], bounds, margin_cells=2) else RED
-            pygame.draw.rect(screen, food_color, (fx, fy, CELL_SIZE, CELL_SIZE), border_radius=5)
+            food_col = ORANGE if is_pos_near_edge(state["food"], bounds, margin_cells=2) else RED
+            pygame.draw.rect(screen, food_col, (fx, fy, CELL_SIZE, CELL_SIZE), border_radius=6)
 
         if state["powerup"] is not None:
             px, py = state["powerup"]["pos"]
-            pu_color = POWERUP_TYPES[state["powerup"]["kind"]]["color"]
-            pygame.draw.rect(screen, pu_color, (px, py, CELL_SIZE, CELL_SIZE), border_radius=6)
+            pu_col = POWERUP_TYPES[state["powerup"]["kind"]]["color"]
+            pygame.draw.rect(screen, pu_col, (px, py, CELL_SIZE, CELL_SIZE), border_radius=8)
 
-        draw_attacker(screen, state["attacker"])
-        draw_snake(
-            screen,
-            state["snake"],
-            state["direction"],
-            state["near_edge"],
-            ghost_active,
-            state["game_over"],
-        )
+        for p in players:
+            if p["alive"] and p["segments"]:
+                draw_snake(
+                    screen,
+                    p["segments"],
+                    p["direction"],
+                    p["near_edge"],
+                    p["ghost_timer_ms"] > 0,
+                    state["game_over"],
+                    p["head_color"],
+                    p["tail_color"],
+                )
+
         state["particles"] = update_and_draw_particles(screen, state["particles"], dt_ms)
 
-        hud_text = (
-            f"Score: {state['score']}   |   "
-            f"Zeit: {format_clock_duration(state['elapsed_ms'])}   |   "
-            f"Uhr: {current_real_clock()}"
-        )
-        hud_surf = fonts["small"].render(hud_text, True, WHITE)
+        # Top-HUD
+        if is_multi:
+            p1_txt = f"P1: {players[0]['score']}" + (" [KO]" if not players[0]["alive"] else "")
+            p2_txt = f"P2: {players[1]['score']}" + (" [KO]" if not players[1]["alive"] else "")
+            hud_str = f"{p1_txt}  |  {p2_txt}  |  {format_clock_duration(state['elapsed_ms'])}"
+        else:
+            hud_str = f"Score: {players[0]['score']}  |  Zeit: {format_clock_duration(state['elapsed_ms'])}"
+
+        hud_surf = fonts["main"].render(hud_str, True, WHITE)
         screen.blit(hud_surf, (12, 8))
 
         if state["paused"] and state["game_over"] is None:
@@ -952,30 +1103,23 @@ def play_snake():
             screen.blit(pause_surf, pause_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2)))
 
         if state["game_over"] is not None:
-            overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-            overlay.fill((0, 0, 0, 175))
-            screen.blit(overlay, (0, 0))
-
-            state["gif_index"], state["gif_timer_ms"] = draw_gif_animation(
-                screen,
-                gameover_frames,
-                state["gif_index"],
-                state["gif_timer_ms"],
-                dt_ms,
-                (WIDTH // 2, HEIGHT // 2 - 65),
-            )
-
-            go_surf = fonts["message"].render(f"GAME OVER – Score: {state['score']}", True, RED)
-            retry_y = HEIGHT // 2 + 12
-            score_surf = fonts["main"].render(f"Endstand: {state['score']} Punkte", True, WHITE)
-            retry_surf = fonts["small"].render("ENTER = Neustart   |   M = Menü   |   ESC = Beenden", True, YELLOW)
-            screen.blit(go_surf, go_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 18)))
-            screen.blit(score_surf, score_surf.get_rect(center=(WIDTH // 2, retry_y)))
-            screen.blit(retry_surf, retry_surf.get_rect(center=(WIDTH // 2, retry_y + 34)))
+            if gameover_frames:
+                state["gif_index"], state["gif_timer_ms"] = draw_gif_animation(
+                    screen,
+                    gameover_frames,
+                    state["gif_index"],
+                    state["gif_timer_ms"],
+                    dt_ms,
+                    (WIDTH // 2, HEIGHT // 2 - 55),
+                )
+            msg = state["winner_label"] if state["winner_label"] else "GAME OVER"
+            go_surf = fonts["message"].render(msg, True, RED)
+            sub_surf = fonts["small"].render("ENTER = Neustart   |   M = Menü   |   ESC = Ende", True, WHITE)
+            screen.blit(go_surf, go_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 25)))
+            screen.blit(sub_surf, sub_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 60)))
 
         pygame.display.flip()
 
-    print("Thanks for Playing the SnakeGame!")
     pygame.quit()
 
 
