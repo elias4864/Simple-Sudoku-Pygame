@@ -38,6 +38,7 @@ def play_mazerunner():
 
     # ==Game Status für die Wiederholung====
     game_state = "playing"
+    winner = None
     # ==Hunter and Player score=====
     h_score = 0
     p_score = 0
@@ -144,6 +145,7 @@ def play_mazerunner():
                         # Spielstatus zurücksetzen
                         mazehunter_visible = False
                         game_state = "playing"
+                        winner = None
 
 
                     # Wenn Escape gedrückt wird Game Schliest sich
@@ -195,10 +197,12 @@ def play_mazerunner():
 
             if player.colliderect(goal):
                 game_state = "game_over"
+                winner = "player"
                 p_score += 1
 
             elif p2_mazehunter.colliderect(player):
                 game_state = "game_over"
+                winner = "hunter"
                 h_score += 1
 
             #Speed_Boost definierung
@@ -266,7 +270,7 @@ def play_mazerunner():
             # Definierung des Gameover
         if game_state == "game_over":
             # Wenn Player das Ziel erreicht
-            if p_score > 0 and player.colliderect(goal):
+            if winner == "player":
                 end_message = font.render("Player hat gewonnen!", True, (255, 0, 0))
             # Wenn Hunter den Player Fängt
             else:

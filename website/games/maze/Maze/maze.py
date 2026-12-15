@@ -39,6 +39,7 @@ async def play_mazerunner():
 
     # ==Game Status für die Wiederholung====
     game_state = "playing"
+    winner = None
     # ==Hunter and Player score=====
     h_score = 0
     p_score = 0
@@ -109,50 +110,39 @@ async def play_mazerunner():
                 mazerunning = False
             # Neues Keydown Menü für neue events
             if event.type == pygame.KEYDOWN:
-                if game_state == "game_over":
 
-                    # Enter um das Spiel Neuzustarten
+                # Spiel jederzeit mit Escape beenden
+                if event.key == pygame.K_ESCAPE:
+                    mazerunning = False
+
+                elif game_state == "game_over":
 
                     if event.key == pygame.K_RETURN:
-
-                        # Neues zufälliges Maze laden
                         walls, entities = load_random_maze()
 
-                        # Player neu positionieren
                         player = pygame.Rect(0, 0, 10, 10)
                         player.center = entities["player"]
 
-                        # Hunter neu positionieren
                         p2_mazehunter = pygame.Rect(0, 0, 10, 10)
                         p2_mazehunter.center = entities["hunter"]
 
-                        # Goal neu positionieren
                         goal = pygame.Rect(0, 0, 30, 30)
                         goal.center = entities["goal"]
 
-                        # Speedups neu laden
                         speed_ups = entities["speedups"]
                         speed_up_visible = [True] * len(speed_ups)
 
-                        # Startpositionen aktualisieren
                         player_start = player.copy()
                         hunter_start = p2_mazehunter.copy()
 
-                        # Geschwindigkeiten zurücksetzen
                         player_speed = 5
                         p2_mazehunter_speed = 5
 
-                        # Spielstatus zurücksetzen
                         mazehunter_visible = False
                         game_state = "playing"
-
-
-                    # Wenn Escape gedrückt wird Game Schliest sich
-                    elif event.key == pygame.K_ESCAPE:
-                        mazerunning = False
+                        winner = None
 
                 elif game_state == "playing" and event.key == pygame.K_p:
-                    # Wenn P gedrückt wird Hunter wird sichtbar
                     mazehunter_visible = True
 
         screen.fill(background)
@@ -164,8 +154,9 @@ async def play_mazerunner():
             f"Hunter: {h_score}", True, (0, 0, 255)
         )
 
-        screen.blit(player_score_text, (100, 605))
-        screen.blit(hunter_score_text, (600, 605))
+        score_y = screen.get_height() - player_score_text.get_height() - 12
+        screen.blit(player_score_text, (100, score_y))
+        screen.blit(hunter_score_text, (600, score_y))
         # Logic falls Hunter oder Player in die Wand laufen
         old_player = player.copy()
         old_mazehunter = p2_mazehunter.copy()
@@ -196,10 +187,12 @@ async def play_mazerunner():
 
             if player.colliderect(goal):
                 game_state = "game_over"
+                winner = "player"
                 p_score += 1
 
             elif p2_mazehunter.colliderect(player):
                 game_state = "game_over"
+                winner = "hunter"
                 h_score += 1
 
             #Speed_Boost definierung
@@ -267,7 +260,7 @@ async def play_mazerunner():
             # Definierung des Gameover
         if game_state == "game_over":
             # Wenn Player das Ziel erreicht
-            if p_score > 0 and player.colliderect(goal):
+            if winner == "player":
                 end_message = font.render("Player hat gewonnen!", True, (255, 0, 0))
             # Wenn Hunter den Player Fängt
             else:

@@ -379,7 +379,8 @@ body {
   line-height: 1.6;
 }
 
-.game-card button {
+.game-card button,
+.game-card .game-card-play {
   margin-top: auto;
   height: 44px;
   border: 1px solid var(--line);
@@ -392,7 +393,15 @@ body {
   transition: 180ms ease;
 }
 
-.game-card button:hover {
+.game-card .game-card-play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.game-card button:hover,
+.game-card .game-card-play:hover {
   border-color: var(--lime);
   background: var(--lime);
   color: #080808;
