@@ -34,7 +34,7 @@
       </div>
       <h1 class="hero-title" id="hero-title">
         <span>Welcome to</span>
-        <span>ArcadeCode</span>
+        <span>Code Arcade</span>
       </h1>
       <a class="play-button" href="#games"><span>Spiel wählen</span><span aria-hidden="true">▶</span></a>
     </section>
@@ -42,9 +42,10 @@
     <section class="games-section" id="games" aria-labelledby="games-title">
       <div class="section-heading">
         <div><p class="section-kicker">Auswahl</p>        <h2 id="games-title">Unsere Spiele</h2></div>
-        <span class="game-count">01 / 10</span>
+        <span class="game-count">01 / 01</span>
       </div>
       <div class="game-grid">
+        <!-- Noch nicht implementierte Browser-Spiele:
         <article class="game-card featured" data-frame-title="SUDOKU">
           <pre class="ascii-frame" aria-hidden="true"></pre>
           <div class="game-card-content">
@@ -69,14 +70,16 @@
             <button type="button" data-game="snake">Spielen</button>
           </div>
         </article>
+        -->
         <article class="game-card" data-frame-title="MAZE HUNTER">
           <pre class="ascii-frame" aria-hidden="true"></pre>
           <div class="game-card-content">
-            <div class="card-top"><span>04</span><span class="status">Bereit</span></div>
+            <div class="card-top"><span>01</span><span class="status">Bereit</span></div>
             <h2>Maze Hunter</h2><p>Finde deinen Weg durch das Labyrinth.</p>
-            <button type="button" data-game="maze">Spielen</button>
+            <a class="game-card-play" href="pages/maze.html">Spielen</a>
           </div>
         </article>
+        <!-- Noch nicht implementierte Browser-Spiele:
         <article class="game-card" data-frame-title="ZAHLENRATEN">
           <pre class="ascii-frame" aria-hidden="true"></pre>
           <div class="game-card-content">
@@ -125,6 +128,7 @@
             <button type="button" data-game="advent-calendar">Spielen</button>
           </div>
         </article>
+        -->
       </div>
     </section>
 
@@ -145,6 +149,23 @@
       </a>
     </section>
   </main>
+
+<section id="game-view" class="game-view" hidden>
+  <div class="game-view-header">
+    <h2 id="game-view-title">Maze Hunter</h2>
+    <button type="button" id="close-game">Zurück zur Auswahl</button>
+  </div>
+
+  <iframe
+    id="game-frame"
+    title="Maze Hunter"
+    src="about:blank"
+    width="800"
+    height="640"
+    allow="fullscreen"
+  ></iframe>
+</section>
+
 
   <footer><span>Vinci4600 & Elias4864</span><span>© 2026 made by OneShot</span></footer>
   <script src="./js/main.js"></script>
