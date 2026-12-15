@@ -17,6 +17,7 @@ CARDS_LIST = [
     "Jack",
     "Queen",
     "King",
+    "Pong"
 ]
 
 
