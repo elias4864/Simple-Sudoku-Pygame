@@ -47,11 +47,41 @@ document.querySelectorAll(".nav-link").forEach((link) => {
   });
 });
 
+
+const gameView = document.querySelector("#game-view");
+const gameFrame = document.querySelector("#game-frame");
+const gameTitle = document.querySelector("#game-view-title");
+const closeGameButton = document.querySelector("#close-game");
+const gamesSection = document.querySelector("#games");
+
 document.querySelectorAll("[data-game]").forEach((button) => {
   button.addEventListener("click", () => {
-    button.textContent = "Wird vorbereitet...";
-    setTimeout(() => {
-      button.textContent = "Spielen";
-    }, 1000);
+    const game = button.dataset.game;
+
+    // Nur Maze Hunter ist bisher eingebunden
+    if (game !== "maze") {
+      alert("Dieses Spiel ist noch nicht verfügbar.");
+      return;
+    }
+
+    gameTitle.textContent = "Maze Hunter";
+
+    // Pygbag-Browser-Version laden
+    gameFrame.src = "./games/maze/build/web/index.html";
+
+    gameView.hidden = false;
+    gamesSection.hidden = true;
+
+    gameView.scrollIntoView({ behavior: "smooth" });
   });
+});
+
+closeGameButton?.addEventListener("click", () => {
+  // Spiel stoppen und iframe entladen
+  gameFrame.src = "about:blank";
+
+  gameView.hidden = true;
+  gamesSection.hidden = false;
+
+  gamesSection.scrollIntoView({ behavior: "smooth" });
 });
