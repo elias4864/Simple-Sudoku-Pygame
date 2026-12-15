@@ -18,6 +18,7 @@ from quiz.quiz import game as play_quiz
 from rock_paper_sissirs.rockpapersissors import rock_paper_scissors
 from snake.snakegame import play_snake
 from spezial_jahreszeiten.weihnachtskalender import play_kalendar
+from jump_and_run.jumpandrun import jumpandrun
 from  guess_the_number.guessnumber import guess_the_number
 from quiz.quiz import   game
 from sudoku.sudoku import play_sudoku
@@ -175,7 +176,7 @@ def main():
             if color_choice == "1":
                 play_mazerunner()
             elif color_choice == "2":
-                guess
+                guess_the_number()
             elif color_choice == "3":
                 play_pong()
             elif color_choice == "4":
@@ -184,6 +185,9 @@ def main():
                 play_snake()
             elif color_choice == "6":
                 play_sudoku()
+
+            elif color_choice == "7":
+                jumpandrun()
 
             else:
                 print("Invalid selection.")
