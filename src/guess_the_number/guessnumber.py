@@ -474,7 +474,7 @@ def play_guess_the_number(
                 static_path=None,
                 duration_ms=3200,
             )
-        if versuche >=5:
+        if versuche ==5:
             print(f"Beeile dich du hat nur noch{versuche}übrig")
             _show_outcome_media(
                 title="Streng dich an!",
