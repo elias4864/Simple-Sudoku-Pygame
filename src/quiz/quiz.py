@@ -19,6 +19,8 @@ TOPICS = {
         ("Which keyword starts a conditional branch in Python?", ["if"]),
         ("Which data type is immutable and uses parentheses ()?", ["tuple"]),
         ("Which keyword is used to handle exceptions?", ["try"]),
+        ("Which keyword is used to define a class in Python?", ["class"]),
+        ("Which built-in function converts a string or float to an integer?", ["int", "int()"]),
     ],
     "Web & HTTP": [
         ("Which HTTP status code stands for 'Not Found'?", ["404"]),
@@ -27,6 +29,8 @@ TOPICS = {
         ("Which HTTP method is typically used to submit form data?", ["post"]),
         ("Which status code indicates a successful request (OK)?", ["200"]),
         ("What does DOM stand for in web development?", ["document object model"]),
+        ("Which HTTP status code means 'Forbidden' or 'Unauthorized' (give one)?", ["403", "401"]),
+        ("Which HTML tag is used for the largest heading?", ["h1", "<h1>"]),
     ],
     "Git & Linux": [
         ("Which Git command records changes to the repository?", ["git commit", "commit"]),
@@ -35,6 +39,31 @@ TOPICS = {
         ("Which Linux command changes the current directory?", ["cd"]),
         ("Which Git command sends local commits to a remote repo?", ["git push", "push"]),
         ("Which command shows the current working directory in Linux?", ["pwd"]),
+        ("Which Git command downloads updates from a remote repo without merging?", ["git fetch", "fetch"]),
+        ("Which Linux command changes file permissions?", ["chmod"]),
+    ],
+    "Databases & SQL": [
+        ("Which SQL keyword is used to retrieve data from a table?", ["select"]),
+        ("Which SQL clause filters rows based on a condition?", ["where"]),
+        ("Which SQL operation combines rows from two or more tables?", ["join"]),
+        ("Which constraint uniquely identifies each row in a table?", ["primary key"]),
+        ("Which SQL statement removes existing rows from a table?", ["delete"]),
+        ("Which SQL clause groups rows that have the same values?", ["group by"]),
+    ],
+    "Networking & Security": [
+        ("Which protocol or service translates domain names to IP addresses?", ["dns"]),
+        ("Which secure web protocol encrypts HTTP traffic over TLS?", ["https"]),
+        ("Which default TCP port is used by HTTPS?", ["443"]),
+        ("Which address identifies a device on a network (abbreviation)?", ["ip", "ip address"]),
+        ("What does 2FA stand for in security?", ["two-factor authentication", "two factor authentication"]),
+        ("Which network device forwards packets between different networks?", ["router"]),
+    ],
+    "Data Structures & Algorithms": [
+        ("Which acronym describes stack ordering (Last-In, First-Out)?", ["lifo"]),
+        ("Which acronym describes queue ordering (First-In, First-Out)?", ["fifo"]),
+        ("What is the average search time complexity of a balanced binary search tree?", ["o(log n)", "log n"]),
+        ("How are entries stored in a Python dictionary (two words)?", ["key-value", "key value"]),
+        ("What is the average time complexity of Merge Sort or Quick Sort?", ["o(n log n)", "n log n"]),
     ],
 }
 
@@ -90,11 +119,13 @@ DRAW_IMAGE_PATH = _find_asset(
     "Draw.gif",
     ("*draw*.gif", "*draw*.jpg", "*draw*.png", "*tie*.gif", "*tie*.jpg", "*tie*.png"),
 )
-
-
 WELCOME_PATH = _find_asset(
     "Welcome.gif",
     ("*welcome*.gif", "*welcome*.jpg", "*welcome*.jpeg", "*welcome*.png", "*start*.gif", "*start*.png"),
+)
+PLAYING_IMAGE_PATH = _find_asset(
+    "Playing.webp",
+    ("*playing*.webp", "*playing*.png", "*playing*.jpg", "*playing*.jpeg"),
 )
 
 
@@ -110,6 +141,7 @@ def find_gameover_sound() -> Path:
         "koiroylers-game-over-voice-355993.mp3",
         ("*game-over*.mp3", "*gameover*.mp3", "*game_over*.mp3", "*gameover*.wav"),
     )
+
 
 def find_welcome_sound() -> Path:
     return _find_asset(
@@ -160,6 +192,25 @@ def _ensure_mixer() -> bool:
         return False
 
 
+def _load_via_pil(path: Path, scale_size=None, convert_alpha: bool = True):
+    try:
+        from PIL import Image
+
+        mode = "RGBA" if convert_alpha else "RGB"
+        with Image.open(path) as pil_img:
+            converted = pil_img.convert(mode)
+            surface = pygame.image.frombuffer(
+                converted.tobytes(), converted.size, mode
+            ).copy()
+        surface = surface.convert_alpha() if convert_alpha else surface.convert()
+        if scale_size is not None:
+            surface = pygame.transform.scale(surface, scale_size)
+        return surface
+    except Exception as err:
+        print(f"PIL-Fallback für {path} fehlgeschlagen: {err}")
+        return None
+
+
 def load_image_safely(path: Path | None, scale_size=None, convert_alpha: bool = True):
     if path is None or not path.exists():
         print(f"Hinweis: Bild nicht gefunden unter {path}")
@@ -173,6 +224,11 @@ def load_image_safely(path: Path | None, scale_size=None, convert_alpha: bool = 
         print(f"Erfolg: Bild geladen -> {path} ({image.get_width()}x{image.get_height()} px)")
         return image
     except pygame.error as err:
+        if path.suffix.lower() == ".webp":
+            pil_surf = _load_via_pil(path, scale_size=scale_size, convert_alpha=convert_alpha)
+            if pil_surf is not None:
+                print(f"Erfolg: WebP via PIL geladen -> {path}")
+                return pil_surf
         print(f"Fehler beim Laden des Bildes {path}: {err}")
         return None
 
@@ -195,7 +251,7 @@ def _load_gif_frames(
                     surf = pygame.image.frombuffer(
                         rgba.tobytes(), rgba.size, "RGBA"
                     ).copy()
-                    scaled = pygame.transform.smoothscale(surface=surf, size=(width, height))
+                    scaled = pygame.transform.smoothscale(surf, (width, height))
                     frames.append((scaled, duration))
             if frames:
                 print(f"Erfolg: GIF geladen ({len(frames)} Frames) -> {image_path}")
@@ -269,7 +325,6 @@ def draw_wrapped_text(screen, text, font, color, x, y, max_width, line_spacing=8
 
 
 def draw_end_banner(screen, title_text: str, subtitle_text: str, score_text: str, font, small_font):
-    """Zeichnet einen halbtransparenten dunklen Balken, damit Text immer klar lesbar ist."""
     overlay = pygame.Surface((WIDTH, 210), pygame.SRCALPHA)
     overlay.fill((0, 0, 0, 185))
     screen.blit(overlay, (0, 215))
@@ -293,18 +348,50 @@ def select_questions(choice_key: int):
     return label, random.sample(pool, count)
 
 
-def show_thanks_screen(screen, clock, thanks_img):
-    """Zeigt das Thanks-Bild kurz an, bis eine Taste gedrückt, geklickt oder 3 Sek. gewartet wird."""
-    if thanks_img is None:
+def _key_to_choice_number(key: int, max_topic_index: int) -> int | None:
+    number_keys = {
+        pygame.K_0: 0, pygame.K_KP0: 0,
+        pygame.K_1: 1, pygame.K_KP1: 1,
+        pygame.K_2: 2, pygame.K_KP2: 2,
+        pygame.K_3: 3, pygame.K_KP3: 3,
+        pygame.K_4: 4, pygame.K_KP4: 4,
+        pygame.K_5: 5, pygame.K_KP5: 5,
+        pygame.K_6: 6, pygame.K_KP6: 6,
+        pygame.K_7: 7, pygame.K_KP7: 7,
+        pygame.K_8: 8, pygame.K_KP8: 8,
+        pygame.K_9: 9, pygame.K_KP9: 9,
+    }
+    choice = number_keys.get(key)
+    if choice is None:
+        return None
+    if 0 <= choice <= max_topic_index:
+        return choice
+    return None
+
+
+def show_thanks_screen(screen, clock, thanks_img, gif_frames=None):
+    """Zeigt das Thanks-Bild bzw. die Thanks-Animation am Ende zuverlässig an."""
+    if thanks_img is None and not gif_frames:
         return
 
-    scaled_img = pygame.transform.scale(thanks_img, (520, 400))
-    rect = scaled_img.get_rect(center=(WIDTH // 2, HEIGHT // 2))
+    scaled_img = (
+        pygame.transform.scale(thanks_img, (520, 400))
+        if thanks_img is not None
+        else None
+    )
+    rect = (
+        scaled_img.get_rect(center=(WIDTH // 2, HEIGHT // 2))
+        if scaled_img is not None
+        else pygame.Rect(0, 0, WIDTH, HEIGHT)
+    )
 
+    frame_idx = 0
+    frame_timer = 0
     start_ticks = pygame.time.get_ticks()
     waiting = True
 
     while waiting:
+        dt = clock.tick(60)
         for event in pygame.event.get():
             if event.type in (pygame.QUIT, pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
                 waiting = False
@@ -313,10 +400,18 @@ def show_thanks_screen(screen, clock, thanks_img):
             waiting = False
 
         screen.fill(WHITE)
-        screen.blit(scaled_img, rect)
-        pygame.display.flip()
-        clock.tick(60)
+        if gif_frames:
+            frame_timer += dt
+            current_surf, dur = gif_frames[frame_idx]
+            if frame_timer >= dur:
+                frame_timer = 0
+                frame_idx = (frame_idx + 1) % len(gif_frames)
+                current_surf, _ = gif_frames[frame_idx]
+            screen.blit(current_surf, (0, 0))
+        elif scaled_img is not None:
+            screen.blit(scaled_img, rect)
 
+        pygame.display.flip()
 
 def game():
     pygame.init()
@@ -327,10 +422,10 @@ def game():
 
     thanks_target = IMAGE_PATH if IMAGE_PATH.exists() else THANKS_IMAGE_PATH
     thanks_img = load_image_safely(thanks_target)
+    playing_img = load_image_safely(PLAYING_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=True)
     win_img = load_image_safely(WIN_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False)
     lost_img = load_image_safely(LOST_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False)
     draw_frames = _load_gif_frames(DRAW_IMAGE_PATH, WIDTH, HEIGHT)
-    welcome_frames = _load_gif_frames(WELCOME_PATH, 420, 220)
 
     win_sound = _load_sound_safely(WIN_SOUND_PATH, "WIN")
     gameover_sound = _load_sound_safely(GAMEOVER_SOUND_PATH, "GAMEOVER")
@@ -340,7 +435,7 @@ def game():
     _play_sound_safely(welcome_sound, "WELCOME")
 
     font = pygame.font.SysFont("Corbel", 40)
-    small_font = pygame.font.SysFont("Corbel", 30)
+    small_font = pygame.font.SysFont("Corbel", 28)
     clock = pygame.time.Clock()
 
     topic_names = list(TOPICS.keys())
@@ -350,6 +445,7 @@ def game():
     score = 0
     question_number = 0
     user_answer = ""
+    answered_count = 0
     results = []
     state = "topic_select"  # "topic_select" | "playing" | "finished"
     end_sound_played = False
@@ -367,16 +463,7 @@ def game():
                     running = False
 
                 elif state == "topic_select":
-                    chosen_number = None
-                    if event.key in (pygame.K_0, pygame.K_KP0):
-                        chosen_number = 0
-                    elif event.key in (pygame.K_1, pygame.K_KP1):
-                        chosen_number = 1
-                    elif event.key in (pygame.K_2, pygame.K_KP2):
-                        chosen_number = 2
-                    elif event.key in (pygame.K_3, pygame.K_KP3):
-                        chosen_number = 3
-
+                    chosen_number = _key_to_choice_number(event.key, len(topic_names))
                     if chosen_number is not None:
                         label, picked = select_questions(chosen_number)
                         if picked:
@@ -393,6 +480,7 @@ def game():
 
                 elif state == "playing":
                     if event.key == pygame.K_RETURN:
+                        answered_count+=1
                         question_text, valid_answers = round_questions[question_number]
                         cleaned_answer = user_answer.strip()
                         is_correct = cleaned_answer.lower() in [
@@ -432,7 +520,9 @@ def game():
         screen.fill(BG)
 
         if state == "topic_select":
-            draw_text(screen, "Choose a Topic", font, WHITE, 40, 70)
+            draw_text(screen, "Choose a Topic", font, WHITE, 40, 45)
+            row_spacing = 46
+            start_y = 115
             for idx, name in enumerate(topic_names, start=1):
                 draw_text(
                     screen,
@@ -440,7 +530,7 @@ def game():
                     small_font,
                     WHITE,
                     40,
-                    160 + idx * 55,
+                    start_y + (idx - 1) * row_spacing,
                 )
             draw_text(
                 screen,
@@ -448,18 +538,24 @@ def game():
                 small_font,
                 GRAY,
                 40,
-                160 + (len(topic_names) + 1) * 55,
+                start_y + len(topic_names) * row_spacing,
             )
             draw_text(
                 screen,
-                "Press a number key (0-3) to start",
+                f"Press a number key (0-{len(topic_names)}) to start",
                 small_font,
                 WHITE,
                 40,
-                540,
+                HEIGHT - 80,
             )
 
         elif state == "playing":
+            if playing_img is not None and answered_count > 0:
+                screen.blit(playing_img, (0, 0))
+                backdrop = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+                backdrop.fill((0, 0, 45, 130))
+                screen.blit(backdrop, (0, 0))
+
             draw_text(
                 screen,
                 f"{selected_topic}  |  Question {question_number + 1}/{total_questions}",
@@ -527,9 +623,10 @@ def game():
     pygame.mixer.stop()
     pygame.mixer.music.stop()
     show_thanks_screen(screen, clock, thanks_img)
+
     pygame.quit()
 
-    print("\n--- Quiz Results ---")
+    print("\n---Quiz Results ---")
     print(f"Topic: {selected_topic}")
     print(f"Final Score: {score}/{total_questions}")
     for idx, (q, ans, correct) in enumerate(results, start=1):

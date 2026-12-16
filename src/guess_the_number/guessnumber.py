@@ -11,16 +11,10 @@ ASSET_DIR = PROJECT_ROOT / "assets"
 IMAGES_DIR = ASSET_DIR / "images"
 SOUNDS_DIR = ASSET_DIR / "sounds"
 
-RUNDEN = 5
-ZEITLIMIT_SEK = 15.0
+RUNDEN = 10
+ZEITLIMIT_SEK = 30
 
 # Obergrenzen und Steigerung pro Runde für schwierigere Zufallszahlen
-ZAHL_BEREICHE = {
-    "+": {"min": 25, "basis_max": 250, "steigerung_pro_runde": 120},
-    "-": {"min": 25, "basis_max": 250, "steigerung_pro_runde": 120},
-    "*": {"min": 12, "basis_max": 35, "steigerung_pro_runde": 10},
-    "/": {"min": 20, "basis_max": 40, "steigerung_pro_runde": 20},
-}
 
 
 def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
@@ -120,6 +114,8 @@ DRAW_SOUND_PATH = find_draw_sound()
 GAMEOVER_SOUND_PATH = find_gameover_sound()
 
 
+"""Berechne Lösung Methode mit  7 Operatoren 
+"""
 def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
     if operator == "+":
         return zahl1 + zahl2
@@ -128,45 +124,23 @@ def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
     if operator == "*":
         return zahl1 * zahl2
     if operator == "/":
+        if zahl2 == 0:
+            raise ZeroDivisionError("Division durch 0 ist nicht erlaubt.")
         return zahl1 // zahl2
-    raise ValueError(f"Unbekannter Operator: {operator}")
+    if operator == "//":
+        if zahl2 == 0:
+            raise ZeroDivisionError("Ganzzahlige Division durch 0 ist nicht erlaubt.")
+        return zahl1 // zahl2
+    if operator == "%":
+        if zahl2 == 0:
+            raise ZeroDivisionError("Modulo durch 0 ist nicht erlaubt.")
+        return zahl1 % zahl2
+    if operator == "**":
+        return zahl1 ** zahl2
+    raise ValueError(f"Unbekannter Operator: {operator}, bitte einen gültigen eingeben")
 
 
-def _erzeuge_aufgabe(runde: int, faktor: float, operatoren: list[str]) -> tuple[str, int]:
-    """Erzeugt entweder eine klassische Aufgabe oder eine anspruchsvolle Kettenaufgabe."""
-    if runde >= 2 and random.random() < 0.45:
-        a = random.randint(int(12 * faktor), int(45 * faktor))
-        b = random.randint(int(6 * faktor), int(25 * faktor))
-        c = random.randint(2, int(8 + faktor * 2))
-        d = random.randint(int(10 * faktor), int(80 * faktor))
-        variante = random.choice([1, 2, 3])
-        if variante == 1:
-            frage = f"({a} + {b}) * {c} - {d}"
-            loesung = (a + b) * c - d
-        elif variante == 2:
-            frage = f"{a} * {c} + {b} - {d}"
-            loesung = a * c + b - d
-        else:
-            divisor = random.randint(2, 9)
-            produkt = divisor * random.randint(8, int(25 * faktor))
-            frage = f"{produkt} / {divisor} + {b} * {c}"
-            loesung = (produkt // divisor) + b * c
-        return frage, loesung
 
-    operator = random.choice(operatoren)
-    cfg = ZAHL_BEREICHE[operator]
-    obergrenze = int((cfg["min"] + cfg["basis_max"] + runde * cfg["steigerung_pro_runde"]) * faktor)
-    obergrenze = max(cfg["min"] + 5, obergrenze)
-
-    if operator == "/":
-        zahl2 = random.randint(max(2, cfg["min"] // 2), max(10, obergrenze // 3))
-        loesung = random.randint(max(5, cfg["min"] // 2), max(15, obergrenze // 2))
-        zahl1 = loesung * zahl2
-        return f"{zahl1} / {zahl2}", loesung
-
-    zahl1 = random.randint(cfg["min"], obergrenze)
-    zahl2 = random.randint(cfg["min"], obergrenze)
-    return f"{zahl1} {operator} {zahl2}", _berechne_loesung(zahl1, zahl2, operator)
 
 
 def _load_gif_frames(
