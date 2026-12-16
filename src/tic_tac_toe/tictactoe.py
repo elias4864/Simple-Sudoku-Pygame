@@ -3,6 +3,8 @@ import time
 
 import pygame
 
+from quiz.quiz import DRAW_IMAGE_PATH, WIDTH, HEIGHT
+
 BASE_DIR = Path(__file__).resolve().parent
 ROOT_DIR = BASE_DIR.parent.parent
 
@@ -11,7 +13,9 @@ CYAN = "\033[96m"
 YELLOW = "\033[93m"
 GREEN = "\033[92m"
 RED = "\033[91m"
-BOLD = "\033[2m"
+BOLD = "\034[2m"
+ORANGE= "\035[2m"
+
 
 # Rectangle Cell for Tic Tac Toe
 RECT = (
@@ -23,6 +27,8 @@ RECT = (
 ASSET_DIR = ROOT_DIR / "assets"
 WIN_IMAGE_PATH = ASSET_DIR / "images" / "Win.jpg"
 LOST_IMAGE_PATH = ASSET_DIR / "images" / "Lost.jpg"
+DRAW_IMAGE_PATH = ASSET_DIR / "images" / "Draw.gif"
+
 
 
 def _find_sound(filename: str, fallback_patterns: list[str] | None = None) -> Path:
@@ -45,6 +51,28 @@ def find_win_sound() -> Path:
         "emand_edroff-victory-bell-success-fanfare-576275.mp3",
         ["*victory-bell*.mp3", "*win*.mp3"],
     )
+
+
+
+
+def _show_image(img: pygame.Surface | None, duration_sec: float = 3.0) -> None:
+    if img is None:
+        return
+    pygame.init()
+    screen = pygame.display.set_mode((WIDTH, HEIGHT))
+    pygame.display.set_caption("Tic-Tac-Toe")
+
+    start = time.time()
+    while time.time() - start < duration_sec:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.display.quit()
+                return
+        screen.blit(img, (0, 0))
+        pygame.display.flip()
+        time.sleep(0.05)
+
+    pygame.display.quit()
 
 
 def find_gameover_sound() -> Path:
@@ -92,6 +120,15 @@ def _load_lost_image():
         return pygame.transform.scale(img, (WIDTH, HEIGHT))
     except pygame.error:
         return None
+
+def _lod_draw_image():
+    if not DRAW_IMAGE_PATH.exists():
+        return None
+    try:
+        img = pygame.image.load(str(DRAW_IMAGE_PATH)).convert()
+        return pygame.transform.scale(img,(WIDTH,HEIGHT))
+    except pygame.error:
+        return  None
 
 
 def _ensure_mixer() -> bool:
@@ -211,6 +248,7 @@ def play_tictactoe() -> None:
                 print(f"{GREEN}{BOLD}Player 1 {player} wins!{RESET}")
                 print("Thanks for playing Tic-Tac-Toe")
                 _play_sound_file(WIN_SOUND_PATH, "Win")
+                _show_image(_load_win_image())
                 return
             player = "O" if player == "X" else "X"
         else:
@@ -219,6 +257,8 @@ def play_tictactoe() -> None:
     print_board(board)
     print(f"{CYAN}{BOLD}It's a tie!{RESET}")
     _play_sound_file(DRAW_SOUND_PATH, "Draw")
+    _lod_draw_image()
+
 
 
 if __name__ == "__main__":
