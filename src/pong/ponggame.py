@@ -1,4 +1,5 @@
 from collections import deque
+from datetime import datetime
 import io
 import math
 from pathlib import Path
@@ -20,6 +21,7 @@ PLAY_TOP = TOP_BAR_HEIGHT
 PLAY_BOTTOM = HEIGHT - BOTTOM_BAR_HEIGHT
 
 TARGET_SCORE = 5
+MATCH_TIME_LIMIT_MS = 30_000  # Spiel bricht nach 30 Sekunden ab
 FPS = 30
 FRAME_TIME_SCALE_BASE = 30.0  # Normiert Bewegung auf 30 FPS
 
@@ -115,6 +117,10 @@ DRAW_SOUND_PATH = _find_asset(
     "freesound_community-draw-sword1-44724.mp3",
     ("*draw-sword*.mp3", "*draw*.mp3", "*sword*.mp3"),
 )
+CLOCK_CLICK_SOUND_PATH = _find_asset(
+    "clock_click.mp3",
+    ("*clock*click*.mp3", "*tick*.mp3", "*clock*.mp3", "*clock*click*.wav", "*tick*.wav"),
+)
 
 
 def find_welcome_sound() -> Path:
@@ -170,6 +176,32 @@ def _make_beep_sound(
         return None
 
 
+def _make_clock_click_sound(volume: float = 0.28) -> pygame.mixer.Sound | None:
+    if not _ensure_mixer():
+        return None
+    sample_rate = 44100
+    duration_s = 0.045
+    n_samples = int(sample_rate * duration_s)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wav_file:
+        wav_file.setnchannels(1)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(sample_rate)
+        frames = bytearray()
+        for i in range(n_samples):
+            t = i / sample_rate
+            decay = math.exp(-95.0 * t)
+            pulse = math.sin(2.0 * math.pi * 1350.0 * t) * 0.7 + math.sin(2.0 * math.pi * 2700.0 * t) * 0.3
+            sample = pulse * decay * volume
+            frames.extend(struct.pack("<h", max(-32767, min(32767, int(sample * 32767)))))
+        wav_file.writeframes(frames)
+    buf.seek(0)
+    try:
+        return pygame.mixer.Sound(file=buf)
+    except pygame.error:
+        return None
+
+
 def _load_sound(path: Path, fallback_freq: float | None = None) -> pygame.mixer.Sound | None:
     if not _ensure_mixer():
         return None
@@ -185,6 +217,17 @@ def _load_sound(path: Path, fallback_freq: float | None = None) -> pygame.mixer.
         return None
 
 
+def _load_clock_click_sound() -> pygame.mixer.Sound | None:
+    if not _ensure_mixer():
+        return None
+    if CLOCK_CLICK_SOUND_PATH.exists():
+        try:
+            return pygame.mixer.Sound(str(CLOCK_CLICK_SOUND_PATH))
+        except pygame.error:
+            pass
+    return _make_clock_click_sound()
+
+
 def _load_welcome_sound(
     path: Path | None = None, fallback_freq: float | None = 587.33
 ) -> pygame.mixer.Sound | None:
@@ -192,18 +235,34 @@ def _load_welcome_sound(
     return _load_sound(sound_path, fallback_freq=fallback_freq)
 
 
-def _evaluate_match_outcome(scores: list[int], target_score: int) -> tuple[str | None, bool]:
-    if not scores or max(scores) < target_score:
+def format_clock_duration(elapsed_ms: int) -> str:
+    total_seconds = max(0, elapsed_ms // 1000)
+    minutes, seconds = divmod(total_seconds, 60)
+    return f"{minutes:02d}:{seconds:02d}"
+
+
+def current_real_clock() -> str:
+    return datetime.now().strftime("%H:%M:%S")
+
+
+def _evaluate_match_outcome(
+    scores: list[int], target_score: int, time_expired: bool = False
+) -> tuple[str | None, bool]:
+    if not scores:
         return None, False
 
     top_score = max(scores)
+    if top_score < target_score and not time_expired:
+        return None, False
+
     leaders = [idx + 1 for idx, score in enumerate(scores) if score == top_score]
+    prefix = "Zeit abgelaufen (30s) – " if time_expired else ""
 
     if len(leaders) > 1:
         names = ", ".join(f"Geek_{i}" for i in leaders)
-        return f"Unentschieden ({names}) bei {top_score} Punkten!", True
+        return f"{prefix}Unentschieden ({names}) bei {top_score} Punkten!", True
 
-    return f"Geek_{leaders[0]} gewinnt!", False
+    return f"{prefix}Geek_{leaders[0]} gewinnt!", False
 
 
 class Striker:
@@ -669,11 +728,14 @@ def play_pong():
     welcome_sound = _load_welcome_sound(find_welcome_sound(), fallback_freq=587.33)
     gameover_sound = _load_sound(GAMEOVER_SOUND_PATH, fallback_freq=220.0)
     draw_sound = _load_sound(DRAW_SOUND_PATH, fallback_freq=440.0)
+    clock_click_sound = _load_clock_click_sound()
     clock = pygame.time.Clock()
 
     running = True
     in_welcome = True
     welcome_elapsed_ms = 0
+    match_elapsed_ms = 0
+    clock_click_accum_ms = 0
     gif_frame_idx = 0
     gif_frame_timer_ms = 0
     mid_y = (PLAY_TOP + PLAY_BOTTOM) // 2 - 50
@@ -728,6 +790,8 @@ def play_pong():
                 if in_welcome and event.key in (pygame.K_SPACE, pygame.K_RETURN):
                     if welcome_sound is not None:
                         welcome_sound.stop()
+                    match_elapsed_ms = 0
+                    clock_click_accum_ms = 0
                     in_welcome = False
                 elif event.key == pygame.K_r and winner_text is not None:
                     if win_sound is not None:
@@ -743,6 +807,8 @@ def play_pong():
                     draw_sound_played = False
                     is_draw = False
                     is_draw_end = False
+                    match_elapsed_ms = 0
+                    clock_click_accum_ms = 0
                     powerup = None
                     powerup_spawn_timer_ms = 0
                     for g in listOfGeeks:
@@ -811,6 +877,16 @@ def play_pong():
             )
             screen.blit(controls_surf, controls_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 198)))
         elif winner_text is None:
+            match_elapsed_ms += dt_ms
+            clock_click_accum_ms += dt_ms
+            if clock_click_accum_ms >= 1000:
+                clock_click_accum_ms -= 1000
+                if clock_click_sound is not None:
+                    clock_click_sound.play()
+
+            remaining_ms = max(0, MATCH_TIME_LIMIT_MS - match_elapsed_ms)
+            time_expired = match_elapsed_ms >= MATCH_TIME_LIMIT_MS
+
             keys = pygame.key.get_pressed()
             d1, d2, d3 = _read_player_directions(
                 keys, geek3_bot_enabled, all_bots_enabled, geek1, geek2, geek3, ball
@@ -867,18 +943,28 @@ def play_pong():
                     geek2Score += 1
                 elif point == -1:
                     geek1Score += 1
-
-                winner_text, is_draw = _evaluate_match_outcome(
-                    [geek1Score, geek2Score, geek3Score], TARGET_SCORE
-                )
-                is_draw_end = is_draw
                 ball.reset()
+
+            winner_text, is_draw = _evaluate_match_outcome(
+                [geek1Score, geek2Score, geek3Score],
+                TARGET_SCORE,
+                time_expired=time_expired,
+            )
+            is_draw_end = is_draw
 
             if powerup is not None:
                 powerup.display(screen, small_font)
             ball.display(screen)
             for g in listOfGeeks:
                 g.display(screen)
+
+            timer_color = FIRE_RED if remaining_ms <= 5000 else YELLOW
+            timer_surf = small_font.render(
+                f"Restzeit: {format_clock_duration(remaining_ms)} / 00:30",
+                True,
+                timer_color,
+            )
+            screen.blit(timer_surf, timer_surf.get_rect(center=(WIDTH // 2, PLAY_BOTTOM + BOTTOM_BAR_HEIGHT // 2)))
         else:
             if is_draw_end:
                 if not draw_sound_played and draw_sound is not None:
