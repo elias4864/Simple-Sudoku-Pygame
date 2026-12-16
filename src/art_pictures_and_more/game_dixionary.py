@@ -4,7 +4,7 @@ games = {
         "2.Rock, Paper and Scissors",
         "3.Advent calendar",
         "4. Tic Tac Toe",
-        "5. Zahlenraten"
+        "5. Matheaufgaben"
 
     },
 

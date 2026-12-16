@@ -16,7 +16,7 @@ from art_pictures_and_more.game_dixionary import games
 from pong.ponggame import play_pong
 from quiz.quiz import game as play_quiz
 from rock_paper_sissirs.rockpapersissors import rock_paper_scissors
-from snake.snakegame import play_snake
+from snake.snakegame import run_game
 from spezial_jahreszeiten.weihnachtskalender import play_kalendar
 from jump_and_run.jumpandrun import jumpandrun
 from  guess_the_number.guessnumber import guess_the_number
@@ -182,7 +182,7 @@ def main():
             elif color_choice == "4":
                 game()
             elif color_choice == "5":
-                play_snake()
+                run_game()
             elif color_choice == "6":
                 play_sudoku()
 
