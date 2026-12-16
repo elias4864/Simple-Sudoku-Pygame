@@ -2,11 +2,13 @@ from pathlib import Path
 import random
 import pygame
 
+import re
 WIDTH = 720
 HEIGHT = 720
 WHITE = (255, 255, 255)
 GRAY = (190, 190, 190)
 BG = (0, 0, 255)
+
 
 QUESTIONS_PER_ROUND = 5
 
@@ -65,6 +67,9 @@ TOPICS = {
         ("How are entries stored in a Python dictionary (two words)?", ["key-value", "key value"]),
         ("What is the average time complexity of Merge Sort or Quick Sort?", ["o(n log n)", "n log n"]),
     ],
+
+
+
 }
 
 ALL_QUESTIONS = [q for topic_questions in TOPICS.values() for q in topic_questions]
@@ -112,8 +117,8 @@ LOST_IMAGE_PATH = _find_asset(
     ("*lost*.jpg", "*lost*.jpeg", "*lost*.png", "*gameover*.jpg", "*gameover*.png"),
 )
 THANKS_IMAGE_PATH = _find_asset(
-    "Thanks.gif",
-    ("*thanks*.gif", "*thanks*.jpg", "*thanks*.png"),
+    "Thanking.gif",
+    ("*thanking*.gif", "*thanking*.jpg", "*thanking*.png"),
 )
 DRAW_IMAGE_PATH = _find_asset(
     "Draw.gif",
@@ -360,6 +365,7 @@ def _key_to_choice_number(key: int, max_topic_index: int) -> int | None:
         pygame.K_7: 7, pygame.K_KP7: 7,
         pygame.K_8: 8, pygame.K_KP8: 8,
         pygame.K_9: 9, pygame.K_KP9: 9,
+        pygame.K10: 10, pygame.K_Kp10:10,
     }
     choice = number_keys.get(key)
     if choice is None:
@@ -413,15 +419,28 @@ def show_thanks_screen(screen, clock, thanks_img, gif_frames=None):
 
         pygame.display.flip()
 
+def normalize_answer(text: str) -> str:
+    # Kleinschreibung, führende/folgende Leerzeichen, Klammern und Punkte am Rand entfernen
+    cleaned = text.strip().lower()
+    cleaned = re.sub(r"^[.\s(]+|[.\s)]+$", "", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    return cleaned
+
+
 def game():
     pygame.init()
     _ensure_mixer()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Quiz")
-    print("Welcome to the  Official Quiz")
+    print("Welcome to the Official Quiz")
 
     thanks_target = IMAGE_PATH if IMAGE_PATH.exists() else THANKS_IMAGE_PATH
     thanks_img = load_image_safely(thanks_target)
+    thanks_frames = (
+        _load_gif_frames(thanks_target, WIDTH, HEIGHT)
+        if thanks_target and thanks_target.suffix.lower() == ".gif"
+        else None
+    )
     playing_img = load_image_safely(PLAYING_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=True)
     win_img = load_image_safely(WIN_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False)
     lost_img = load_image_safely(LOST_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False)
@@ -432,7 +451,7 @@ def game():
     draw_sound = _load_sound_safely(DRAW_SOUND_PATH, "DRAW")
     welcome_sound = _load_sound_safely(WELCOME_SOUND_PATH, "WELCOME")
 
-    _play_sound_safely(welcome_sound, "WELCOME")
+    _play_sound_safely(welcome_sound, "WELCOME to the Quiz")
 
     font = pygame.font.SysFont("Corbel", 40)
     small_font = pygame.font.SysFont("Corbel", 28)
@@ -471,6 +490,7 @@ def game():
                             round_questions = picked
                             score = 0
                             question_number = 0
+                            answered_count = 0
                             user_answer = ""
                             results = []
                             end_sound_played = False
@@ -480,7 +500,7 @@ def game():
 
                 elif state == "playing":
                     if event.key == pygame.K_RETURN:
-                        answered_count+=1
+                        answered_count += 1
                         question_text, valid_answers = round_questions[question_number]
                         cleaned_answer = user_answer.strip()
                         is_correct = cleaned_answer.lower() in [
@@ -504,9 +524,19 @@ def game():
                     elif event.unicode and event.unicode.isprintable():
                         user_answer += event.unicode
 
+        # Beim Auswerten einer Antwort:
+        cleaned_answer = user_answer.strip()
+        norm_user = normalize_answer(cleaned_answer)
+        norm_valid = [normalize_answer(ans) for ans in valid_answers]
+        is_correct = norm_user in norm_valid
+
         total_questions = len(round_questions)
         won = total_questions > 0 and score == total_questions
         is_draw = total_questions > 0 and (not won) and (score == max(2, total_questions - 2))
+        won = (total_questions+1)//2
+        #Gewonnen bereits ab der Hälfte der Fragen
+        pass_score = (total_questions + 1) // 2
+        won = total_questions > 0 and score >= pass_score
 
         if state == "finished" and not end_sound_played:
             if won:
@@ -622,11 +652,11 @@ def game():
 
     pygame.mixer.stop()
     pygame.mixer.music.stop()
-    show_thanks_screen(screen, clock, thanks_img)
+    show_thanks_screen(screen, clock, thanks_img, gif_frames=thanks_frames)
 
     pygame.quit()
 
-    print("\n---Quiz Results ---")
+    print("\n--- Quiz Results ---")
     print(f"Topic: {selected_topic}")
     print(f"Final Score: {score}/{total_questions}")
     for idx, (q, ans, correct) in enumerate(results, start=1):

@@ -11,7 +11,6 @@ if SRC_DIR not in sys.path:
 from Maze.maze import play_mazerunner
 from black_jack.blackjack import play_blackjack, _find_asset, _show_result_image
 from art_pictures_and_more.art import Logo, start_bild, ascii_art_2
-from art_pictures_and_more.game_dixionary import games
 from tic_tac_toe.tictactoe_board import draw_grid
 from pong.ponggame import play_pong
 from quiz.quiz import game as play_quiz
@@ -72,6 +71,12 @@ def _load_zahlenraten():
         return fn
 
     return lambda: print("In zahlenraten.py fehlt die Funktion zahlenraten().")
+
+
+def _play_zahlenraten_with_score() -> None:
+    play_zahlenraten = _load_zahlenraten()
+    letzte_punkte = _run_game("Zahlenraten", play_zahlenraten)
+    print(f"Zuletzt erreichte Punkte im Mathe-Rätsel: {letzte_punkte}\n")
 
 
 THANKS_IMAGE_PATH = _find_asset(
@@ -150,82 +155,66 @@ def show_start_screen():
     print(start_bild)
 
 
+def _choose_from_list(title: str, items: list[tuple[str, object]]) -> object:
+    """Zeigt ein nummeriertes Untermenü an und gibt die gewählte Funktion oder 'BACK' zurück."""
+    while True:
+        print(f"\n--- {title} ---")
+        for idx, (label, _) in enumerate(items, start=1):
+            print(f"[{idx}] {label}")
+        print("[Z] Back to main menu")
+
+        choice = input("Select a game: ").strip().lower()
+        if choice == "z":
+            return "BACK"
+        if choice.isdigit():
+            num = int(choice)
+            if 1 <= num <= len(items):
+                return items[num - 1][1]
+        print("Invalid selection. Please enter a valid number or 'Z' to go back.")
+
+
 def main():
     show_start_screen()
 
+    color_games = [
+        ("Maze Runner", lambda: _run_game("Maze Runner", play_mazerunner)),
+        ("Guess the Number", lambda: _run_game("Guess the Number", guess_the_number)),
+        ("Pong", lambda: _run_game("Pong", play_pong)),
+        ("Quiz", lambda: _run_game("Quiz", play_quiz)),
+        ("Snake", lambda: _run_game("Snake", run_game)),
+        ("Sudoku", lambda: _run_game("Sudoku", play_sudoku)),
+        ("Jump and Run", lambda: _run_game("Jump and Run", jumpandrun)),
+        ("Sudoku Board", lambda: _run_game("Sudoku Board", draw)),
+    ]
+
+    bw_games = [
+        ("Blackjack", lambda: _run_game("Blackjack", play_blackjack)),
+        ("Rock Paper Scissors", lambda: _run_game("Rock Paper Scissors", rock_paper_scissors)),
+        ("Weihnachtskalender", lambda: _run_game("Weihnachtskalender", play_kalendar)),
+        ("Tic Tac Toe", lambda: _run_game("Tic Tac Toe", play_tictactoe)),
+        ("Zahlenraten", _play_zahlenraten_with_score),
+        ("Tic Tac Toe Board", lambda: _run_game("Tic Tac Toe Board", draw_grid)),
+    ]
+
     playgame = True
     while playgame:
-        choice_one = (
-            input(
-                'What do you want to play? "C: Color games", '
-                '"B: Black White games" or "Q: Quit": '
-            )
-            .strip()
-            .lower()
-        )
+        print("\n=== MAIN MENU ===")
+        print("[C] Color Games")
+        print("[B] Black & White Games")
+        print("[Q] Quit")
+
+        choice_one = input("Your choice (C / B / Q): ").strip().lower()
 
         if choice_one == "c":
-            color_choice = (
-                input(
-                    f'Which Color game will you play? {games["Color Games"]} (or "Z" to go back): '
-                )
-                .strip()
-                .lower()
-            )
-            if color_choice == "z":
-                continue
-            elif color_choice == "1":
-                _run_game("Maze Runner", play_mazerunner)
-            elif color_choice == "2":
-                _run_game("Guess the Number", guess_the_number)
-            elif color_choice == "3":
-                _run_game("Pong", play_pong)
-            elif color_choice == "4":
-                _run_game("Quiz", play_quiz)
-            elif color_choice == "5":
-                _run_game("Snake", run_game)
-            elif color_choice == "6":
-                _run_game("Sudoku", play_sudoku)
-            elif color_choice == "7":
-                _run_game("Jump and Run", jumpandrun)
-
-            elif color_choice == "8":
-                _run_game("Sudoku Board",draw)
-            else:
-                print("Invalid selection.")
+            action = _choose_from_list("Color Games", color_games)
+            if callable(action):
+                action()
 
         elif choice_one == "b":
-            old_choice = (
-                input(
-                    f'Which Black White Game will you play? {games["Black White Games"]} (or "Z" to go back): '
-                )
-                .strip()
-                .lower()
-            )
-            if old_choice == "z":
-                continue
-            elif old_choice == "1":
-                print("\n" * 10)
-                _run_game("Blackjack", play_blackjack)
-            elif old_choice == "2":
-                print("\n" * 10)
-                _run_game("Rock Paper Scissors", rock_paper_scissors)
-            elif old_choice == "3":
-                print("\n" * 10)
-                _run_game("Weihnachtskalender", play_kalendar)
-            elif old_choice == "4":
-                print("\n" * 10)
-                _run_game("Tic Tac Toe", play_tictactoe)
-            elif old_choice == "5":
-                print("\n" * 10)
-                play_zahlenraten = _load_zahlenraten()
-                letzte_punkte = _run_game("Zahlenraten", play_zahlenraten)
-                print(f"Zuletzt erreichte Punkte im Mathe-Rätsel: {letzte_punkte}\n")
-            elif old_choice == "6":
-                print("\n" * 10)
-                _run_game("Tic Tac Toe Board", draw_grid)
-            else:
-                print("Invalid selection.")
+            print("\n" * 10)
+            action = _choose_from_list("Black & White Games", bw_games)
+            if callable(action):
+                action()
 
         elif choice_one == "q":
             print("Thanks for playing!")
@@ -233,9 +222,7 @@ def main():
             playgame = False
 
         else:
-            print(
-                'Please enter "C" for Color Games, "B" for Black White Games or "Q" to Quit.'
-            )
+            print('Please enter "C" for Color Games, "B" for Black & White Games or "Q" to Quit.')
 
 
 if __name__ == "__main__":
