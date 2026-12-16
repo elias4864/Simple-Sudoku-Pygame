@@ -29,6 +29,7 @@ ZAHL_BEREICHE = {
     "/": {"min": 20, "basis_max": 40, "steigerung_pro_runde": 20},
     "**": {"min": 2, "basis_max": 10, "steigerung_pro_runde": 2},
     "%": {"min": 15, "basis_max": 120, "steigerung_pro_runde": 40},
+
 }
 
 
@@ -125,28 +126,71 @@ def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
     raise ValueError(f"Unbekannter Operator: {operator}")
 
 
+"""Berechne Lösung Methode mit  7 Operatoren 
+"""
+def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
+    if operator == "+":
+        return zahl1 + zahl2
+    if operator == "-":
+        return zahl1 - zahl2
+    if operator == "*":
+        return zahl1 * zahl2
+    if operator == "/":
+        if zahl2 == 0:
+            raise ZeroDivisionError("Division durch 0 ist nicht erlaubt.")
+        return zahl1 // zahl2
+    if operator == "//":
+        if zahl2 == 0:
+            raise ZeroDivisionError("Ganzzahlige Division durch 0 ist nicht erlaubt.")
+        return zahl1 // zahl2
+    if operator == "%":
+        if zahl2 == 0:
+            raise ZeroDivisionError("Modulo durch 0 ist nicht erlaubt.")
+        return zahl1 % zahl2
+    if operator == "**":
+        return zahl1 ** zahl2
+    raise ValueError(f"Unbekannter Operator: {operator}, bitte einen gültigen eingeben")
+
+
 def _erzeuge_aufgabe(runde: int, faktor: float, operatoren: list[str]) -> tuple[str, int]:
-    """Erzeugt entweder eine klassische Aufgabe oder eine anspruchsvolle Kettenaufgabe."""
+    """Erzeugt eine klassische Aufgabe oder eine anspruchsvolle Kettenaufgabe mit erweiterten Operatoren."""
+    schwere_ops = [op for op in operatoren if op in ("%", "//", "**")]
+
     if runde >= 2 and random.random() < 0.45:
         a = random.randint(int(12 * faktor), int(45 * faktor))
         b = random.randint(int(6 * faktor), int(25 * faktor))
         c = random.randint(2, int(8 + faktor * 2))
         d = random.randint(int(10 * faktor), int(80 * faktor))
-        variante = random.choice([1, 2, 3])
+        variante = random.choice([1, 2, 3, 4, 5])
         if variante == 1:
             frage = f"({a} + {b}) * {c} - {d}"
             loesung = (a + b) * c - d
         elif variante == 2:
             frage = f"{a} * {c} + {b} - {d}"
             loesung = a * c + b - d
-        else:
+        elif variante == 3:
             divisor = random.randint(2, 9)
             produkt = divisor * random.randint(8, int(25 * faktor))
             frage = f"{produkt} / {divisor} + {b} * {c}"
             loesung = (produkt // divisor) + b * c
+        elif variante == 4:
+            basis = random.randint(2, min(7, 3 + runde))
+            exponent = random.randint(2, 4)
+            mod_divisor = random.randint(5, 19)
+            frage = f"({basis} ** {exponent} + {a}) % {mod_divisor}"
+            loesung = ((basis ** exponent) + a) % mod_divisor
+        else:
+            dividend = random.randint(80, int(350 * faktor))
+            floor_div = random.randint(3, 12)
+            frage = f"{dividend} // {floor_div} + {b}"
+            loesung = (dividend // floor_div) + b
         return frage, loesung
 
-    operator = random.choice(operatoren)
+    if runde >= 1 and schwere_ops and random.random() < 0.55:
+        operator = random.choice(schwere_ops)
+    else:
+        operator = random.choice(operatoren)
+
     cfg = ZAHL_BEREICHE[operator]
     obergrenze = int((cfg["min"] + cfg["basis_max"] + runde * cfg["steigerung_pro_runde"]) * faktor)
     obergrenze = max(cfg["min"] + 5, obergrenze)
@@ -157,19 +201,56 @@ def _erzeuge_aufgabe(runde: int, faktor: float, operatoren: list[str]) -> tuple[
         zahl1 = loesung * zahl2
         return f"{zahl1} / {zahl2}", loesung
 
-    if operator == "**":
-        basis = random.randint(cfg["min"], min(25, max(cfg["min"] + 3, obergrenze)))
-        exponent = 2  # Immer "hoch zwei"
-        return f"{basis} ** {exponent}", _berechne_loesung(basis, exponent, "**")
+    if operator == "//":
+        zahl2 = random.randint(2, max(6, obergrenze // 6))
+        zahl1 = random.randint(max(zahl2 * 2, cfg["min"]), max(zahl2 * 4, obergrenze))
+        return f"{zahl1} // {zahl2}", _berechne_loesung(zahl1, zahl2, operator)
 
     if operator == "%":
-        zahl2 = random.randint(2, max(6, obergrenze // 4))
-        zahl1 = random.randint(max(cfg["min"], zahl2 + 3), obergrenze)
-        return f"{zahl1} % {zahl2}", _berechne_loesung(zahl1, zahl2, "%")
+        zahl2 = random.randint(3, max(12, obergrenze // 5))
+        zahl1 = random.randint(max(zahl2 + 5, cfg["min"]), max(zahl2 + 15, obergrenze))
+        return f"{zahl1} % {zahl2}", _berechne_loesung(zahl1, zahl2, operator)
+
+    if operator == "**":
+        basis = random.randint(cfg["min"], min(12, cfg["min"] + runde + 2))
+        exponent = random.randint(2, 4 if runde >= 2 else 3)
+        return f"{basis} ** {exponent}", _berechne_loesung(basis, exponent, operator)
 
     zahl1 = random.randint(cfg["min"], obergrenze)
     zahl2 = random.randint(cfg["min"], obergrenze)
     return f"{zahl1} {operator} {zahl2}", _berechne_loesung(zahl1, zahl2, operator)
+
+
+def _load_gif_frames(
+    image_path: Path, width: int, height: int
+) -> list[tuple[pygame.Surface, int]] | None:
+    if not image_path.exists():
+        print(f"Hinweis: GIF-Datei nicht gefunden unter {image_path}")
+        return None
+    try:
+        from PIL import Image, ImageSequence
+    except ImportError:
+        print("Hinweis: Pillow (PIL) nicht installiert – GIF-Frames können nicht geladen werden.")
+        return None
+
+    frames: list[tuple[pygame.Surface, int]] = []
+    try:
+        with Image.open(image_path) as pil_img:
+            for frame in ImageSequence.Iterator(pil_img):
+                duration = max(20, int(frame.info.get("duration", 80)))
+                rgba_frame = frame.convert("RGBA")
+                surface = pygame.image.frombuffer(
+                    rgba_frame.tobytes(), rgba_frame.size, "RGBA"
+                ).copy()
+                scaled = pygame.transform.smoothscale(surface, (width, height))
+                frames.append((scaled, duration))
+    except Exception as err:
+        print(f"Fehler beim Laden des GIFs {image_path}: {err}")
+        return None
+
+    if frames:
+        print(f"Erfolg: GIF geladen ({len(frames)} Frames) -> {image_path}")
+    return frames if frames else None
 
 
 def _load_win_image():
