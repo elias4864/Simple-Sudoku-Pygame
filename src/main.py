@@ -81,8 +81,8 @@ def _load_guess_the_number():
 play_guess_the_number = _load_guess_the_number()
 
 THANKS_IMAGE_PATH = _find_asset(
-    "Thanks.gif",
-    ("*thanks*.gif", "*thanks*.jpg", "*thanks*.png"),
+    "Thanking.gif",
+    ("*thanking*.gif", "*thanking*.jpg", "*thanking*.png"),
 )
 
 
