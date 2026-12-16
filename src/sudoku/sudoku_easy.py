@@ -271,3 +271,7 @@ while run:
 
 # Quit pygame window
 pygame.quit()
+
+
+if __name__ == "__main__":
+    draw()

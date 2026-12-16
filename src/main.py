@@ -163,23 +163,45 @@ def _choose_from_list(title: str, items: list[tuple[str, object]]) -> object:
             print(f"[{idx}] {label}")
         print("[Z] Back to main menu")
 
-        choice = input("Select a game: ").strip().lower()
+        choice = input(f"Select a game (1-{len(items)} or Z): ").strip().lower()
         if choice == "z":
             return "BACK"
         if choice.isdigit():
             num = int(choice)
             if 1 <= num <= len(items):
                 return items[num - 1][1]
-        print("Invalid selection. Please enter a valid number or 'Z' to go back.")
+        print(f"Invalid selection. Please enter a number from 1 to {len(items)} or 'Z' to go back.")
+
+
+GAMES = {
+    "Black White Games": [
+        "1. Black Jack",
+        "2. Rock, Paper and Scissors",
+        "3. Advent calendar",
+        "4. Tic Tac Toe",
+        "5. Matheaufgaben",
+        "6. Tic Tac Toe Board",
+    ],
+    "Color Games": [
+        "1. Maze Hunter (2 Players)",
+        "2. Guess the Number",
+        "3. Pong (2 Players)",
+        "4. Quiz",
+        "5. Snake",
+        "6. Sudoku",
+        "7. Jump and Run",
+        "8. Sudoku Board",
+    ],
+}
 
 
 def main():
     show_start_screen()
 
     color_games = [
-        ("Maze Runner", lambda: _run_game("Maze Runner", play_mazerunner)),
+        ("Maze Hunter (2 Players)", lambda: _run_game("Maze Runner", play_mazerunner)),
         ("Guess the Number", lambda: _run_game("Guess the Number", guess_the_number)),
-        ("Pong", lambda: _run_game("Pong", play_pong)),
+        ("Pong (2 Players)", lambda: _run_game("Pong", play_pong)),
         ("Quiz", lambda: _run_game("Quiz", play_quiz)),
         ("Snake", lambda: _run_game("Snake", run_game)),
         ("Sudoku", lambda: _run_game("Sudoku", play_sudoku)),
@@ -188,11 +210,11 @@ def main():
     ]
 
     bw_games = [
-        ("Blackjack", lambda: _run_game("Blackjack", play_blackjack)),
-        ("Rock Paper Scissors", lambda: _run_game("Rock Paper Scissors", rock_paper_scissors)),
-        ("Weihnachtskalender", lambda: _run_game("Weihnachtskalender", play_kalendar)),
+        ("Black Jack", lambda: _run_game("Blackjack", play_blackjack)),
+        ("Rock, Paper and Scissors", lambda: _run_game("Rock Paper Scissors", rock_paper_scissors)),
+        ("Advent calendar", lambda: _run_game("Weihnachtskalender", play_kalendar)),
         ("Tic Tac Toe", lambda: _run_game("Tic Tac Toe", play_tictactoe)),
-        ("Zahlenraten", _play_zahlenraten_with_score),
+        ("Matheaufgaben", _play_zahlenraten_with_score),
         ("Tic Tac Toe Board", lambda: _run_game("Tic Tac Toe Board", draw_grid)),
     ]
 
