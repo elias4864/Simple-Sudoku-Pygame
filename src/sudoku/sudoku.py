@@ -562,7 +562,7 @@ for n in range(1, 10):
 # Status-Label
 status_label = tk.Label(
     fenster,
-    text="Viel Spaß beim Lösen!",
+    text="Viel Spaß beim Lösen des SUdokus!",
     font=("Arial", 11, "bold")
 )
 status_label.pack(pady=(2, 4))

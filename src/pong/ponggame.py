@@ -717,7 +717,6 @@ def play_pong():
 
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Pong - 3 Geeks ")
-    pygame.display.set_caption(WELCOME_PATH,"Welcome")
 
     font20 = pygame.font.Font("freesansbold.ttf", 20)
     small_font = pygame.font.Font("freesansbold.ttf", 14)
@@ -1010,3 +1009,8 @@ def play_pong():
         pygame.display.flip()
 
     pygame.quit()
+
+
+
+if __name__ == "__main__":
+    play_pong()

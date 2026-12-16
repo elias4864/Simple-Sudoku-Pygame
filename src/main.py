@@ -11,12 +11,12 @@ if SRC_DIR not in sys.path:
 from Maze.maze import play_mazerunner
 from black_jack.blackjack import play_blackjack, _find_asset, _show_result_image
 from art_pictures_and_more.art import Logo, start_bild, ascii_art_2
-from tic_tac_toe.tictactoe_board import draw_grid
 from pong.ponggame import play_pong
 from quiz.quiz import game as play_quiz
 from rock_paper_sissirs.rockpapersissors import rock_paper_scissors
 from snake.snakegame import run_game
-from sudoku.sudoku_easy import draw
+from sudoku.sudoku_easy import play_sudoku_board
+from tic_tac_toe.tictactoe_board import play_board
 from spezial_jahreszeiten.weihnachtskalender import play_kalendar
 from jump_and_run.jumpandrun import jumpandrun
 from guess_the_number.guessnumber import guess_the_number
@@ -206,7 +206,7 @@ def main():
         ("Snake", lambda: _run_game("Snake", run_game)),
         ("Sudoku", lambda: _run_game("Sudoku", play_sudoku)),
         ("Jump and Run", lambda: _run_game("Jump and Run", jumpandrun)),
-        ("Sudoku Board", lambda: _run_game("Sudoku Board", draw)),
+        ("Sudoku Board", lambda: _run_game("Sudoku Board", play_sudoku_board)),
     ]
 
     bw_games = [
@@ -215,7 +215,7 @@ def main():
         ("Advent calendar", lambda: _run_game("Weihnachtskalender", play_kalendar)),
         ("Tic Tac Toe", lambda: _run_game("Tic Tac Toe", play_tictactoe)),
         ("Matheaufgaben", _play_zahlenraten_with_score),
-        ("Tic Tac Toe Board", lambda: _run_game("Tic Tac Toe Board", draw_grid)),
+        ("Tic Tac Toe Board", lambda: _run_game("Tic Tac Toe Board",play_board)),
     ]
 
     playgame = True
