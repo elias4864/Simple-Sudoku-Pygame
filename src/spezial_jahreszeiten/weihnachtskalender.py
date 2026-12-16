@@ -20,6 +20,7 @@ ABSCHLUSS_BILD_PFAD = ASSET_DIR / "images" / "Weihnachten.jpg"
 GLOCKEN_SOUND_PFAD = ASSET_DIR / "sounds" / "emand_edroff-victory-bell-success-fanfare-576275.mp3"
 TUEREN_VIDEO_ORDNER = ROOT_DIR / "videos"
 TUEREN_BILD_ORDNER = ROOT_DIR / "bilder"
+WEIHNACHTSBILD = ASSET_DIR / "images" / "Weihnachtskalender.webp"
 
 KALENDER_SOUNDS: list[Path] = sorted((ASSET_DIR / "sounds").glob("*.mp3"))
 
@@ -81,7 +82,7 @@ def erstelle_alle_24_bilder(
         )
         erstellte_dateien.append(datei_pfad)
 
-    print(f"✅ Fertig: {len(erstellte_dateien)} Bilder in '{ziel_ordner}' gespeichert.")
+    print(f" Fertig: {len(erstellte_dateien)} Bilder in '{ziel_ordner}' gespeichert.")
     return erstellte_dateien
 
 
@@ -282,13 +283,28 @@ def erstelle_abschluss_mp4(
 
 
 def abschlussbild(pfad: Path = ABSCHLUSS_BILD_PFAD, geoeffnet_anzahl: int = 0) -> Path:
-    """Erstellt und zeigt das weihnachtliche Abschlussbild."""
+    """Erstellt und speichert das weihnachtliche Abschlussbild."""
     pfad.parent.mkdir(parents=True, exist_ok=True)
     bild_array = _erstelle_hintergrundbild(800, 450, geoeffnet_anzahl)
     bild = Image.fromarray(bild_array, mode="RGB")
     bild.save(pfad)
     print(f"🖼️ Abschlussbild gespeichert unter: {pfad}")
     return pfad
+
+
+def zeige_weihnachtskalender_bild(pfad: Path = WEIHNACHTSBILD) -> bool:
+    """Öffnet das Weihnachtskalender-Bild, falls vorhanden."""
+    if not pfad.exists():
+        print(f"Hinweis: Kein Weihnachtskalender-Bild unter {pfad} gefunden.")
+        return False
+    try:
+        with Image.open(pfad) as img:
+            img.show()
+        print(f"🎄 Weihnachtskalender-Bild  wurde geöffnet: {pfad}")
+        return True
+    except Exception as err:
+        print(f"Fehler beim Öffnen von {pfad}: {err}")
+        return False
 
 
 def spiele_glockensound(tag: int | None = None) -> None:
@@ -381,6 +397,16 @@ def zeige_countdown(heute: date | None = None) -> str:
             return "🎄 Heute ist Heiligabend! Das 24. Türchen wartet auf dich!"
         return "✨ Frohe Feiertage! Alle 24 Advents-Türchen sind freigeschaltet."
     return "📅 Hinweis: Außerhalb des Dezembers – aktiviere 'test', um alle Türchen auszuprobieren."
+
+
+def zeig_countdown_stephanstag(heute: date | None = None) -> str:
+    """Zeigt die Anzahl Tage bis Stephanstag an."""
+    stepanstag = heute or date.today()
+    if stepanstag.month == 12 and stepanstag.day < 26:
+        rest = 26 - stepanstag.day
+        tag_word2 = "Tag" if rest == 1 else "Tage"
+        return f"Heute ist der {stepanstag.day}. Noch {rest} {tag_word2} bis zum Stephanstag!"
+    return ""
 
 
 def zeige_kalender_gitter(
@@ -486,19 +512,23 @@ def play_kalendar(
     pfad: Path = DATEI,
     fortschritt_pfad: Path = FORTSCHRITT_DATEI,
 ) -> None:
+    zeige_weihnachtskalender_bild()
     print(ASCII_SDCII)
     tueren = lade_tueren(pfad)
     geoeffnet = lade_fortschritt(pfad=fortschritt_pfad)
     testmodus = False
 
     print(zeige_countdown())
+    stephanstag_msg = zeig_countdown_stephanstag()
+    if stephanstag_msg:
+        print(stephanstag_msg)
 
     while True:
         zeige_kalender_gitter(geoeffnet, testmodus=testmodus)
         modus_hinweis = " [TESTMODUS AN]" if testmodus else ""
         auswahl = (
             input(
-                f"\nTürchen (1–24), 'test', 'video', 'bild', 'alle24' oder 'q' (Beenden){modus_hinweis}: "
+                f"\nTürchen (1–24), 'test', 'video', 'bild', 'alle24', 'kalenderbild' oder 'q' (Beenden){modus_hinweis}: "
             )
             .strip()
             .lower()
@@ -521,6 +551,10 @@ def play_kalendar(
 
         if auswahl == "bild":
             abschlussbild(geoeffnet_anzahl=len(geoeffnet))
+            continue
+
+        if auswahl == "kalenderbild":
+            zeige_weihnachtskalender_bild()
             continue
 
         if auswahl == "alle24":
