@@ -50,7 +50,7 @@ COURT_LINE_COLOR = (52, 74, 114)
 ACCENT_GLOW = (0, 180, 235)
 
 BASE_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = BASE_DIR.parent.parent  # C:\Users\elias\Sudoku
+PROJECT_ROOT = BASE_DIR.parent.parent
 
 
 def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
@@ -95,9 +95,14 @@ WELCOME_PATH = _find_asset(
     ("*welcome*.gif", "*welcome*.jpg", "*welcome*.jpeg", "*welcome*.png", "*start*.gif", "*start*.png"),
 )
 THANKS_GIF_PATH = _find_asset(
-    "Thanks.gif",
-    ("*thanks*.gif", "*thanks*.jpg", "*thanks*.png"),
+    "Thanking.gif",
+    ("*thanking*.gif", "*thanking*.jpg", "*thanking*.png"),
 )
+DRAW_IMAGE_PATH = _find_asset(
+    "Draw.gif",
+    ("*draw*.gif", "*draw*.jpg", "*draw*.png", "*tie*.gif", "*tie*.jpg", "*tie*.png"),
+)
+
 WIN_SOUND_PATH = _find_asset(
     "emand_edroff-victory-bell-success-fanfare-576275.mp3",
     ("*victory-bell*.mp3", "*victory*.mp3", "*win*.mp3"),
@@ -167,19 +172,14 @@ def _make_beep_sound(
 
 def _load_sound(path: Path, fallback_freq: float | None = None) -> pygame.mixer.Sound | None:
     if not _ensure_mixer():
-        print(f"Sound-Mixer inaktiv für: {path}")
         return None
-
     if not path.exists():
-        print(f"Sound-Datei nicht gefunden: {path} (PROJECT_ROOT={PROJECT_ROOT})")
         if fallback_freq is not None:
             return _make_beep_sound(freq_hz=fallback_freq)
         return None
-
     try:
         return pygame.mixer.Sound(str(path))
-    except pygame.error as exc:
-        print(f"Fehler beim Laden von {path}: {exc}")
+    except pygame.error:
         if fallback_freq is not None:
             return _make_beep_sound(freq_hz=fallback_freq)
         return None
@@ -192,15 +192,7 @@ def _load_welcome_sound(
     return _load_sound(sound_path, fallback_freq=fallback_freq)
 
 
-def _is_draw_tie(scores: list[int]) -> bool:
-    if not scores:
-        return False
-    top_score = max(scores)
-    return top_score > 0 and scores.count(top_score) >= 2
-
-
 def _evaluate_match_outcome(scores: list[int], target_score: int) -> tuple[str | None, bool]:
-    """Prüft das Spielende. Gibt (outcome_text, is_draw_end) zurück, sonst (None, False)."""
     if not scores or max(scores) < target_score:
         return None, False
 
@@ -304,7 +296,6 @@ class Striker:
                 )
 
     def compute_bot_direction(self, ball: "Ball") -> float:
-        """Starke KI für Bot-Schläger mit kleiner Deadzone."""
         striker_center_y = self.posy + self.height / 2.0
         diff_y = ball.posy - striker_center_y
         if abs(diff_y) < 3.0:
@@ -417,7 +408,6 @@ class Ball:
         )
 
     def step_motion(self, step_scale: float) -> int:
-        """Bewegt den Ball um einen Teilschritt und prüft Banden sowie Torlinien."""
         self.posx += self.speed * self.xFac * step_scale
         self.posy += self.speed * self.yFac * step_scale
 
@@ -491,7 +481,6 @@ class PowerUp:
         "magnet": ("M", MAGENTA),
         "slow": ("SL", GOLD),
         "fire": ("F", ORANGE),
-
     }
 
     def __init__(self, x: int, y: int, kind: str):
@@ -527,8 +516,17 @@ def _load_win_image():
         return None
 
 
+def _load_draw_image():
+    if not DRAW_IMAGE_PATH.exists():
+        return None
+    try:
+        img = pygame.image.load(str(DRAW_IMAGE_PATH)).convert_alpha()
+        return pygame.transform.scale(img, (400, 300))
+    except pygame.error:
+        return None
+
+
 def _load_animated_gif(gif_path: Path, size: tuple[int, int] = (520, 320)) -> list[tuple[pygame.Surface, int]]:
-    """Lädt alle Frames eines GIFs inklusive Dauer in ms. Fallback auf Einzelbild falls nötig."""
     if not gif_path.exists():
         return []
 
@@ -544,8 +542,8 @@ def _load_animated_gif(gif_path: Path, size: tuple[int, int] = (520, 320)) -> li
                     frames.append((_round_surface(surf, radius=16), max(20, dur_ms)))
             if frames:
                 return frames
-        except Exception as exc:
-            print(f"GIF konnte mit Pillow nicht geladen werden ({gif_path}): {exc}")
+        except Exception:
+            pass
 
     try:
         single = pygame.image.load(str(gif_path)).convert_alpha()
@@ -605,13 +603,6 @@ def _create_background_surface(width: int, height: int) -> pygame.Surface:
         _draw_radial_aura(surf, (45, arena_mid_y), 110, (0, 210, 90), 18)
         _draw_radial_aura(surf, (width - 45, arena_mid_y), 110, (0, 210, 90), 18)
 
-        rng = random.Random(42)
-        for _ in range(60):
-            sx = rng.randint(14, width - 14)
-            sy = rng.randint(PLAY_TOP + 8, PLAY_BOTTOM - 8)
-            dot_col = (72, 104, 152) if rng.random() > 0.35 else (44, 62, 96)
-            pygame.draw.circle(surf, dot_col, (sx, sy), 1 if rng.random() > 0.25 else 2)
-
     center_x = width // 2
     center_y = (PLAY_TOP + PLAY_BOTTOM) // 2
 
@@ -641,7 +632,7 @@ def _read_player_directions(
     geek1: Striker,
     geek2: Striker,
     geek3: Striker,
-    ball: Ball,
+    ball: "Ball",
 ) -> tuple[float, float, float]:
     if all_bots_enabled:
         d1 = geek1.compute_bot_direction(ball)
@@ -667,12 +658,12 @@ def play_pong():
 
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Pong - 3 Geeks")
-    print("Welcome to the Pong Game")
 
     font20 = pygame.font.Font("freesansbold.ttf", 20)
     small_font = pygame.font.Font("freesansbold.ttf", 14)
     background_surf = _create_background_surface(WIDTH, HEIGHT)
     win_image = _load_win_image()
+    draw_image = _load_draw_image()
     welcome_frames = _load_animated_gif(WELCOME_PATH, size=(520, 320))
     win_sound = _load_sound(WIN_SOUND_PATH, fallback_freq=660.0)
     welcome_sound = _load_welcome_sound(find_welcome_sound(), fallback_freq=587.33)
@@ -708,6 +699,7 @@ def play_pong():
     lastTouch: int | None = None
     winner_text: str | None = None
     win_sound_played = False
+    draw_sound_played = False
     is_draw = False
     is_draw_end = False
     welcome_sound_played = False
@@ -731,6 +723,8 @@ def play_pong():
                     geek3_bot_enabled = not geek3_bot_enabled
                 if event.key == pygame.K_b:
                     all_bots_enabled = not all_bots_enabled
+                if event.key == pygame.K_f and winner_text is None and not in_welcome:
+                    ball.activate_fireball()
                 if in_welcome and event.key in (pygame.K_SPACE, pygame.K_RETURN):
                     if welcome_sound is not None:
                         welcome_sound.stop()
@@ -746,6 +740,7 @@ def play_pong():
                     lastTouch = None
                     winner_text = None
                     win_sound_played = False
+                    draw_sound_played = False
                     is_draw = False
                     is_draw_end = False
                     powerup = None
@@ -849,89 +844,82 @@ def play_pong():
                     break
 
                 ball_rect = ball.getRect()
-                for idx, geek in enumerate(listOfGeeks, start=1):
-                    if geek.hit_cooldown_ms <= 0 and ball_rect.colliderect(geek.getRect()):
-                        ball.hit(geek)
+                for idx, g in enumerate(listOfGeeks, start=1):
+                    if g.hit_cooldown_ms == 0 and ball_rect.colliderect(g.getRect()):
                         lastTouch = idx
-                        ball_rect = ball.getRect()
+                        ball.hit(g)
+                        break
 
                 if powerup is not None and ball_rect.colliderect(powerup.rect):
-                    if powerup.kind == "fire":
+                    beneficiary_id = lastTouch if lastTouch in geeks_by_id else 1
+                    beneficiary = geeks_by_id[beneficiary_id]
+                    if powerup.kind in ("speed", "big", "magnet"):
+                        beneficiary.apply_buff(powerup.kind)
+                    elif powerup.kind == "slow":
+                        ball.speed = max(BASE_BALL_SPEED, ball.speed * 0.72)
+                    elif powerup.kind == "fire":
                         ball.activate_fireball()
-                    elif lastTouch in geeks_by_id:
-                        geeks_by_id[lastTouch].apply_buff(powerup.kind, duration_ms=BUFF_DURATION_MS)
                     powerup = None
+                    powerup_spawn_timer_ms = 0
 
-            if point:
-                if point == -1:
-                    geek1Score += 1
-                    if lastTouch == 3:
-                        geek3Score += 1
-                elif point == 1:
+            if point != 0:
+                if point == 1:
                     geek2Score += 1
-                    if lastTouch == 3:
-                        geek3Score += 1
+                elif point == -1:
+                    geek1Score += 1
 
-                now_draw = _is_draw_tie([geek1Score, geek2Score, geek3Score])
-                if now_draw and not is_draw:
-                    if draw_sound is not None:
-                        draw_sound.play()
-                is_draw = now_draw
-
+                winner_text, is_draw = _evaluate_match_outcome(
+                    [geek1Score, geek2Score, geek3Score], TARGET_SCORE
+                )
+                is_draw_end = is_draw
                 ball.reset()
-                lastTouch = None
-
-            outcome_text, is_draw_end = _evaluate_match_outcome(
-                [geek1Score, geek2Score, geek3Score], TARGET_SCORE
-            )
-            if outcome_text is not None:
-                winner_text = outcome_text
-
-            if winner_text is not None and not win_sound_played:
-                win_sound_played = True
-                if is_draw_end and draw_sound is not None:
-                    draw_sound.play()
-                elif not is_draw_end and win_sound is not None:
-                    win_sound.play()
 
             if powerup is not None:
                 powerup.display(screen, small_font)
-
-            geek1.display(screen)
-            geek2.display(screen)
-            geek3.display(screen)
             ball.display(screen)
-
-            bot_label = "ALL" if all_bots_enabled else ("G3" if geek3_bot_enabled else "OFF")
-            fire_badge = "  |  [FIRE BOOST]" if ball.fire_timer_ms > 0 else ""
-            draw_badge = "  |  [DRAW - GLEICHSTAND]" if is_draw else ""
-            info_txt = small_font.render(
-                f"Ball: {ball.speed:.1f}  |  [TAB] G3-Bot  |  [B] All-Bots: {bot_label}  |  [F] Fire{fire_badge}{draw_badge}",
-                True,
-                ORANGE if ball.fire_timer_ms > 0 else (YELLOW if is_draw else WHITE),
-            )
-            screen.blit(info_txt, (WIDTH // 2 - info_txt.get_width() // 2, HEIGHT - 24))
+            for g in listOfGeeks:
+                g.display(screen)
         else:
-            if win_image is not None and not is_draw_end:
-                img_rect = win_image.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 20))
-                screen.blit(win_image, img_rect)
+            if is_draw_end:
+                if not draw_sound_played and draw_sound is not None:
+                    draw_sound_played = True
+                    draw_sound.set_volume(1.0)
+                    draw_sound.play()
 
-            label = font20.render(winner_text + " - R zum Neustart", True, YELLOW if is_draw_end else WHITE)
-            label_rect = label.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 160))
-            screen.blit(label, label_rect)
+                keys = pygame.key.get_pressed()
+                d1, d2, d3 = _read_player_directions(
+                    keys, geek3_bot_enabled, all_bots_enabled, geek1, geek2, geek3, ball
+                )
+                for g in listOfGeeks:
+                    g.tick_timers(dt_ms)
+                geek1.update(d1, frame_scale)
+                geek2.update(d2, frame_scale)
+                geek3.update(d3, frame_scale)
+            else:
+                if not win_sound_played and win_sound is not None:
+                    win_sound_played = True
+                    win_sound.set_volume(1.0)
+                    win_sound.play()
 
-        g1_prefix = "Bot_1 : " if all_bots_enabled else "Geek_1 : "
-        g3_prefix = "Bot_3 : " if (geek3_bot_enabled or all_bots_enabled) else "Geek_3 : "
-        g2_prefix = "Bot_2 : " if all_bots_enabled else "Geek_2 : "
+            for g in listOfGeeks:
+                g.display(screen)
 
-        geek1.displayScore(screen, font20, g1_prefix, geek1Score, 190, 22, WHITE)
-        geek3.displayScore(screen, font20, g3_prefix, geek3Score, WIDTH // 2, 22, CYAN)
-        geek2.displayScore(screen, font20, g2_prefix, geek2Score, WIDTH - 190, 22, WHITE)
+            end_img = draw_image if is_draw_end else win_image
+            if end_img is not None:
+                img_rect = end_img.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 20))
+                screen.blit(end_img, img_rect)
 
-        pygame.display.update()
+            banner_surf = font20.render(winner_text, True, YELLOW if is_draw_end else GREEN)
+            screen.blit(banner_surf, banner_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 150)))
+
+            restart_surf = small_font.render("[R] Neustart  |  [ESC] Beenden", True, WHITE)
+            screen.blit(restart_surf, restart_surf.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 180)))
+
+        if not in_welcome:
+            geek1.displayScore(screen, font20, "Geek 1: ", geek1Score, WIDTH // 6, 22, GREEN)
+            geek3.displayScore(screen, font20, "Geek 3: ", geek3Score, WIDTH // 2, 22, CYAN)
+            geek2.displayScore(screen, font20, "Geek 2: ", geek2Score, (WIDTH * 5) // 6, 22, GREEN)
+
+        pygame.display.flip()
 
     pygame.quit()
-
-
-if __name__ == "__main__":
-    play_pong()
