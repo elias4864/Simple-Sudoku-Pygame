@@ -82,7 +82,7 @@ def erstelle_alle_24_bilder(
         )
         erstellte_dateien.append(datei_pfad)
 
-    print(f" Fertig: {len(erstellte_dateien)} Bilder in '{ziel_ordner}' gespeichert.")
+    print(f"✅ Fertig: {len(erstellte_dateien)} Bilder in '{ziel_ordner}' gespeichert.")
     return erstellte_dateien
 
 
@@ -300,7 +300,7 @@ def zeige_weihnachtskalender_bild(pfad: Path = WEIHNACHTSBILD) -> bool:
     try:
         with Image.open(pfad) as img:
             img.show()
-        print(f"🎄 Weihnachtskalender-Bild  wurde geöffnet: {pfad}")
+        print(f"🎄 Weihnachtskalender-Bild wurde geöffnet: {pfad}")
         return True
     except Exception as err:
         print(f"Fehler beim Öffnen von {pfad}: {err}")
@@ -400,13 +400,40 @@ def zeige_countdown(heute: date | None = None) -> str:
 
 
 def zeig_countdown_stephanstag(heute: date | None = None) -> str:
-    """Zeigt die Anzahl Tage bis Stephanstag an."""
-    stepanstag = heute or date.today()
-    if stepanstag.month == 12 and stepanstag.day < 26:
-        rest = 26 - stepanstag.day
-        tag_word2 = "Tag" if rest == 1 else "Tage"
-        return f"Heute ist der {stepanstag.day}. Noch {rest} {tag_word2} bis zum Stephanstag!"
+    """Zeigt die Anzahl Tage bis Stephanstag (26. Dezember) an."""
+    stichtag = heute or date.today()
+    if stichtag.month == 12 and stichtag.day < 26:
+        rest = 26 - stichtag.day
+        tag_wort = "Tag" if rest == 1 else "Tage"
+        return f"🎁 Heute ist der {stichtag.day}. Dezember – noch {rest} {tag_wort} bis zum Stephanstag!"
     return ""
+
+
+def zeig_countdown_nikolaus(heute: date | None = None) -> str:
+    """Zeigt den Status oder Countdown zum Nikolaustag (6. Dezember) an."""
+    stichtag = heute or date.today()
+    if stichtag.month == 12:
+        if stichtag.day < 6:
+            rest = 6 - stichtag.day
+            tag_wort = "Tag" if rest == 1 else "Tage"
+            return f"🎅 Noch {rest} {tag_wort} bis zum Nikolaustag (6. Dezember)!"
+        if stichtag.day == 6:
+            return "🎅 Heute ist Nikolaustag! Stiefel nicht vergessen!"
+        return "🎅 Der Nikolaustag (6. Dezember) liegt in diesem Jahr schon hinter uns."
+    return ""
+
+
+def zeige_status_uebersicht(geoeffnet: list[int], erlaubter_tag: int) -> None:
+    """Zeigt eine kompakte Fortschritts- und Dateiübersicht."""
+    verfuegbare_offene = [t for t in range(1, erlaubter_tag + 1) if t not in geoeffnet]
+    bilder_da = len(list(TUEREN_BILD_ORDNER.glob("tuerchen_*.png"))) if TUEREN_BILD_ORDNER.exists() else 0
+    videos_da = len(list(TUEREN_VIDEO_ORDNER.glob("tuerchen_*.mp4"))) if TUEREN_VIDEO_ORDNER.exists() else 0
+
+    print("\n📊 Kalender-Status:")
+    print(f"  - Geöffnete Türchen: {len(geoeffnet)} / 24")
+    print(f"  - Aktuell freigeschaltet bis Tag: {erlaubter_tag}")
+    print(f"  - Noch nicht geöffnete freigeschaltete Türchen: {verfuegbare_offene or 'Keine'}")
+    print(f"  - Generierte Türchen-Bilder: {bilder_da} | Videos: {videos_da}")
 
 
 def zeige_kalender_gitter(
@@ -420,7 +447,7 @@ def zeige_kalender_gitter(
     heute_tag = stichtag.day if stichtag.month == 12 else 0
 
     print("\n+------------------------------------------------------+")
-    print("|              ADVENTSKALENDER 1 - 24 Türchen                  |")
+    print("|              ADVENTSKALENDER 1 - 24 Türchen          |")
     print("+------------------------------------------------------+")
 
     for reihe in range(4):
@@ -439,7 +466,7 @@ def zeige_kalender_gitter(
         print("| " + " ".join(zeile_teile) + " |")
 
     print("+------------------------------------------------------+")
-    print(f"  ✔ Geöffnet ({len(geoeffnet)}/24)  |  ★ Heute  |  ○ Offen  |  🔒 Gesperrt")
+    print("  ✔ Geöffnet ({}/24)  |  ★ Heute  |  ○ Offen  |  🔒 Gesperrt".format(len(geoeffnet)))
 
 
 def oeffne_tuerchen(
@@ -519,16 +546,17 @@ def play_kalendar(
     testmodus = False
 
     print(zeige_countdown())
-    stephanstag_msg = zeig_countdown_stephanstag()
-    if stephanstag_msg:
-        print(stephanstag_msg)
+    for msg in (zeig_countdown_nikolaus(), zeig_countdown_stephanstag()):
+        if msg:
+            print(msg)
 
     while True:
         zeige_kalender_gitter(geoeffnet, testmodus=testmodus)
         modus_hinweis = " [TESTMODUS AN]" if testmodus else ""
         auswahl = (
             input(
-                f"\nTürchen (1–24), 'test', 'video', 'bild', 'alle24', 'kalenderbild' oder 'q' (Beenden){modus_hinweis}: "
+                f"\nTürchen (1–24), 'zufall', 'status', 'test', 'video', 'bild', "
+                f"'alle24', 'kalenderbild', 'reset' oder 'q'{modus_hinweis}: "
             )
             .strip()
             .lower()
@@ -542,6 +570,33 @@ def play_kalendar(
             testmodus = not testmodus
             status = "aktiviert" if testmodus else "deaktiviert"
             print(f"Testmodus {status}.")
+            continue
+
+        if auswahl == "status":
+            zeige_status_uebersicht(geoeffnet, get_erlaubter_tag(testmodus=testmodus))
+            continue
+
+        if auswahl == "zufall":
+            erlaubter = get_erlaubter_tag(testmodus=testmodus)
+            if erlaubter <= 0:
+                print("Aktuell ist kein Türchen freigeschaltet (aktiviere 'test').")
+                continue
+            kandidaten = [t for t in range(1, erlaubter + 1) if t not in geoeffnet]
+            pool = kandidaten if kandidaten else list(range(1, erlaubter + 1))
+            gewaehlt = random.choice(pool)
+            oeffne_tuerchen(
+                gewaehlt,
+                tueren,
+                geoeffnet,
+                testmodus=testmodus,
+                fortschritt_pfad=fortschritt_pfad,
+            )
+            continue
+
+        if auswahl == "reset":
+            geoeffnet.clear()
+            speichere_fortschritt(geoeffnet, pfad=fortschritt_pfad)
+            print("🔄 Fortschritt für das aktuelle Jahr wurde zurückgesetzt.")
             continue
 
         if auswahl == "video":

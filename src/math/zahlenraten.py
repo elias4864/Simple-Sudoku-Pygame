@@ -1,5 +1,6 @@
 from pathlib import Path
 import random
+import threading
 import time
 
 try:
@@ -27,9 +28,9 @@ ZAHL_BEREICHE = {
     "-": {"min": 25, "basis_max": 250, "steigerung_pro_runde": 120},
     "*": {"min": 12, "basis_max": 35, "steigerung_pro_runde": 10},
     "/": {"min": 20, "basis_max": 40, "steigerung_pro_runde": 20},
+    "//": {"min": 25, "basis_max": 180, "steigerung_pro_runde": 60},
     "**": {"min": 2, "basis_max": 10, "steigerung_pro_runde": 2},
     "%": {"min": 15, "basis_max": 120, "steigerung_pro_runde": 40},
-
 }
 
 
@@ -75,8 +76,8 @@ WELCOME_PATH = _find_asset(
     ("*welcome*.gif", "*welcome*.jpg", "*welcome*.jpeg", "*welcome*.png", "*start*.gif", "*start*.png"),
 )
 THANKS_GIF_PATH = _find_asset(
-    "Thanks.gif",
-    ("*thanks*.gif", "*thanks*.jpg", "*thanks*.png"),
+    "Thanking.gif",
+    ("*thanking*.gif", "*thanking*.jpg", "*thanking*.png"),
 )
 WELCOME_SOUND_PATH = _find_asset(
     "welcome.mp3",
@@ -107,28 +108,7 @@ def _round_surface(surface, radius: int = 16):
 
 
 def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
-    if operator == "+":
-        return zahl1 + zahl2
-    if operator == "-":
-        return zahl1 - zahl2
-    if operator == "*":
-        return zahl1 * zahl2
-    if operator == "/":
-        if zahl2 == 0:
-            raise ZeroDivisionError("Division durch Null ist nicht erlaubt.")
-        return zahl1 // zahl2
-    if operator == "**":
-        return zahl1**zahl2
-    if operator == "%":
-        if zahl2 == 0:
-            raise ZeroDivisionError("Modulo durch Null ist nicht erlaubt.")
-        return zahl1 % zahl2
-    raise ValueError(f"Unbekannter Operator: {operator}")
-
-
-"""Berechne Lösung Methode mit  7 Operatoren 
-"""
-def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
+    """Berechnet das Ergebnis für die unterstützten Operatoren."""
     if operator == "+":
         return zahl1 + zahl2
     if operator == "-":
@@ -153,38 +133,50 @@ def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
 
 
 def _erzeuge_aufgabe(runde: int, faktor: float, operatoren: list[str]) -> tuple[str, int]:
-    """Erzeugt eine klassische Aufgabe oder eine anspruchsvolle Kettenaufgabe mit erweiterten Operatoren."""
+    """Erzeugt eine klassische Aufgabe oder eine anspruchsvolle Kettenaufgabe mit lösbarer positiver Antwort."""
     schwere_ops = [op for op in operatoren if op in ("%", "//", "**")]
 
     if runde >= 2 and random.random() < 0.45:
-        a = random.randint(int(12 * faktor), int(45 * faktor))
-        b = random.randint(int(6 * faktor), int(25 * faktor))
-        c = random.randint(2, int(8 + faktor * 2))
-        d = random.randint(int(10 * faktor), int(80 * faktor))
+        a = random.randint(max(2, int(12 * faktor)), max(15, int(45 * faktor)))
+        b = random.randint(max(2, int(6 * faktor)), max(10, int(25 * faktor)))
+        c = random.randint(2, max(3, int(8 + faktor * 2)))
         variante = random.choice([1, 2, 3, 4, 5])
+
         if variante == 1:
+            summe_mal_c = (a + b) * c
+            d = random.randint(1, max(1, summe_mal_c - 1))
             frage = f"({a} + {b}) * {c} - {d}"
-            loesung = (a + b) * c - d
+            loesung = summe_mal_c - d
         elif variante == 2:
+            produkt_plus_b = a * c + b
+            d = random.randint(1, max(1, produkt_plus_b - 1))
             frage = f"{a} * {c} + {b} - {d}"
-            loesung = a * c + b - d
+            loesung = produkt_plus_b - d
         elif variante == 3:
             divisor = random.randint(2, 9)
-            produkt = divisor * random.randint(8, int(25 * faktor))
+            quotient = random.randint(8, max(10, int(25 * faktor)))
+            produkt = divisor * quotient
             frage = f"{produkt} / {divisor} + {b} * {c}"
-            loesung = (produkt // divisor) + b * c
+            loesung = quotient + b * c
         elif variante == 4:
             basis = random.randint(2, min(7, 3 + runde))
             exponent = random.randint(2, 4)
             mod_divisor = random.randint(5, 19)
-            frage = f"({basis} ** {exponent} + {a}) % {mod_divisor}"
-            loesung = ((basis ** exponent) + a) % mod_divisor
+            basis_wert = basis ** exponent
+            a_angepasst = a
+            if ((basis_wert + a_angepasst) % mod_divisor) == 0:
+                a_angepasst += 1
+            frage = f"({basis} ** {exponent} + {a_angepasst}) % {mod_divisor}"
+            loesung = (basis_wert + a_angepasst) % mod_divisor
         else:
-            dividend = random.randint(80, int(350 * faktor))
             floor_div = random.randint(3, 12)
+            quotient = random.randint(8, max(12, int(50 * faktor)))
+            rest = random.randint(0, floor_div - 1)
+            dividend = quotient * floor_div + rest
             frage = f"{dividend} // {floor_div} + {b}"
-            loesung = (dividend // floor_div) + b
-        return frage, loesung
+            loesung = quotient + b
+
+        return frage, max(1, loesung)
 
     if runde >= 1 and schwere_ops and random.random() < 0.55:
         operator = random.choice(schwere_ops)
@@ -203,54 +195,31 @@ def _erzeuge_aufgabe(runde: int, faktor: float, operatoren: list[str]) -> tuple[
 
     if operator == "//":
         zahl2 = random.randint(2, max(6, obergrenze // 6))
-        zahl1 = random.randint(max(zahl2 * 2, cfg["min"]), max(zahl2 * 4, obergrenze))
-        return f"{zahl1} // {zahl2}", _berechne_loesung(zahl1, zahl2, operator)
+        quotient = random.randint(1, max(4, obergrenze // max(2, zahl2)))
+        rest = random.randint(0, zahl2 - 1)
+        zahl1 = quotient * zahl2 + rest
+        return f"{zahl1} // {zahl2}", max(1, quotient)
 
     if operator == "%":
         zahl2 = random.randint(3, max(12, obergrenze // 5))
-        zahl1 = random.randint(max(zahl2 + 5, cfg["min"]), max(zahl2 + 15, obergrenze))
-        return f"{zahl1} % {zahl2}", _berechne_loesung(zahl1, zahl2, operator)
+        rest = random.randint(1, zahl2 - 1)
+        vielfaches = random.randint(1, max(3, obergrenze // max(3, zahl2)))
+        zahl1 = vielfaches * zahl2 + rest
+        return f"{zahl1} % {zahl2}", rest
 
     if operator == "**":
         basis = random.randint(cfg["min"], min(12, cfg["min"] + runde + 2))
         exponent = random.randint(2, 4 if runde >= 2 else 3)
         return f"{basis} ** {exponent}", _berechne_loesung(basis, exponent, operator)
 
+    if operator == "-":
+        zahl1 = random.randint(cfg["min"] + 5, max(cfg["min"] + 10, obergrenze))
+        zahl2 = random.randint(cfg["min"], max(cfg["min"] + 1, zahl1 - 1))
+        return f"{zahl1} - {zahl2}", zahl1 - zahl2
+
     zahl1 = random.randint(cfg["min"], obergrenze)
     zahl2 = random.randint(cfg["min"], obergrenze)
     return f"{zahl1} {operator} {zahl2}", _berechne_loesung(zahl1, zahl2, operator)
-
-
-def _load_gif_frames(
-    image_path: Path, width: int, height: int
-) -> list[tuple[pygame.Surface, int]] | None:
-    if not image_path.exists():
-        print(f"Hinweis: GIF-Datei nicht gefunden unter {image_path}")
-        return None
-    try:
-        from PIL import Image, ImageSequence
-    except ImportError:
-        print("Hinweis: Pillow (PIL) nicht installiert – GIF-Frames können nicht geladen werden.")
-        return None
-
-    frames: list[tuple[pygame.Surface, int]] = []
-    try:
-        with Image.open(image_path) as pil_img:
-            for frame in ImageSequence.Iterator(pil_img):
-                duration = max(20, int(frame.info.get("duration", 80)))
-                rgba_frame = frame.convert("RGBA")
-                surface = pygame.image.frombuffer(
-                    rgba_frame.tobytes(), rgba_frame.size, "RGBA"
-                ).copy()
-                scaled = pygame.transform.smoothscale(surface, (width, height))
-                frames.append((scaled, duration))
-    except Exception as err:
-        print(f"Fehler beim Laden des GIFs {image_path}: {err}")
-        return None
-
-    if frames:
-        print(f"Erfolg: GIF geladen ({len(frames)} Frames) -> {image_path}")
-    return frames if frames else None
 
 
 def _load_win_image():
@@ -372,12 +341,13 @@ def show_welcome_animation(
     fps: int = 60,
 ) -> None:
     """Zeigt das Welcome-GIF über ein pygame.time.Clock-gesteuertes Fenster an."""
-    play_welcome_sound(wait_sec=0.0)
-
     if pygame is None:
         return
 
     pygame.init()
+    _ensure_mixer()
+    play_welcome_sound(wait_sec=0.0)
+
     screen = pygame.display.set_mode(size)
     pygame.display.set_caption("Willkommen beim Mathe-Rätsel")
     frames = _load_animated_gif(WELCOME_PATH, size=size)
@@ -416,61 +386,113 @@ def show_welcome_animation(
     pygame.display.quit()
 
 
+def _eingabe_mit_zeitlimit(prompt: str, limit_sek: float) -> tuple[str | None, float]:
+    """Liest eine Konsoleneingabe mit aktivem Zeitlimit und gibt (eingabe, dauer_sek) zurück."""
+    ergebnis: list[str] = []
+    start = time.perf_counter()
+
+    def _lese():
+        try:
+            ergebnis.append(input(prompt).strip())
+        except EOFError:
+            pass
+
+    thread = threading.Thread(target=_lese, daemon=True)
+    thread.start()
+    thread.join(timeout=limit_sek)
+    dauer = time.perf_counter() - start
+
+    if thread.is_alive() or not ergebnis:
+        return None, dauer
+    return ergebnis[0], dauer
+
+
 def zahlenraten(punkte: int = 0, zeitlimit_sek: float = ZEITLIMIT_SEK) -> int:
     print("Willkommen beim offiziellen Mathe-Rätsel (Schwierigkeitsstufe: Schwer)!\n")
     show_welcome_animation()
 
     gesamtstart = time.perf_counter()
     operatoren = list(ZAHL_BEREICHE.keys())
-    faktor = 3
+    faktor = 1.2
+    antwortzeiten: list[float] = []
+    start_punkte = punkte
 
     for i in range(RUNDEN):
         frage, loesung = _erzeuge_aufgabe(i, faktor, operatoren)
         limit_fuer_runde = max(6.0, zeitlimit_sek - i * 1.0)
+        prompt = f"Aufgabe {i + 1}/{RUNDEN} (Limit: {limit_fuer_runde:.0f}s): Was ist {frage}? "
 
-        aufgaben_start = time.perf_counter()
         while True:
-            eingabe = input(
-                f"Aufgabe {i + 1}/{RUNDEN} (Limit: {limit_fuer_runde:.0f}s): Was ist {frage}? "
-            ).strip()
+            eingabe, aufgaben_sek = _eingabe_mit_zeitlimit(prompt, limit_fuer_runde)
+            if eingabe is None:
+                print(
+                    f"\nZeit abgelaufen! ({aufgaben_sek:.1f} s > {limit_fuer_runde:.0f} s) – "
+                    f"Richtige Antwort war: {loesung}\n"
+                )
+                faktor = max(0.85, faktor - 0.1)
+                antwortzeiten.append(aufgaben_sek)
+                break
+
             try:
                 antwort = int(eingabe)
             except ValueError:
-                print("Bitte eine gültige Ganzzahl eingeben.")
+                restzeit = max(0.0, limit_fuer_runde - aufgaben_sek)
+                if restzeit <= 0.2:
+                    print(f"Zeit abgelaufen! Richtige Antwort war: {loesung}\n")
+                    faktor = max(0.85, faktor - 0.1)
+                    antwortzeiten.append(aufgaben_sek)
+                    break
+                print(f"Bitte eine gültige Ganzzahl eingeben (noch {restzeit:.1f}s).")
+                prompt = f"Erneut eingeben ({restzeit:.1f}s übrig): Was ist {frage}? "
                 continue
 
             if antwort <= 0:
-                print("Bitte gib eine positive Zahl größer als 0 ein.")
+                restzeit = max(0.0, limit_fuer_runde - aufgaben_sek)
+                if restzeit <= 0.2:
+                    print(f"Zeit abgelaufen! Richtige Antwort war: {loesung}\n")
+                    faktor = max(0.85, faktor - 0.1)
+                    antwortzeiten.append(aufgaben_sek)
+                    break
+                print(f"Bitte gib eine positive Zahl größer als 0 ein (noch {restzeit:.1f}s).")
+                prompt = f" Bitte eine Positive Zahl eingeben ({restzeit:.1f}s übrig): Was ist {frage}? "
                 continue
 
+            antwortzeiten.append(aufgaben_sek)
+            zu_langsam = aufgaben_sek > limit_fuer_runde
+            zuschnell = aufgaben_sek <limit_fuer_runde
+
+            if antwort == loesung and not zu_langsam:
+                print(f"Richtig & rechtzeitig! ({aufgaben_sek:.1f} s)\n")
+                punkte += 1
+                faktor = min(2.2, faktor + (0.2 if aufgaben_sek < limit_fuer_runde * 0.6 else 0.1))
+            elif antwort == loesung and zu_langsam:
+                print(
+                    f"Richtig gerechnet, aber zu langsam ({aufgaben_sek:.1f} s > {limit_fuer_runde:.0f} s) – 0 Punkte!\n"
+                )
+                faktor = max(0.85, faktor - 0.05)
+            elif antwort == loesung and zuschnell:
+                print(f"Richtig gerechnet, zu schnell({aufgaben_sek:.1f} s > {limit_fuer_runde:.0f} s)\n")
+            else:
+                print(f"Falsch! Richtige Antwort: {loesung} ({aufgaben_sek:.1f} s)\n")
+                faktor = max(0.85, faktor - 0.15)
             break
 
-        aufgaben_sek = time.perf_counter() - aufgaben_start
-        zu_langsam = aufgaben_sek > limit_fuer_runde
-
-        if antwort == loesung and not zu_langsam:
-            print(f"Richtig & rechtzeitig! ({aufgaben_sek:.1f} s)\n")
-            punkte += 1
-            faktor = min(2.2, faktor + (0.2 if aufgaben_sek < limit_fuer_runde * 0.6 else 0.1))
-        elif antwort == loesung and zu_langsam:
-            print(
-                f"Richtig gerechnet, aber zu langsam ({aufgaben_sek:.1f} s > {limit_fuer_runde:.0f} s) – 0 Punkte!\n"
-            )
-            faktor = max(0.85, faktor - 0.05)
-        else:
-            print(f"Falsch! Richtige Antwort: {loesung} ({aufgaben_sek:.1f} s)\n")
-            faktor = max(0.85, faktor - 0.15)
-
     gesamtzeit_sek = time.perf_counter() - gesamtstart
+    schnitt_sek = sum(antwortzeiten) / len(antwortzeiten) if antwortzeiten else 0.0
+    erzielte_punkte = punkte - start_punkte
+
     print(
-        f"Fertig! Du hast {punkte} von {RUNDEN} Punkten in {gesamtzeit_sek:.1f} Sekunden erreicht."
+        f"Fertig! Du hast {punkte} Punkte ({erzielte_punkte} in dieser Runde) bei {RUNDEN} Aufgaben "
+        f"in {gesamtzeit_sek:.1f} Sekunden erreicht (Ø {schnitt_sek:.1f} s/Aufgabe, Endfaktor: {faktor:.2f})."
     )
+
     if punkte >= RUNDEN:
         play_win_sound()
     elif punkte == 0:
         play_gameover_sound()
-    else:
+    elif punkte == 5:
         play_draw_sound()
+
     return punkte
 
 
