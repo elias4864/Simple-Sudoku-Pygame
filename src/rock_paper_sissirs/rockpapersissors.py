@@ -233,7 +233,7 @@ def _print_match_result(
             _play_sound(GAMEOVER_SOUND_PATH)
     else:
         print(_colorize("Overall match is a tie!", "warn", theme))
-    print("Thanks for playing Rock, Paper, Scissors, Well, Feather!")
+    print("Thanks for playing Rock, Paper, Scissors,  Sword, Well, Feather!")
 
 
 def _choose_difficulty(theme: dict[str, str]) -> dict:
@@ -302,7 +302,7 @@ def _apply_jam_if_triggered(
 
 
 def rock_paper_scissors() -> None:
-    valid_choices = ("rock", "paper", "scissors", "well", "feather")
+    valid_choices = ("rock", "paper", "scissors", "well", "feather","sword")
     all_choices = (*valid_choices, "word")
     beats = {
         "rock": {"scissors", "feather"},
@@ -311,6 +311,7 @@ def rock_paper_scissors() -> None:
         "well": {"rock", "scissors"},
         "feather": {"paper", "well"},
         "word": set(valid_choices),
+        "sword":{"rock","scissors","feather"},
     }
 
     theme = _choose_color_theme()
@@ -322,7 +323,7 @@ def rock_paper_scissors() -> None:
 
     print(
         _colorize(
-            f"\n[{_current_clock()}] Welcome to {diff['label']} Rock, Paper, Scissors, Well, Feather! "
+            f"\n[{_current_clock()}] Welcome to {diff['label']} Rock, Paper, Scissors, Well,Sword Feather! "
             f"(First to {WIN_SCORE})",
             "title",
             theme,
@@ -332,7 +333,7 @@ def rock_paper_scissors() -> None:
     while True:
         round_start = time.monotonic()
         raw_input = (
-            input(f"\n[{_current_clock()}] rock, paper, scissors, well, feather or quit: ")
+            input(f"\n[{_current_clock()}] rock, paper, scissors, well, Sword, feather or quit: ")
             .strip()
             .lower()
         )
@@ -351,7 +352,7 @@ def rock_paper_scissors() -> None:
         if raw_input not in all_choices:
             print(
                 _colorize(
-                    "Invalid choice. Choose rock, paper, scissors, well, feather or quit.",
+                    "Invalid choice. Choose rock, paper, scissors, Sword, well, feather or quit.",
                     "loss",
                     theme,
                 )
