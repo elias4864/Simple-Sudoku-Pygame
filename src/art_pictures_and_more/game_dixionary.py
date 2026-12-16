@@ -4,7 +4,8 @@ games = {
         "2.Rock, Paper and Scissors",
         "3.Advent calendar",
         "4. Tic Tac Toe",
-        "5. Matheaufgaben"
+        "5. Matheaufgaben",
+        "6.Tic Tac Toe  Board",
 
     },
 
@@ -15,7 +16,8 @@ games = {
         "4.Quiz",
         "5.Snake",
         "6.Sudoku",
-        "7. Jump and Run"
+        "7. Jump and Run",
+        "8. Sudoku Board",
 
          }
 }
