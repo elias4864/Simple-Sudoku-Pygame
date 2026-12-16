@@ -4,6 +4,7 @@ import time
 
 import pygame
 
+
 MODULE_DIR = Path(__file__).resolve().parent
 BASE_DIR = MODULE_DIR
 PROJECT_ROOT = BASE_DIR.parent.parent
@@ -15,6 +16,14 @@ RUNDEN = 10
 ZEITLIMIT_SEK = 30
 
 # Obergrenzen und Steigerung pro Runde für schwierigere Zufallszahlen
+ZAHL_BEREICHE: dict[str, tuple[int, int]] = {
+    "+": (10, 99),
+    "-": (10, 99),
+    "*": (3, 15),
+    "//": (10, 120),
+    "%": (10, 99),
+    "**": (2, 7),
+}
 
 
 def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
@@ -51,8 +60,8 @@ LOST_IMAGE_PATH = _find_asset(
     ("*lost*.jpg", "*lost*.jpeg", "*lost*.png", "*gameover*.jpg", "*gameover*.png"),
 )
 THANKS_IMAGE_PATH = _find_asset(
-    "Thanks.gif",
-    ("*thanks*.gif", "*thanks*.jpg", "*thanks*.png"),
+    "Thanking.gif",
+    ("*thanking*.gif", "*thanking*.jpg", "*thanking*.png"),
 )
 DRAW_IMAGE_PATH = _find_asset(
     "Draw.gif",
@@ -61,6 +70,11 @@ DRAW_IMAGE_PATH = _find_asset(
 WELCOME_PATH = _find_asset(
     "Welcome.gif",
     ("*welcome*.gif", "*welcome*.jpg", "*welcome*.jpeg", "*welcome*.png", "*start*.gif", "*start*.png"),
+)
+
+HURRY_PATH =  _find_asset(
+    "Hurry.gif",
+    ("*hurry*.gif", "*hurry*.jpg", "*hurry*.jpeg", "*hurry*.png", "*hurry.gif", "*hurry*.png"),
 )
 
 
@@ -76,6 +90,11 @@ def find_gameover_sound() -> Path:
         "koiroylers-game-over-voice-355993.mp3",
         ("*game-over*.mp3", "*gameover*.mp3", "*game_over*.mp3", "*gameover*.wav"),
     )
+
+
+
+
+
 
 
 def find_welcome_sound() -> Path:
@@ -114,9 +133,8 @@ DRAW_SOUND_PATH = find_draw_sound()
 GAMEOVER_SOUND_PATH = find_gameover_sound()
 
 
-"""Berechne Lösung Methode mit  7 Operatoren 
-"""
 def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
+    """Berechnet das Ergebnis für zwei Zahlen und einen Operator."""
     if operator == "+":
         return zahl1 + zahl2
     if operator == "-":
@@ -140,7 +158,27 @@ def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
     raise ValueError(f"Unbekannter Operator: {operator}, bitte einen gültigen eingeben")
 
 
+def _erzeuge_aufgabe(runde: int, faktor: float, operatoren: list[str]) -> tuple[str, int]:
+    """Erzeugt eine Rechenaufgabe inklusive Lösung passend zur Runde und Schwierigkeit."""
+    op = operatoren[runde % len(operatoren)]
+    min_val, max_val = ZAHL_BEREICHE[op]
+    obergrenze = max(min_val + 1, int(max_val * faktor))
 
+    if op == "**":
+        basis = random.randint(2, min(6, max(2, int(3 + faktor))))
+        exponent = random.randint(2, 3 if runde < 5 else 4)
+        return f"{basis} ** {exponent}", _berechne_loesung(basis, exponent, op)
+
+    if op in ("//", "%"):
+        zahl2 = random.randint(2, max(3, min(15, obergrenze // 4)))
+        zahl1 = random.randint(zahl2, max(zahl2 + 1, obergrenze))
+        return f"{zahl1} {op} {zahl2}", _berechne_loesung(zahl1, zahl2, op)
+
+    zahl1 = random.randint(min_val, obergrenze)
+    zahl2 = random.randint(min_val, obergrenze)
+    if op == "-" and zahl2 > zahl1:
+        zahl1, zahl2 = zahl2, zahl1
+    return f"{zahl1} {op} {zahl2}", _berechne_loesung(zahl1, zahl2, op)
 
 
 def _load_gif_frames(
@@ -309,7 +347,7 @@ def show_welcome_screen(
 
     is_gif = WELCOME_PATH.suffix.lower() == ".gif"
     _show_outcome_media(
-        title="Willkommen beim Zahlenraten!",
+        title="Willkommen beim Zahlenraten-Spiel!",
         subtitle=f"Zahl zwischen {min_zahl} und {max_zahl} | {max_versuche} Versuche",
         gif_path=WELCOME_PATH if is_gif else None,
         static_path=None if is_gif else WELCOME_PATH,
@@ -436,6 +474,16 @@ def play_guess_the_number(
                 static_path=None,
                 duration_ms=3200,
             )
+        if versuche >=5:
+            print(f"Beeile dich du hat nur noch{versuche}übrig")
+            _show_outcome_media(
+                title="Streng dich an!",
+                subtitle="Du hast bereits 4 Versuche verbraucht. ",
+                gif_path=HURRY_PATH,
+                duration_ms=5000,
+            )
+
+
 
     if versuche == max_versuche:
         print(f"Leider keine Versuche mehr! Die gesuchte Zahl war {geheimzahl}.\n")
@@ -520,7 +568,7 @@ def show_thanks_and_draw_demo():
     )
     _show_outcome_media(
         title="Danke fürs Spielen!",
-        subtitle="Thanks.gif",
+        subtitle="Thanking.gif",
         gif_path=THANKS_IMAGE_PATH,
         duration_ms=2800,
     )
