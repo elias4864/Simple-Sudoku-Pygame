@@ -135,6 +135,13 @@ PLAYING_IMAGE_PATH = _find_asset(
 )
 
 
+def find_quiz_sound() -> Path:
+    return _find_asset(
+        "vadim_makes_sound-quiz-thinking-timer-loop-551268.mp3",
+        ("*quiz-thinking-timer-loop*.mp3", "*quiz*.mp3", "*timer-loop*.mp3"),
+    )
+
+
 def find_win_sound() -> Path:
     return _find_asset(
         "emand_edroff-victory-bell-success-fanfare-576275.mp3",
@@ -179,6 +186,7 @@ def find_draw_sound() -> Path:
     )
 
 
+QUIZ_SOUND_PATH = find_quiz_sound()
 WIN_SOUND_PATH = find_win_sound()
 DRAW_SOUND_PATH = find_draw_sound()
 GAMEOVER_SOUND_PATH = find_gameover_sound()
@@ -286,24 +294,35 @@ def _load_sound_safely(path: Path | None, label: str = ""):
         return path
 
 
-def _play_sound_safely(sound_or_path, label: str = "", volume: float = 1.0):
+def _play_sound_safely(
+    sound_or_path,
+    label: str = "",
+    volume: float = 1.0,
+    loops: int = 0,
+    channel: pygame.mixer.Channel | None = None,
+):
     if sound_or_path is None or not _ensure_mixer():
         print(f"Hinweis: Kein Sound für {label or 'unbekannt'} verfügbar.")
-        return
+        return None
     clamped_vol = max(0.0, min(1.0, volume))
     if isinstance(sound_or_path, pygame.mixer.Sound):
         sound_or_path.set_volume(clamped_vol)
-        sound_or_path.play()
+        if channel is not None:
+            channel.play(sound_or_path, loops=loops)
+            print(f"Erfolg: Sound ({label}) auf Kanal abgespielt.")
+            return channel
+        played_channel = sound_or_path.play(loops=loops)
         print(f"Erfolg: Sound ({label}) abgespielt.")
-        return
+        return played_channel
     if isinstance(sound_or_path, Path) and sound_or_path.exists():
         try:
             pygame.mixer.music.load(str(sound_or_path))
             pygame.mixer.music.set_volume(clamped_vol)
-            pygame.mixer.music.play()
+            pygame.mixer.music.play(loops=loops)
             print(f"Erfolg: Musik-Fallback ({label}) abgespielt -> {sound_or_path}")
         except pygame.error as err:
             print(f"Fehler beim Abspielen von {sound_or_path} ({label}): {err}")
+    return None
 
 
 def draw_text(screen, text, font, color, x, y):
@@ -457,11 +476,13 @@ def game():
     lost_img = load_image_safely(LOST_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False)
     draw_frames = _load_gif_frames(DRAW_IMAGE_PATH, WIDTH, HEIGHT)
 
+    quiz_sound = _load_sound_safely(QUIZ_SOUND_PATH, "QUIZ_LOOP")
     win_sound = _load_sound_safely(WIN_SOUND_PATH, "WIN")
     gameover_sound = _load_sound_safely(GAMEOVER_SOUND_PATH, "GAMEOVER")
     draw_sound = _load_sound_safely(DRAW_SOUND_PATH, "DRAW")
     welcome_sound = _load_sound_safely(WELCOME_SOUND_PATH, "WELCOME")
 
+    playing_channel = pygame.mixer.Channel(1) if pygame.mixer.get_init() is not None else None
     _play_sound_safely(welcome_sound, "WELCOME to the Quiz", volume=0.9)
 
     font = pygame.font.SysFont("Corbel", 40)
@@ -478,6 +499,7 @@ def game():
     answered_count = 0
     results = []
     state = "topic_select"
+    playing_sound_started = False
     end_sound_played = False
     running = True
     draw_frame_idx = 0
@@ -504,6 +526,7 @@ def game():
                             answered_count = 0
                             user_answer = ""
                             results = []
+                            playing_sound_started = False
                             end_sound_played = False
                             draw_frame_idx = 0
                             draw_frame_timer = 0
@@ -537,12 +560,25 @@ def game():
                     elif event.unicode and event.unicode.isprintable():
                         user_answer += event.unicode
 
+        if state == "playing" and not playing_sound_started:
+            pygame.mixer.music.stop()
+            _play_sound_safely(
+                quiz_sound,
+                "Quiz Thinking Loop",
+                volume=0.45,
+                loops=-1,
+                channel=playing_channel,
+            )
+            playing_sound_started = True
+
         total_questions = len(round_questions)
         pass_score = (total_questions + 1) // 2
         won = total_questions > 0 and score >= pass_score
         is_draw = total_questions > 0 and (not won) and (score == max(1, pass_score - 1))
 
         if state == "finished" and not end_sound_played:
+            if playing_channel is not None:
+                playing_channel.stop()
             pygame.mixer.stop()
             if won:
                 _play_sound_safely(win_sound, "WIN", volume=1.0)
@@ -667,6 +703,8 @@ def game():
         pygame.display.flip()
         clock.tick(120)
 
+    if playing_channel is not None:
+        playing_channel.stop()
     pygame.mixer.stop()
     pygame.mixer.music.stop()
     show_thanks_screen(screen, clock, thanks_img, gif_frames=thanks_frames)
