@@ -116,7 +116,8 @@ def main():
                 action()
 
         elif choice_one == "q":
-            print("Thanks for playing!")
+            print("Thanks for playing Code Arcade!")
+            print("© 2026 made by OneShot Version 1.0.0")
 
             playgame = False
 
