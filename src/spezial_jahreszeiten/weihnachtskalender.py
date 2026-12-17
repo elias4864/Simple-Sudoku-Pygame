@@ -423,6 +423,21 @@ def zeig_countdown_nikolaus(heute: date | None = None) -> str:
     return ""
 
 
+def zeig_countdown_neujahr(heute: date | None = None) -> str:
+    """Zeigt den Status oder Countdown bis Neujahr (1. Januar) an."""
+    stichtag = heute or date.today()
+    if stichtag.month == 1 and stichtag.day == 1:
+        return f"🎆 Frohes neues Jahr {stichtag.year}! Heute ist Neujahr (1. Januar)."
+
+    naechstes_neujahr = date(stichtag.year + 1, 1, 1)
+    rest = (naechstes_neujahr - stichtag).days
+    tag_wort = "Tag" if rest == 1 else "Tage"
+    return (
+        f"🥂 Heute ist der {stichtag.day}.{stichtag.month}.{stichtag.year} – "
+        f"noch {rest} {tag_wort} bis Neujahr (1. Januar {naechstes_neujahr.year})!"
+    )
+
+
 def zeige_status_uebersicht(geoeffnet: list[int], erlaubter_tag: int) -> None:
     """Zeigt eine kompakte Fortschritts- und Dateiübersicht."""
     verfuegbare_offene = [t for t in range(1, erlaubter_tag + 1) if t not in geoeffnet]
@@ -495,7 +510,7 @@ def oeffne_tuerchen(
         speichere_fortschritt(geoeffnet, pfad=fortschritt_pfad, heute=heute)
 
     if tag == erlaubter_tag and not testmodus:
-        print("🎉 Das Türchen für heute ist offen!")
+        print(f"🎉 Das Türchen für heute am Tag {erlaubter_tag} ist offen!")
 
     eintrag = tueren.get(str(tag), {"titel": f"Türchen {tag}", "text": "Kein Inhalt hinterlegt."})
     titel = eintrag.get("titel", f"Türchen {tag}")
@@ -506,6 +521,7 @@ def oeffne_tuerchen(
 
     if "frage" in eintrag and interaktiv:
         print(f"\n❓ Rätsel: {eintrag['frage']}")
+        print("\n")
         input("Deine Antwort (Enter zum Auflösen): ")
         print(f"💡 Lösung: {eintrag.get('antwort', 'Überraschung!')}")
 
@@ -546,7 +562,7 @@ def play_kalendar(
     testmodus = False
 
     print(zeige_countdown())
-    for msg in (zeig_countdown_nikolaus(), zeig_countdown_stephanstag()):
+    for msg in (zeig_countdown_nikolaus(), zeig_countdown_stephanstag(), zeig_countdown_neujahr()):
         if msg:
             print(msg)
 
