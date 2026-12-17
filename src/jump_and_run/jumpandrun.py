@@ -5,15 +5,11 @@ import sys
 from pathlib import Path
 import pygame
 
-pygame.init()
-
 WIDTH, HEIGHT = 900, 500
-screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("Welcome to Jump and Run")
-
-clock = pygame.time.Clock()
-font = pygame.font.Font(None, 32)
-small_font = pygame.font.Font(None, 24)
+screen: pygame.Surface
+clock: pygame.time.Clock
+font: pygame.font.Font
+small_font: pygame.font.Font
 
 # Paths
 MODULE_DIR = Path(__file__).resolve().parent
@@ -336,6 +332,14 @@ def show_welcome_screen(welcome_frames, welcome_sound) -> bool:
 
 
 def jumpandrun():
+    global screen, clock, font, small_font
+    pygame.init()
+    screen = pygame.display.set_mode((WIDTH, HEIGHT))
+    pygame.display.set_caption("Welcome to Jump and Run")
+    clock = pygame.time.Clock()
+    font = pygame.font.Font(None, 32)
+    small_font = pygame.font.Font(None, 24)
+
     welcome_fallback = _make_fallback_surface(WIDTH, HEIGHT, bg_color=BLUE, label="Jump & Run")
     thanks_fallback = _make_fallback_surface(180, 120, bg_color=DARK_GREEN, label="Thanks!")
     win_fallback = _make_fallback_surface(220, 140, bg_color=GREEN, label="You Win!")

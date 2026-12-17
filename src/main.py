@@ -18,6 +18,7 @@ from snake.snakegame import run_game
 from sudoku.sudoku_easy import play_sudoku_board
 from tic_tac_toe.tictactoe_board import play_board
 from spezial_jahreszeiten.weihnachtskalender import play_kalendar
+from jump_and_run.jumpandrun import jumpandrun
 from guess_the_number.guessnumber import guess_the_number
 from sudoku.sudoku import play_sudoku
 from tic_tac_toe.tictactoe import play_tictactoe
@@ -185,7 +186,8 @@ GAMES = {
         "4. Quiz",
         "5. Snake",
         "6. Sudoku",
-        "7. Sudoku Board",
+        "7. Jump and Run",
+        "8. Sudoku Board",
     ],
 }
 
@@ -200,6 +202,7 @@ def main():
         ("Quiz", lambda: _run_game("Quiz", play_quiz)),
         ("Snake", lambda: _run_game("Snake", run_game)),
         ("Sudoku", lambda: _run_game("Sudoku", play_sudoku)),
+        ("Jump and Run", lambda: _run_game("Jump and Run", jumpandrun)),
         ("Sudoku Board", lambda: _run_game("Sudoku Board", play_sudoku_board)),
     ]
 
