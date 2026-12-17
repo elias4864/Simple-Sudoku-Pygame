@@ -10,7 +10,6 @@ if SRC_DIR not in sys.path:
 from Maze.maze import play_mazerunner
 from art_pictures_and_more.art import Logo
 from sudoku.sudoku_easy import play_sudoku_board
-from tic_tac_toe.tictactoe_board import play_board
 from tic_tac_toe.tic_tac_toe_pygame import play_tic_tac_toe_pygame
 
 
@@ -43,10 +42,10 @@ def _run_game(name: str, func) -> object:
         _reset_pygame()
 
 
-def _play_sudoku() -> None:
-    from sudoku.sudoku import play_sudoku
+def _play_adventskalender() -> None:
+    from spezial_jahreszeiten.weihnachtskalender import play_kalendar
 
-    play_sudoku()
+    play_kalendar()
 
 
 def show_start_screen():
@@ -73,13 +72,12 @@ def _choose_from_list(title: str, items: list[tuple[str, object]]) -> object:
 
 GAMES = {
     "Black White Games": [
-        "1. Tic Tac Toe Board",
+        "1. Adventskalender",
     ],
     "Color Games": [
         "1. Maze Hunter (2 Players)",
-        "2. Sudoku",
-        "3. Sudoku Board",
-        "4. Tic Tac Toe Pygame",
+        "2. Sudoku Board",
+        "3. Tic Tac Toe Pygame",
     ],
 }
 
@@ -89,13 +87,12 @@ def main():
 
     color_games = [
         ("Maze Hunter (2 Players)", lambda: _run_game("Maze Runner", play_mazerunner)),
-        ("Sudoku", lambda: _run_game("Sudoku", _play_sudoku)),
         ("Sudoku Board", lambda: _run_game("Sudoku Board", play_sudoku_board)),
         ("Tic Tac Toe Pygame", lambda: _run_game("Tic Tac Toe Pygame", play_tic_tac_toe_pygame)),
     ]
 
     bw_games = [
-        ("Tic Tac Toe Board", lambda: _run_game("Tic Tac Toe Board", play_board)),
+        ("Adventskalender", lambda: _run_game("Adventskalender", _play_adventskalender)),
     ]
 
     playgame = True

@@ -1,12 +1,24 @@
+from __future__ import annotations
+
 from datetime import date
 import json
 import math
 from pathlib import Path
 import random
-from PIL import Image, ImageDraw, ImageFont
-import numpy as np
-from moviepy.audio.io.AudioFileClip import AudioFileClip
-from moviepy.video.VideoClip import VideoClip
+try:
+    from PIL import Image, ImageDraw, ImageFont
+    import numpy as np
+except ImportError:
+    Image = None
+    ImageDraw = None
+    ImageFont = None
+    np = None
+try:
+    from moviepy.audio.io.AudioFileClip import AudioFileClip
+    from moviepy.video.VideoClip import VideoClip
+except ImportError:
+    AudioFileClip = None
+    VideoClip = None
 
 from art_pictures_and_more.art import ASCII_MOTIVE, ASCII_SDCII
 
@@ -515,22 +527,26 @@ def oeffne_tuerchen(
         print(motiv)
 
     if interaktiv:
-        erstelle_tuerchen_bild(
-            tag=tag,
-            titel=titel,
-            geoeffnet_anzahl=len(geoeffnet),
-        )
-        spiele_glockensound(tag=tag)
-        print(f"\n🎬 Erstelle MP4 für Türchen {tag}...")
-        erstelle_tuerchen_mp4(
-            tag=tag,
-            titel=titel,
-            geoeffnet_anzahl=len(geoeffnet),
-        )
+        # Bilderzeugung und Türchen-MP4 vorerst deaktiviert.
+        # erstelle_tuerchen_bild(
+        #     tag=tag,
+        #     titel=titel,
+        #     geoeffnet_anzahl=len(geoeffnet),
+        # )
+        pass
+        # spiele_glockensound(tag=tag)
+        # print(f"\n🎬 Erstelle MP4 für Türchen {tag}...")
+        # erstelle_tuerchen_mp4(
+        #     tag=tag,
+        #     titel=titel,
+        #     geoeffnet_anzahl=len(geoeffnet),
+        # )
 
     if tag == 24 and interaktiv:
-        print("\n🎬 Erstelle dein animiertes Weihnachts-Abschlussvideo...")
-        erstelle_abschluss_mp4(geoeffnet_anzahl=len(geoeffnet))
+        # Abschlussvideo vorerst deaktiviert.
+        # print("\n🎬 Erstelle dein animiertes Weihnachts-Abschlussvideo...")
+        # erstelle_abschluss_mp4(geoeffnet_anzahl=len(geoeffnet))
+        pass
 
     return True
 
@@ -539,7 +555,8 @@ def play_kalendar(
     pfad: Path = DATEI,
     fortschritt_pfad: Path = FORTSCHRITT_DATEI,
 ) -> None:
-    zeige_weihnachtskalender_bild()
+    # Kalenderbild beim Start vorerst deaktiviert.
+    # zeige_weihnachtskalender_bild()
     print(ASCII_SDCII)
     tueren = lade_tueren(pfad)
     geoeffnet = lade_fortschritt(pfad=fortschritt_pfad)
@@ -600,20 +617,23 @@ def play_kalendar(
             continue
 
         if auswahl == "video":
-            print("🎬 Rendere animiertes Schneefall-Abschlussvideo...")
-            erstelle_abschluss_mp4(geoeffnet_anzahl=len(geoeffnet))
+            print("🎬 Video-Ausgabe ist vorerst deaktiviert.")
+            # erstelle_abschluss_mp4(geoeffnet_anzahl=len(geoeffnet))
             continue
 
         if auswahl == "bild":
-            abschlussbild(geoeffnet_anzahl=len(geoeffnet))
+            print("🖼️ Bild-Ausgabe ist vorerst deaktiviert.")
+            # abschlussbild(geoeffnet_anzahl=len(geoeffnet))
             continue
 
         if auswahl == "kalenderbild":
-            zeige_weihnachtskalender_bild()
+            print("🖼️ Kalenderbild-Ausgabe ist vorerst deaktiviert.")
+            # zeige_weihnachtskalender_bild()
             continue
 
         if auswahl == "alle24":
-            erstelle_alle_24_bilder(tueren_pfad=pfad)
+            print("🖼️ Bilderzeugung für alle Türchen ist vorerst deaktiviert.")
+            # erstelle_alle_24_bilder(tueren_pfad=pfad)
             continue
 
         try:
