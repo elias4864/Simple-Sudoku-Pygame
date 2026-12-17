@@ -11,6 +11,7 @@ from Maze.maze import play_mazerunner
 from art_pictures_and_more.art import Logo
 from sudoku.sudoku_easy import play_sudoku_board
 from tic_tac_toe.tictactoe_board import play_board
+from tic_tac_toe.tic_tac_toe_pygame import play_tic_tac_toe_pygame
 
 
 def _reset_pygame() -> None:
@@ -78,6 +79,7 @@ GAMES = {
         "1. Maze Hunter (2 Players)",
         "2. Sudoku",
         "3. Sudoku Board",
+        "4. Tic Tac Toe Pygame",
     ],
 }
 
@@ -89,6 +91,7 @@ def main():
         ("Maze Hunter (2 Players)", lambda: _run_game("Maze Runner", play_mazerunner)),
         ("Sudoku", lambda: _run_game("Sudoku", _play_sudoku)),
         ("Sudoku Board", lambda: _run_game("Sudoku Board", play_sudoku_board)),
+        ("Tic Tac Toe Pygame", lambda: _run_game("Tic Tac Toe Pygame", play_tic_tac_toe_pygame)),
     ]
 
     bw_games = [

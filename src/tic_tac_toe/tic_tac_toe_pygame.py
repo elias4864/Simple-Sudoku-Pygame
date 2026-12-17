@@ -1,5 +1,6 @@
 
 from sys import path
+from pathlib import Path
 
 import pygame as pg
 import sys
@@ -14,6 +15,8 @@ CELL_SIZE = WIN_SIZE // 3
 INF = float("inf")
 #Vektor Als umgebung
 vec2 = pg.math.Vector2
+
+ASSET_DIR = Path(__file__).resolve().parent / "assets"
 
 CELL_CENTER = vec2(CELL_SIZE/2)
 
@@ -83,8 +86,8 @@ class TicTacToe:
             self.game.screen.blit(label2, (WIN_SIZE // 2 - label2.get_width() // 2, WIN_SIZE // 2))
 
     @staticmethod
-    def get_scaled_image(path,res):
-        img = pg.image.load(path)
+    def get_scaled_image(path, res):
+        img = pg.image.load(str(ASSET_DIR / Path(path).name))
         return pg.transform.smoothscale(img,res)
 
     # Wer ist dran definierung
@@ -115,6 +118,7 @@ class Game:
         #FPS Begrenzung
         self.clock = pg.time.Clock()
         self.tic_tac_toe = TicTacToe(self)
+        self.running = True
 
     # Neues Spiel starten
     def new_game(self):
@@ -125,8 +129,7 @@ class Game:
         for event in pg.event.get():
             #Prüfung ob der nutzter das Fenster Schliesen möchte
             if event.type == pg.QUIT:
-                pg.quit()
-                sys.exit()
+                self.running = False
 
             #Prüfung ob die linke Maustaste gedrückt wurde
             if event.type == pg.MOUSEBUTTONDOWN:
@@ -136,16 +139,24 @@ class Game:
             if event.type == pg.KEYDOWN:
                 if event.key == pg.K_RETURN:
                     self.new_game()
+                elif event.key == pg.K_ESCAPE:
+                    self.running = False
 
     # Haupt fuktion führt das Spiel aus
     def run(self):
-        while True:
+        while self.running:
             self.screen.fill((255, 255, 255))
 
             self.tic_tac_toe.run()
             self.check_events()
             pg.display.update()
             self.clock.tick(60)
+        pg.quit()
+
+
+def play_tic_tac_toe_pygame() -> None:
+    game = Game()
+    game.run()
 
 
 #Klasse Starten
