@@ -54,7 +54,7 @@ def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
     return IMAGES_DIR / filename
 
 
-WIN_IMAGE_PATH = _find_asset("Win.jpg", ("*win*.jpg", "*win*.jpeg", "*win*.png"))
+WIN_IMAGE_PATH = _find_asset("Win2.gif", ("*win*.gif", "*win*.gif", "*win*.gif"))
 LOST_IMAGE_PATH = _find_asset(
     "Lost.jpg",
     ("*lost*.jpg", "*lost*.jpeg", "*lost*.png", "*gameover*.jpg", "*gameover*.png"),
