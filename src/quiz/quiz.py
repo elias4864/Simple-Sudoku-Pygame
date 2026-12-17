@@ -1,14 +1,18 @@
 from pathlib import Path
 import random
+import re
 import pygame
 
-import re
 WIDTH = 720
 HEIGHT = 720
 WHITE = (255, 255, 255)
-GRAY = (190, 190, 190)
-BG = (0, 0, 255)
-
+GRAY = (210, 215, 225)
+GOLD = (255, 215, 90)
+BG_MENU = (18, 34, 78)
+BG_PLAYING = (22, 48, 96)
+BG_WIN = (18, 82, 52)
+BG_DRAW = (88, 66, 18)
+BG_LOST = (86, 22, 34)
 
 QUESTIONS_PER_ROUND = 5
 
@@ -67,9 +71,6 @@ TOPICS = {
         ("How are entries stored in a Python dictionary (two words)?", ["key-value", "key value"]),
         ("What is the average time complexity of Merge Sort or Quick Sort?", ["o(n log n)", "n log n"]),
     ],
-
-
-
 }
 
 ALL_QUESTIONS = [q for topic_questions in TOPICS.values() for q in topic_questions]
@@ -285,17 +286,20 @@ def _load_sound_safely(path: Path | None, label: str = ""):
         return path
 
 
-def _play_sound_safely(sound_or_path, label: str = ""):
+def _play_sound_safely(sound_or_path, label: str = "", volume: float = 1.0):
     if sound_or_path is None or not _ensure_mixer():
         print(f"Hinweis: Kein Sound für {label or 'unbekannt'} verfügbar.")
         return
+    clamped_vol = max(0.0, min(1.0, volume))
     if isinstance(sound_or_path, pygame.mixer.Sound):
+        sound_or_path.set_volume(clamped_vol)
         sound_or_path.play()
         print(f"Erfolg: Sound ({label}) abgespielt.")
         return
     if isinstance(sound_or_path, Path) and sound_or_path.exists():
         try:
             pygame.mixer.music.load(str(sound_or_path))
+            pygame.mixer.music.set_volume(clamped_vol)
             pygame.mixer.music.play()
             print(f"Erfolg: Musik-Fallback ({label}) abgespielt -> {sound_or_path}")
         except pygame.error as err:
@@ -329,11 +333,19 @@ def draw_wrapped_text(screen, text, font, color, x, y, max_width, line_spacing=8
         draw_text(screen, line, font, color, x, y + idx * line_height)
 
 
-def draw_end_banner(screen, title_text: str, subtitle_text: str, score_text: str, font, small_font):
+def draw_end_banner(
+    screen,
+    title_text: str,
+    subtitle_text: str,
+    score_text: str,
+    font,
+    small_font,
+    accent_color=GOLD,
+):
     overlay = pygame.Surface((WIDTH, 210), pygame.SRCALPHA)
-    overlay.fill((0, 0, 0, 185))
+    overlay.fill((12, 18, 32, 200))
     screen.blit(overlay, (0, 215))
-    draw_text(screen, title_text, font, WHITE, 140, 232)
+    draw_text(screen, title_text, font, accent_color, 140, 232)
     draw_text(screen, subtitle_text, small_font, GRAY, 140, 285)
     draw_text(screen, score_text, font, WHITE, 140, 335)
 
@@ -365,7 +377,6 @@ def _key_to_choice_number(key: int, max_topic_index: int) -> int | None:
         pygame.K_7: 7, pygame.K_KP7: 7,
         pygame.K_8: 8, pygame.K_KP8: 8,
         pygame.K_9: 9, pygame.K_KP9: 9,
-        pygame.K10: 10, pygame.K_Kp10:10,
     }
     choice = number_keys.get(key)
     if choice is None:
@@ -405,7 +416,7 @@ def show_thanks_screen(screen, clock, thanks_img, gif_frames=None):
         if pygame.time.get_ticks() - start_ticks >= 3000:
             waiting = False
 
-        screen.fill(WHITE)
+        screen.fill(BG_MENU)
         if gif_frames:
             frame_timer += dt
             current_surf, dur = gif_frames[frame_idx]
@@ -419,8 +430,8 @@ def show_thanks_screen(screen, clock, thanks_img, gif_frames=None):
 
         pygame.display.flip()
 
+
 def normalize_answer(text: str) -> str:
-    # Kleinschreibung, führende/folgende Leerzeichen, Klammern und Punkte am Rand entfernen
     cleaned = text.strip().lower()
     cleaned = re.sub(r"^[.\s(]+|[.\s)]+$", "", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned)
@@ -451,7 +462,7 @@ def game():
     draw_sound = _load_sound_safely(DRAW_SOUND_PATH, "DRAW")
     welcome_sound = _load_sound_safely(WELCOME_SOUND_PATH, "WELCOME")
 
-    _play_sound_safely(welcome_sound, "WELCOME to the Quiz")
+    _play_sound_safely(welcome_sound, "WELCOME to the Quiz", volume=0.9)
 
     font = pygame.font.SysFont("Corbel", 40)
     small_font = pygame.font.SysFont("Corbel", 28)
@@ -466,7 +477,7 @@ def game():
     user_answer = ""
     answered_count = 0
     results = []
-    state = "topic_select"  # "topic_select" | "playing" | "finished"
+    state = "topic_select"
     end_sound_played = False
     running = True
     draw_frame_idx = 0
@@ -503,12 +514,14 @@ def game():
                         answered_count += 1
                         question_text, valid_answers = round_questions[question_number]
                         cleaned_answer = user_answer.strip()
-                        is_correct = cleaned_answer.lower() in [
-                            ans.lower() for ans in valid_answers
-                        ]
+                        norm_user = normalize_answer(cleaned_answer)
+                        norm_valid = [normalize_answer(ans) for ans in valid_answers]
+                        is_correct = norm_user in norm_valid
 
                         if is_correct:
                             score += 1
+                        else:
+                            score = score - 1
 
                         results.append((question_text, cleaned_answer, is_correct))
 
@@ -524,33 +537,34 @@ def game():
                     elif event.unicode and event.unicode.isprintable():
                         user_answer += event.unicode
 
-        # Beim Auswerten einer Antwort:
-        cleaned_answer = user_answer.strip()
-        norm_user = normalize_answer(cleaned_answer)
-        norm_valid = [normalize_answer(ans) for ans in valid_answers]
-        is_correct = norm_user in norm_valid
-
         total_questions = len(round_questions)
-        won = total_questions > 0 and score == total_questions
-        is_draw = total_questions > 0 and (not won) and (score == max(2, total_questions - 2))
-        won = (total_questions+1)//2
-        #Gewonnen bereits ab der Hälfte der Fragen
         pass_score = (total_questions + 1) // 2
         won = total_questions > 0 and score >= pass_score
+        is_draw = total_questions > 0 and (not won) and (score == max(1, pass_score - 1))
 
         if state == "finished" and not end_sound_played:
+            pygame.mixer.stop()
             if won:
-                _play_sound_safely(win_sound, "WIN")
+                _play_sound_safely(win_sound, "WIN", volume=1.0)
             elif is_draw:
-                _play_sound_safely(draw_sound, "DRAW")
+                _play_sound_safely(draw_sound, "DRAW", volume=1.0)
             else:
-                _play_sound_safely(gameover_sound, "GAMEOVER")
+                _play_sound_safely(gameover_sound, "GAMEOVER", volume=1.0)
             end_sound_played = True
 
-        screen.fill(BG)
+        if state == "topic_select":
+            screen.fill(BG_MENU)
+        elif state == "playing":
+            screen.fill(BG_PLAYING)
+        elif won:
+            screen.fill(BG_WIN)
+        elif is_draw:
+            screen.fill(BG_DRAW)
+        else:
+            screen.fill(BG_LOST)
 
         if state == "topic_select":
-            draw_text(screen, "Choose a Topic", font, WHITE, 40, 45)
+            draw_text(screen, "Choose a Topic", font, GOLD, 40, 45)
             row_spacing = 46
             start_y = 115
             for idx, name in enumerate(topic_names, start=1):
@@ -566,7 +580,7 @@ def game():
                 screen,
                 f"[0] Mixed / All Topics ({len(ALL_QUESTIONS)} questions)",
                 small_font,
-                GRAY,
+                GOLD,
                 40,
                 start_y + len(topic_names) * row_spacing,
             )
@@ -574,7 +588,7 @@ def game():
                 screen,
                 f"Press a number key (0-{len(topic_names)}) to start",
                 small_font,
-                WHITE,
+                GRAY,
                 40,
                 HEIGHT - 80,
             )
@@ -583,14 +597,14 @@ def game():
             if playing_img is not None and answered_count > 0:
                 screen.blit(playing_img, (0, 0))
                 backdrop = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-                backdrop.fill((0, 0, 45, 130))
+                backdrop.fill((12, 24, 52, 135))
                 screen.blit(backdrop, (0, 0))
 
             draw_text(
                 screen,
                 f"{selected_topic}  |  Question {question_number + 1}/{total_questions}",
                 small_font,
-                GRAY,
+                GOLD,
                 40,
                 55,
             )
@@ -604,7 +618,7 @@ def game():
                 WIDTH - 80,
             )
             draw_text(screen, f"> {user_answer}", font, WHITE, 40, 350)
-            draw_text(screen, "Press ENTER to submit", small_font, WHITE, 40, 520)
+            draw_text(screen, "Press ENTER to submit", small_font, GRAY, 40, 520)
 
         else:
             if won:
@@ -617,6 +631,7 @@ def game():
                     f"Score: {score}/{total_questions}",
                     font,
                     small_font,
+                    accent_color=(120, 235, 165),
                 )
             elif is_draw:
                 if draw_frames:
@@ -634,6 +649,7 @@ def game():
                     f"Score: {score}/{total_questions}",
                     font,
                     small_font,
+                    accent_color=GOLD,
                 )
             else:
                 if lost_img is not None:
@@ -645,10 +661,11 @@ def game():
                     f"Score: {score}/{total_questions}",
                     font,
                     small_font,
+                    accent_color=(245, 120, 130),
                 )
 
         pygame.display.flip()
-        clock.tick(60)
+        clock.tick(120)
 
     pygame.mixer.stop()
     pygame.mixer.music.stop()
