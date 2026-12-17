@@ -3,7 +3,6 @@ from pathlib import Path
 ART_DIR = Path(__file__).resolve().parent
 SRC_DIR = ART_DIR.parent.parent
 ASCII_TAG_8_DATEI = SRC_DIR / "ascii-art.txt"
-ASCII_ART_2 = SRC_DIR / "assets/images/ascii-art (2).txt"
 
 
 def _lade_ascii_tag_8(pfad: Path = ASCII_TAG_8_DATEI) -> str:
@@ -23,14 +22,6 @@ def _lade_ascii_tag_8(pfad: Path = ASCII_TAG_8_DATEI) -> str:
 
 
 
-def _lade_ascii_tag_2(pfad: Path = ASCII_ART_2, fallback: str = "") -> str:
-    if pfad.exists():
-        inhalt = pfad.read_text(encoding="utf-8").strip("\r\n")
-        if inhalt.strip():
-            return inhalt
-    return fallback
-
-
 # ===== Starterseite =================
 Logo = r"""
 __        __   _                            _           
@@ -42,16 +33,6 @@ __        __   _                            _
 | |   / _ \ / _` |/ _ \ / _ \ | '__/ __/ _` |/ _` |/ _ \
 | |__| (_) | (_| |  __// ___ \| | | (_| (_| | (_| |  __/
  \____\___/ \__,_|\___/_/   \_\_|  \___\__,_|\__,_|\___|
-"""
-
-start_bild = r"""
-      .-----------------------------------.
-     /  .-.                         .-.    \
-    |  /   \   _   _               ( Y )    |
-    | |  +  | (_) (_)          ( X )   ( B )|
-    |  \   /                       ( A )    |
-     \  '-'       [SELECT] [START]         /
-      '-----------------------------------'
 """
 
 # ====== Adventskalender =============
@@ -252,14 +233,8 @@ ASCII_MOTIVE: dict[int, str] = {
     ]),
 }
 
-ascii_art_2 = _lade_ascii_tag_2(ASCII_ART_2)
-
-
 def zeige_startbild() -> None:
     print(Logo)
-    if ascii_art_2:
-        print(ascii_art_2)
-    print(start_bild)
 
 if __name__ == "__main__":
     zeige_startbild()
