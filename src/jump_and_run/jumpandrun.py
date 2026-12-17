@@ -67,7 +67,6 @@ def _find_first_existing(candidates: list[Path]) -> Path | None:
 
 
 WIN_IMAGE_PATH = _find_first_existing([
-    _find_asset("Win.jpg", ("*win*.jpg", "*win*.jpeg", "*win*.png"), IMAGES_DIR),
     _find_asset("Win2.gif", ("*win2*.gif", "*win*.gif"), IMAGES_DIR),
 ])
 
@@ -78,11 +77,6 @@ LOST_IMAGE_PATH = _find_first_existing([
 
 PLAYING_IMAGE_PATH = _find_first_existing([
     _find_asset("Playing.webp", ("*playing*.webp", "*playing*.jpg", "*playing*.png", "*bg*.webp", "*bg*.jpg"), IMAGES_DIR),
-])
-
-THANKS_IMAGE_PATH = _find_first_existing([
-    _find_asset("Thanks.gif", ("*thanks*.gif",), IMAGES_DIR),
-    _find_asset("Thanks.jpg", ("*thanks*.jpg", "*thanks*.jpeg", "*thanks*.png"), IMAGES_DIR),
 ])
 
 DRAW_IMAGE_PATH = _find_first_existing([
@@ -341,12 +335,10 @@ def jumpandrun():
     small_font = pygame.font.Font(None, 24)
 
     welcome_fallback = _make_fallback_surface(WIDTH, HEIGHT, bg_color=BLUE, label="Jump & Run")
-    thanks_fallback = _make_fallback_surface(180, 120, bg_color=DARK_GREEN, label="Thanks!")
     win_fallback = _make_fallback_surface(220, 140, bg_color=GREEN, label="You Win!")
     lost_fallback = _make_fallback_surface(220, 140, bg_color=(160, 45, 45), label="Game Over")
 
     welcome_frames = _load_gif_frames(WELCOME_PATH, WIDTH, HEIGHT, fallback_surface=welcome_fallback)
-    thanks_frames = _load_gif_frames(THANKS_IMAGE_PATH, 180, 120, fallback_surface=thanks_fallback)
     playing_bg = load_image_safely(PLAYING_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False, fallback_surface=None)
     win_img = load_image_safely(WIN_IMAGE_PATH, scale_size=(220, 140), convert_alpha=True, fallback_surface=win_fallback)
     lost_img = load_image_safely(LOST_IMAGE_PATH, scale_size=(220, 140), convert_alpha=True, fallback_surface=lost_fallback)
@@ -366,8 +358,6 @@ def jumpandrun():
     game_lost = False
     won_sound_played = False
     lost_sound_played = False
-    thanks_frame_idx = 0
-    thanks_elapsed_ms = 0
     coins: list[pygame.Rect] = []
 
     # 30-Sekunden-Timer & Lava
@@ -379,7 +369,7 @@ def jumpandrun():
 
     def reset_game():
         nonlocal player, velocity_y, score, game_won, game_lost
-        nonlocal won_sound_played, lost_sound_played, thanks_frame_idx, thanks_elapsed_ms, coins
+        nonlocal won_sound_played, lost_sound_played, coins
         nonlocal elapsed_seconds, lava_active, lava_y
         player = pygame.Rect(80, 380, 35, 50)
         velocity_y = 0.0
@@ -388,8 +378,6 @@ def jumpandrun():
         game_lost = False
         won_sound_played = False
         lost_sound_played = False
-        thanks_frame_idx = 0
-        thanks_elapsed_ms = 0
         elapsed_seconds = 0.0
         lava_active = False
         lava_y = float(HEIGHT)
@@ -401,7 +389,7 @@ def jumpandrun():
 
     reset_game()
 
-    speed = 5
+    speed_px_per_sec = 300.0
     jump_strength = -13.0
     gravity = 0.6
     on_ground = False
@@ -420,7 +408,7 @@ def jumpandrun():
 
     while running:
         dt = clock.tick(60)
-        dt_seconds = dt / 1000.0
+        dt_seconds = min(dt / 1000.0, 0.05)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -437,6 +425,7 @@ def jumpandrun():
                 if event.key in (pygame.K_SPACE, pygame.K_UP, pygame.K_w):
                     if on_ground and not game_won and not game_lost:
                         velocity_y = jump_strength
+                        on_ground = False
 
         keys = pygame.key.get_pressed()
 
@@ -446,23 +435,29 @@ def jumpandrun():
                 lava_active = True
                 lava_y = max(0.0, lava_y - lava_rise_speed * dt_seconds)
 
+            move_dx = 0.0
             if keys[pygame.K_LEFT] or keys[pygame.K_a]:
-                player.x -= speed
+                move_dx -= speed_px_per_sec * dt_seconds
             if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
-                player.x += speed
+                move_dx += speed_px_per_sec * dt_seconds
 
+            player.x += int(round(move_dx))
             player.left = max(player.left, 0)
             player.right = min(player.right, WIDTH)
 
-            velocity_y += gravity
-            player.y += int(velocity_y)
+            velocity_y += gravity * (dt_seconds * 60.0)
+            player.y += int(round(velocity_y * (dt_seconds * 60.0)))
 
             on_ground = False
             for platform in platforms:
-                if player.colliderect(platform) and velocity_y >= 0:
-                    player.bottom = platform.top
-                    velocity_y = 0.0
-                    on_ground = True
+                if player.colliderect(platform):
+                    if velocity_y >= 0 and player.bottom - int(round(velocity_y * (dt_seconds * 60.0))) <= platform.top + 8:
+                        player.bottom = platform.top
+                        velocity_y = 0.0
+                        on_ground = True
+                    elif velocity_y < 0:
+                        player.top = platform.bottom
+                        velocity_y = 0.0
 
             for coin in coins[:]:
                 if player.colliderect(coin):
@@ -540,17 +535,9 @@ def jumpandrun():
                 True,
                 BLACK,
             )
-            screen.blit(message, (WIDTH // 2 - 220, 50))
+            screen.blit(message, (WIDTH // 2 - message.get_width() // 2, 50))
             if win_img is not None:
-                screen.blit(win_img, (WIDTH // 2 - 235, 95))
-            if thanks_frames:
-                thanks_elapsed_ms += dt
-                surf, duration = thanks_frames[thanks_frame_idx]
-                if thanks_elapsed_ms >= duration:
-                    thanks_elapsed_ms = 0
-                    thanks_frame_idx = (thanks_frame_idx + 1) % len(thanks_frames)
-                    surf, _ = thanks_frames[thanks_frame_idx]
-                screen.blit(surf, (WIDTH // 2 + 10, 105))
+                screen.blit(win_img, (WIDTH // 2 - win_img.get_width() // 2, 95))
             if print_thanks:
                 print("Thanks for Playing Jump and Run")
                 print_thanks = False
@@ -563,9 +550,9 @@ def jumpandrun():
                 True,
                 BLACK,
             )
-            screen.blit(message, (WIDTH // 2 - 220, 50))
+            screen.blit(message, (WIDTH // 2 - message.get_width() // 2, 50))
             if lost_img is not None:
-                screen.blit(lost_img, (WIDTH // 2 - 110, 95))
+                screen.blit(lost_img, (WIDTH // 2 - lost_img.get_width() // 2, 95))
 
         pygame.display.flip()
 
