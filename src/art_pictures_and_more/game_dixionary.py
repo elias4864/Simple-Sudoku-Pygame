@@ -16,8 +16,7 @@ games = {
         "4.Quiz",
         "5.Snake",
         "6.Sudoku",
-        "7. Jump and Run",
-        "8. Sudoku Board",
+        "7. Sudoku Board",
 
          }
 }

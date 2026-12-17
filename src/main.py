@@ -10,7 +10,7 @@ if SRC_DIR not in sys.path:
 
 from Maze.maze import play_mazerunner
 from black_jack.blackjack import play_blackjack, _find_asset, _show_result_image
-from art_pictures_and_more.art import Logo, start_bild, ascii_art_2
+from art_pictures_and_more.art import Logo
 from pong.ponggame import play_pong
 from quiz.quiz import game as play_quiz
 from rock_paper_sissirs.rockpapersissors import rock_paper_scissors
@@ -18,7 +18,6 @@ from snake.snakegame import run_game
 from sudoku.sudoku_easy import play_sudoku_board
 from tic_tac_toe.tictactoe_board import play_board
 from spezial_jahreszeiten.weihnachtskalender import play_kalendar
-from jump_and_run.jumpandrun import jumpandrun
 from guess_the_number.guessnumber import guess_the_number
 from sudoku.sudoku import play_sudoku
 from tic_tac_toe.tictactoe import play_tictactoe
@@ -150,9 +149,6 @@ def show_thanks_animation(max_duration_ms: int = 3500):
 
 def show_start_screen():
     print(Logo)
-    if ascii_art_2:
-        print(ascii_art_2)
-    print(start_bild)
 
 
 def _choose_from_list(title: str, items: list[tuple[str, object]]) -> object:
@@ -189,8 +185,7 @@ GAMES = {
         "4. Quiz",
         "5. Snake",
         "6. Sudoku",
-        "7. Jump and Run",
-        "8. Sudoku Board",
+        "7. Sudoku Board",
     ],
 }
 
@@ -205,7 +200,6 @@ def main():
         ("Quiz", lambda: _run_game("Quiz", play_quiz)),
         ("Snake", lambda: _run_game("Snake", run_game)),
         ("Sudoku", lambda: _run_game("Sudoku", play_sudoku)),
-        ("Jump and Run", lambda: _run_game("Jump and Run", jumpandrun)),
         ("Sudoku Board", lambda: _run_game("Sudoku Board", play_sudoku_board)),
     ]
 
@@ -233,14 +227,14 @@ def main():
                 action()
 
         elif choice_one == "b":
-            print("\n" * 10)
+            print("\n" * 100)
             action = _choose_from_list("Black & White Games", bw_games)
             if callable(action):
                 action()
 
         elif choice_one == "q":
             print("Thanks for playing!")
-            show_thanks_animation()
+
             playgame = False
 
         else:
