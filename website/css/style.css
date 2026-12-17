@@ -516,6 +516,15 @@ footer {
   font-size: 11px;
 }
 
+footer a {
+  color: var(--lime);
+  text-shadow: 0 0 8px rgba(186, 255, 41, 0.35);
+}
+
+footer a:hover {
+  color: var(--lime);
+}
+
 footer span:last-child {
   color: var(--lime);
   font-family: var(--font-pixel);
