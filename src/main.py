@@ -1,36 +1,31 @@
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 import sys
+import traceback
 
 import pygame
 
-SRC_DIR = str(Path(__file__).resolve().parent)
-if SRC_DIR not in sys.path:
-    sys.path.insert(0, SRC_DIR)
-
-from Maze.maze import play_mazerunner
-from black_jack.blackjack import play_blackjack, _find_asset, _show_result_image
-from art_pictures_and_more.art import Logo, start_bild, ascii_art_2
-from pong.ponggame import play_pong
-from quiz.quiz import game as play_quiz
-from rock_paper_sissirs.rockpapersissors import rock_paper_scissors
-from snake.snakegame import run_game
-from sudoku.sudoku_easy import play_sudoku_board
-from tic_tac_toe.tictactoe_board import play_board
-from spezial_jahreszeiten.weihnachtskalender import play_kalendar
-from jump_and_run.jumpandrun import jumpandrun
-from guess_the_number.guessnumber import guess_the_number
-from sudoku.sudoku import play_sudoku
-from tic_tac_toe.tictactoe import play_tictactoe
+SRC_DIR = Path(__file__).resolve().parent
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
 
 
 def _reset_pygame() -> None:
-    """Setzt Pygame-Display und Mixer sauber zurück, damit das nächste Spiel problemlos startet."""
+    """Setzt Pygame-Display, Mixer und Hauptmodul sauber zurück."""
     try:
         if pygame.mixer.get_init():
+            pygame.mixer.music.stop()
+            pygame.mixer.stop()
             pygame.mixer.quit()
     except Exception:
         pass
+
+    try:
+        if pygame.display.get_init():
+            pygame.display.quit()
+    except Exception:
+        pass
+
     try:
         if pygame.get_init():
             pygame.quit()
@@ -38,8 +33,14 @@ def _reset_pygame() -> None:
         pass
 
 
+def _load_attr(module_path: str, attr_name: str):
+    """Importiert ein Modul dynamisch und holt das gewünschte Attribut/Funktion."""
+    mod = __import__(module_path, fromlist=[attr_name])
+    return getattr(mod, attr_name)
+
+
 def _run_game(name: str, func) -> object:
-    """Führt ein gewähltes Spiel aus und fängt Fehler oder vorzeitiges Beenden ab."""
+    """Führt ein gewähltes Spiel mit sauberem Pygame-Reset davor und danach aus."""
     _reset_pygame()
     try:
         return func()
@@ -48,13 +49,14 @@ def _run_game(name: str, func) -> object:
         return None
     except Exception as exc:
         print(f"\n[{name}] Fehler beim Ausführen: {exc}")
+        traceback.print_exc()
         return None
     finally:
         _reset_pygame()
 
 
 def _load_zahlenraten():
-    zr_path = Path(SRC_DIR) / "math" / "zahlenraten.py"
+    zr_path = SRC_DIR / "math" / "zahlenraten.py"
     if not zr_path.exists():
         print(f"Hinweis: {zr_path} wurde nicht gefunden.")
         return lambda: print("Zahlenraten ist aktuell nicht verfügbar.")
@@ -79,10 +81,16 @@ def _play_zahlenraten_with_score() -> None:
     print(f"Zuletzt erreichte Punkte im Mathe-Rätsel: {letzte_punkte}\n")
 
 
-THANKS_IMAGE_PATH = _find_asset(
-    "Thanking.gif",
-    ("*thanking*.gif", "*thanking*.jpg", "*thanking*.png"),
-)
+def _get_thanks_image_path() -> Path | None:
+    try:
+        find_asset = _load_attr("black_jack.blackjack", "_find_asset")
+        path = find_asset(
+            "Thanking.gif",
+            ("*thanking*.gif", "*thanking*.jpg", "*thanking*.png"),
+        )
+        return Path(path) if path and Path(path).exists() else None
+    except Exception:
+        return None
 
 
 def _load_gif_frames(
@@ -94,28 +102,41 @@ def _load_gif_frames(
         return None
 
     frames: list[tuple[pygame.Surface, int]] = []
-    with Image.open(image_path) as pil_img:
-        for frame in ImageSequence.Iterator(pil_img):
-            duration = max(20, int(frame.info.get("duration", 80)))
-            rgba_frame = frame.convert("RGBA")
-            surface = pygame.image.frombuffer(
-                rgba_frame.tobytes(), rgba_frame.size, "RGBA"
-            ).copy()
-            scaled = pygame.transform.smoothscale(surface, (width, height))
-            frames.append((scaled, duration))
+    try:
+        with Image.open(image_path) as pil_img:
+            for frame in ImageSequence.Iterator(pil_img):
+                duration = max(20, int(frame.info.get("duration", 80)))
+                rgba_frame = frame.convert("RGBA")
+                surface = pygame.image.frombuffer(
+                    rgba_frame.tobytes(), rgba_frame.size, "RGBA"
+                ).copy()
+                scaled = pygame.transform.smoothscale(surface, (width, height))
+                frames.append((scaled, duration))
+    except Exception:
+        return None
+
     return frames if frames else None
 
 
-def show_thanks_animation(max_duration_ms: int = 3500):
-    if THANKS_IMAGE_PATH is None or not Path(THANKS_IMAGE_PATH).exists():
-        return
-
-    frames = _load_gif_frames(Path(THANKS_IMAGE_PATH), 640, 480)
-    if not frames:
-        _show_result_image(Path(THANKS_IMAGE_PATH), "Thanks for playing!")
+def show_thanks_animation(max_duration_ms: int = 3500) -> None:
+    thanks_path = _get_thanks_image_path()
+    if thanks_path is None:
         return
 
     _reset_pygame()
+    frames = _load_gif_frames(thanks_path, 640, 480)
+
+    if not frames:
+        try:
+            show_result_img = _load_attr("black_jack.blackjack", "_show_result_image")
+            pygame.init()
+            show_result_img(thanks_path, "Thanks for playing!")
+        except Exception:
+            pass
+        finally:
+            _reset_pygame()
+        return
+
     pygame.init()
     screen = pygame.display.set_mode((640, 480))
     pygame.display.set_caption("Thanks for playing!")
@@ -148,11 +169,20 @@ def show_thanks_animation(max_duration_ms: int = 3500):
     _reset_pygame()
 
 
-def show_start_screen():
-    print(Logo)
-    if ascii_art_2:
-        print(ascii_art_2)
-    print(start_bild)
+def show_start_screen() -> None:
+    try:
+        art_mod = __import__(
+            "art_pictures_and_more.art", fromlist=["Logo", "start_bild", "ascii_art_2"]
+        )
+        print(getattr(art_mod, "Logo", ""))
+        ascii_art_2 = getattr(art_mod, "ascii_art_2", "")
+        if ascii_art_2:
+            print(ascii_art_2)
+        start_bild = getattr(art_mod, "start_bild", "")
+        if start_bild:
+            print(start_bild)
+    except Exception:
+        print("=== ARCADE GAMES ===")
 
 
 def _choose_from_list(title: str, items: list[tuple[str, object]]) -> object:
@@ -170,81 +200,130 @@ def _choose_from_list(title: str, items: list[tuple[str, object]]) -> object:
             num = int(choice)
             if 1 <= num <= len(items):
                 return items[num - 1][1]
-        print(f"Invalid selection. Please enter a number from 1 to {len(items)} or 'Z' to go back.")
+        print(
+            f"Invalid selection. Please enter a number from 1 to {len(items)} or 'Z' to go back."
+        )
 
 
-GAMES = {
-    "Black White Games": [
-        "1. Black Jack",
-        "2. Rock, Paper and Scissors",
-        "3. Advent calendar",
-        "4. Tic Tac Toe",
-        "5. Matheaufgaben",
-        "6. Tic Tac Toe Board",
-    ],
-    "Color Games": [
-        "1. Maze Hunter (2 Players)",
-        "2. Guess the Number",
-        "3. Pong (2 Players)",
-        "4. Quiz",
-        "5. Snake",
-        "6. Sudoku",
-        "7. Jump and Run",
-        "8. Sudoku Board",
-    ],
-}
-
-
-def main():
+def main() -> None:
+    _reset_pygame()
     show_start_screen()
 
     color_games = [
-        ("Maze Hunter (2 Players)", lambda: _run_game("Maze Runner", play_mazerunner)),
-        ("Guess the Number", lambda: _run_game("Guess the Number", guess_the_number)),
-        ("Pong (2 Players)", lambda: _run_game("Pong", play_pong)),
-        ("Quiz", lambda: _run_game("Quiz", play_quiz)),
-        ("Snake", lambda: _run_game("Snake", run_game)),
-        ("Sudoku", lambda: _run_game("Sudoku", play_sudoku)),
-        ("Jump and Run", lambda: _run_game("Jump and Run", jumpandrun)),
-        ("Sudoku Board", lambda: _run_game("Sudoku Board", play_sudoku_board)),
+        (
+            "Maze Hunter (2 Players)",
+            lambda: _run_game(
+                "Maze Runner", lambda: _load_attr("Maze.maze", "play_mazerunner")()
+            ),
+        ),
+        (
+            "Guess the Number",
+            lambda: _run_game(
+                "Guess the Number",
+                lambda: _load_attr("guess_the_number.guessnumber", "guess_the_number")(),
+            ),
+        ),
+        (
+            "Pong (2 Players)",
+            lambda: _run_game("Pong", lambda: _load_attr("pong.ponggame", "play_pong")()),
+        ),
+        (
+            "Quiz",
+            lambda: _run_game("Quiz", lambda: _load_attr("quiz.quiz", "game")()),
+        ),
+        (
+            "Snake",
+            lambda: _run_game("Snake", lambda: _load_attr("snake.snakegame", "run_game")()),
+        ),
+        (
+            "Sudoku",
+            lambda: _run_game("Sudoku", lambda: _load_attr("sudoku.sudoku", "play_sudoku")()),
+        ),
+        (
+            "Jump and Run",
+            lambda: _run_game(
+                "Jump and Run", lambda: _load_attr("jump_and_run.jumpandrun", "jumpandrun")()
+            ),
+        ),
+        (
+            "Sudoku Board",
+            lambda: _run_game(
+                "Sudoku Board",
+                lambda: _load_attr("sudoku.sudoku_easy", "play_sudoku_board")(),
+            ),
+        ),
     ]
 
     bw_games = [
-        ("Black Jack", lambda: _run_game("Blackjack", play_blackjack)),
-        ("Rock, Paper and Scissors", lambda: _run_game("Rock Paper Scissors", rock_paper_scissors)),
-        ("Advent calendar", lambda: _run_game("Weihnachtskalender", play_kalendar)),
-        ("Tic Tac Toe", lambda: _run_game("Tic Tac Toe", play_tictactoe)),
+        (
+            "Black Jack",
+            lambda: _run_game(
+                "Blackjack", lambda: _load_attr("black_jack.blackjack", "play_blackjack")()
+            ),
+        ),
+        (
+            "Rock, Paper and Scissors",
+            lambda: _run_game(
+                "Rock Paper Scissors",
+                lambda: _load_attr("rock_paper_sissirs.rockpapersissors", "rock_paper_scissors")(),
+            ),
+        ),
+        (
+            "Advent calendar",
+            lambda: _run_game(
+                "Weihnachtskalender",
+                lambda: _load_attr("spezial_jahreszeiten.weihnachtskalender", "play_kalendar")(),
+            ),
+        ),
+        (
+            "Tic Tac Toe",
+            lambda: _run_game(
+                "Tic Tac Toe",
+                lambda: _load_attr("tic_tac_toe.tictactoe", "play_tictactoe")(),
+            ),
+        ),
         ("Matheaufgaben", _play_zahlenraten_with_score),
-        ("Tic Tac Toe Board", lambda: _run_game("Tic Tac Toe Board",play_board)),
+        (
+            "Tic Tac Toe Board",
+            lambda: _run_game(
+                "Tic Tac Toe Board",
+                lambda: _load_attr("tic_tac_toe.tictactoe_board", "play_board")(),
+            ),
+        ),
     ]
 
     playgame = True
-    while playgame:
-        print("\n=== MAIN MENU ===")
-        print("[C] Color Games")
-        print("[B] Black & White Games")
-        print("[Q] Quit")
+    try:
+        while playgame:
+            print("\n=== MAIN MENU ===")
+            print("[C] Color Games")
+            print("[B] Black & White Games")
+            print("[Q] Quit")
 
-        choice_one = input("Your choice (C / B / Q): ").strip().lower()
+            choice_one = input("Your choice (C / B / Q): ").strip().lower()
 
-        if choice_one == "c":
-            action = _choose_from_list("Color Games", color_games)
-            if callable(action):
-                action()
+            if choice_one == "c":
+                action = _choose_from_list("Color Games", color_games)
+                if callable(action):
+                    action()
 
-        elif choice_one == "b":
-            print("\n" * 10)
-            action = _choose_from_list("Black & White Games", bw_games)
-            if callable(action):
-                action()
+            elif choice_one == "b":
+                print("\n" * 10)
+                action = _choose_from_list("Black & White Games", bw_games)
+                if callable(action):
+                    action()
 
-        elif choice_one == "q":
-            print("Thanks for playing!")
-            show_thanks_animation()
-            playgame = False
+            elif choice_one == "q":
+                print("Thanks for playing our Arcade Games!")
+                show_thanks_animation()
+                playgame = False
 
-        else:
-            print('Please enter "C" for Color Games, "B" for Black & White Games or "Q" to Quit.')
+            else:
+                print(
+                    'Please enter "C" for Color Games, "B" for Black & White Games or "Q" to Quit.'
+                )
+    finally:
+        _reset_pygame()
 
 
 if __name__ == "__main__":
