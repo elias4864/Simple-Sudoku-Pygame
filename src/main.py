@@ -1,7 +1,9 @@
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+
 import sys
 import traceback
+
 
 import pygame
 
@@ -190,6 +192,21 @@ def show_arcade_image(
         clock.tick(60)
 
     _reset_pygame()
+
+def _play_hangman() -> None:
+    """Startet Hangman sicher über hangman.hangman (Klasse oder Funktion)."""
+    try:
+        mod = __import__("hangman.hangman", fromlist=["Hangman", "play_hangman"])
+        if hasattr(mod, "play_hangman") and callable(mod.play_hangman):
+            mod.play_hangman()
+            return
+        if hasattr(mod, "Hangman"):
+            game = mod.Hangman()
+            if hasattr(game, "main") and callable(game.main):
+                game.main()
+                return
+    except Exception as exc:
+        print(f"Hinweis: Hangman konnte nicht direkt gestartet werden ({exc}).")
 
 
 def _load_attr(module_path: str, attr_name: str):
@@ -464,6 +481,13 @@ def main() -> None:
                 lambda: _load_attr("tic_tac_toe.tictactoe_board", "play_board")(),
             ),
         ),
+
+        (
+            "Hang Man",
+            lambda: _run_game("Hangman", _play_hangman()),
+        ),
+
+
     ]
 
     playgame = True
