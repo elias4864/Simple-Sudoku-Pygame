@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Schere, Stein, Papier | ArcadeCode</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/browser-games.css">
+  <script src="../js/console-games.js" defer></script>
+</head>
+<body class="game-page" data-console-game="rock-paper-scissors">
+  <main class="game-container">
+    <a class="back-link" href="../index.html">← Zurück zu ArcadeCode</a>
+    <h1>Schere, Stein, Papier</h1>
+    <p>Wähle die Schwierigkeit und gib deine Züge in der Konsolenansicht ein.</p>
+    <p class="game-controls">Schwierigkeit: <kbd>nightmare</kbd>, <kbd>abyss</kbd>, <kbd>godmode</kbd><br>
+      Züge: <kbd>schere</kbd>, <kbd>stein</kbd>, <kbd>papier</kbd>, <kbd>brunnen</kbd>, <kbd>feder</kbd>, <kbd>schwert</kbd></p>
+
+    <section class="console-window" aria-label="Schere-Stein-Papier-Konsole">
+      <div class="console-titlebar">arcade@browser: ~/schere-stein-papier</div>
+      <div class="console-output" id="console-output" aria-live="polite" aria-relevant="additions"></div>
+      <form class="console-form" id="console-form">
+        <label class="console-prompt" for="console-input">&gt;</label>
+        <input class="console-input" id="console-input" type="text" autocomplete="off" spellcheck="false" aria-label="Dein Zug">
+        <button class="console-button" type="submit">Senden</button>
+      </form>
+    </section>
+    <div class="console-actions">
+      <button class="console-button" id="console-restart" type="button">Neues Match</button>
+    </div>
+  </main>
+</body>
+</html>

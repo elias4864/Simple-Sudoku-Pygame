@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sudoku | ArcadeCode</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 50% 35%, rgba(116, 40, 164, 0.2), transparent 58%),
+        radial-gradient(ellipse at 50% 100%, rgba(53, 215, 255, 0.1), transparent 50%),
+        linear-gradient(rgba(53, 215, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(53, 215, 255, 0.025) 1px, transparent 1px),
+        #050508;
+      background-size: auto, auto, 56px 56px, 56px 56px, auto;
+      background-attachment: fixed;
+    }
+
+    .game-container {
+      max-width: 760px;
+      margin: clamp(24px, 6vh, 60px) auto;
+      padding: clamp(20px, 4vw, 40px);
+      text-align: center;
+      border: 1px solid rgba(53, 215, 255, 0.28);
+      border-radius: 16px;
+      background: rgba(8, 10, 16, 0.9);
+      box-shadow: 0 0 38px rgba(53, 215, 255, 0.1), 0 20px 70px rgba(0, 0, 0, 0.4);
+    }
+
+    .game-frame {
+      display: block;
+      width: 100%;
+      max-width: 500px;
+      aspect-ratio: 5 / 6;
+      margin: 24px auto 0;
+      border: 1px solid rgba(53, 215, 255, 0.45);
+      border-radius: 10px;
+      background: #050505;
+      box-shadow: 0 0 26px rgba(53, 215, 255, 0.12);
+    }
+
+    .game-controls {
+      margin: 18px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.8;
+    }
+
+    .game-controls kbd {
+      padding: 2px 6px;
+      border: 1px solid rgba(186, 255, 41, 0.35);
+      border-radius: 4px;
+      color: var(--lime);
+      font: inherit;
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 20px;
+      color: var(--cyan);
+      text-decoration-color: rgba(53, 215, 255, 0.45);
+    }
+
+    .back-link:hover {
+      color: var(--lime);
+    }
+
+    @media (max-width: 600px) {
+      .game-container {
+        margin: 18px 12px;
+        padding: 18px 12px;
+      }
+
+      .game-controls {
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-container">
+    <a class="back-link" href="../index.html">← Zurück zu ArcadeCode</a>
+    <h1>Sudoku</h1>
+    <p>Löse das Sudoku oder trage deine Zahlen ein.</p>
+    <p class="game-controls">
+      Zahlen: <kbd>1–9</kbd>
+      &nbsp; Bewegen: <kbd>Pfeiltasten</kbd> oder Maus
+      &nbsp; Lösen: <kbd>Enter</kbd>
+      &nbsp; Zurücksetzen: <kbd>R</kbd>/<kbd>D</kbd>
+    </p>
+    <iframe
+      class="game-frame"
+      src="../games/sudoku-browser/build/web/index.html"
+      title="Sudoku"
+      allow="fullscreen"
+      allowfullscreen>
+    </iframe>
+  </main>
+</body>
+</html>

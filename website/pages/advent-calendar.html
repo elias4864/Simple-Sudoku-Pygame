@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Adventskalender | ArcadeCode</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/browser-games.css">
+  <script src="../js/console-games.js" defer></script>
+</head>
+<body class="game-page" data-console-game="advent-calendar">
+  <main class="game-container">
+    <a class="back-link" href="../index.html">← Zurück zu ArcadeCode</a>
+    <h1>Adventskalender</h1>
+    <p>Öffne die freigeschalteten Türchen in der Konsolenansicht.</p>
+    <p class="game-controls">Befehle: <kbd>1–24</kbd>, <kbd>zufall</kbd>, <kbd>status</kbd>, <kbd>test</kbd>, <kbd>reset</kbd>, <kbd>q</kbd></p>
+
+    <section class="console-window" aria-label="Adventskalender-Konsole">
+      <div class="console-titlebar">arcade@browser: ~/adventskalender</div>
+      <div class="console-output" id="console-output" aria-live="polite" aria-relevant="additions"></div>
+      <form class="console-form" id="console-form">
+        <label class="console-prompt" for="console-input">&gt;</label>
+        <input class="console-input" id="console-input" type="text" autocomplete="off" spellcheck="false" aria-label="Kalenderbefehl">
+        <button class="console-button" type="submit">Senden</button>
+      </form>
+    </section>
+    <div class="console-actions">
+      <button class="console-button" id="console-restart" type="button">Kalender neu laden</button>
+    </div>
+  </main>
+</body>
+</html>
