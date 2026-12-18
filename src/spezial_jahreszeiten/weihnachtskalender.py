@@ -399,6 +399,14 @@ def zeige_countdown(heute: date | None = None) -> str:
     return "📅 Hinweis: Außerhalb des Dezembers – aktiviere 'test', um alle Türchen auszuprobieren."
 
 
+def zeig_countdown_silvester(heute: date |None = None) -> str:
+    """
+
+    :param heute:
+    :return:
+    """
+
+
 def zeig_countdown_stephanstag(heute: date | None = None) -> str:
     """Zeigt die Anzahl Tage bis Stephanstag (26. Dezember) an."""
     stichtag = heute or date.today()
@@ -436,6 +444,24 @@ def zeig_countdown_neujahr(heute: date | None = None) -> str:
         f"🥂 Heute ist der {stichtag.day}.{stichtag.month}.{stichtag.year} – "
         f"noch {rest} {tag_wort} bis Neujahr (1. Januar {naechstes_neujahr.year})!"
     )
+
+
+def zeig_countdown_weihnachten(heute: date | None = None) -> str:
+    """Countdown bis Weihnachten."""
+    stichtag = heute or date.today()
+
+    weihnachten = date(stichtag.year, 12, 25)
+
+    if stichtag > weihnachten:
+        weihnachten = date(stichtag.year + 1, 12, 25)
+
+    rest = (weihnachten - stichtag).days
+
+    if rest == 0:
+        return "🎄 Frohe Weihnachten! Heute ist der 1. Weihnachtstag!"
+
+    return f"🎄 Noch {rest} Tage bis Weihnachten!"
+
 
 
 def zeige_status_uebersicht(geoeffnet: list[int], erlaubter_tag: int) -> None:
@@ -562,7 +588,7 @@ def play_kalendar(
     testmodus = False
 
     print(zeige_countdown())
-    for msg in (zeig_countdown_nikolaus(), zeig_countdown_stephanstag(), zeig_countdown_neujahr()):
+    for msg in (zeig_countdown_nikolaus(), zeig_countdown_stephanstag(), zeig_countdown_neujahr(),zeig_countdown_weihnachten()):
         if msg:
             print(msg)
 
