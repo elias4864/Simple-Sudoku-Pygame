@@ -1,3 +1,5 @@
+# ruff: noqa: FLY002
+
 from pathlib import Path
 
 ART_DIR = Path(__file__).resolve().parent

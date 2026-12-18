@@ -1,6 +1,7 @@
-from pathlib import Path
 import random
 import re
+from pathlib import Path
+
 import pygame
 
 WIDTH = 720
@@ -220,7 +221,7 @@ def _load_via_pil(path: Path, scale_size=None, convert_alpha: bool = True):
         if scale_size is not None:
             surface = pygame.transform.scale(surface, scale_size)
         return surface
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - Pillow decoding is a best-effort fallback
         print(f"PIL-Fallback für {path} fehlgeschlagen: {err}")
         return None
 
@@ -272,7 +273,7 @@ def _load_gif_frames(
                 return frames
         except ImportError:
             print("Hinweis: Pillow (PIL) nicht installiert – nutze Bild-Fallback.")
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - GIF loading is a best-effort fallback
             print(f"Fehler beim Laden des GIFs {image_path}: {err}")
 
     img = load_image_safely(image_path, scale_size=(width, height), convert_alpha=True)

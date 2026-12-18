@@ -3,6 +3,7 @@ import math
 import struct
 import sys
 from pathlib import Path
+
 import pygame
 
 WIDTH, HEIGHT = 900, 500
@@ -217,7 +218,7 @@ def _load_gif_frames(
                 return frames
         except ImportError:
             print("Hinweis: Pillow (PIL) nicht installiert – nutze Bild-Fallback.")
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - GIF loading is a best-effort fallback
             print(f"Fehler beim Laden des GIFs {image_path}: {err} – nutze Bild-Fallback.")
 
     img = load_image_safely(image_path, scale_size=(width, height), convert_alpha=True, fallback_surface=fallback_surface)
@@ -305,9 +306,7 @@ def show_welcome_screen(welcome_frames, welcome_sound) -> bool:
             if event.type == pygame.QUIT:
                 return False
             if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    return False
-                return True
+                return event.key != pygame.K_ESCAPE
             if event.type == pygame.MOUSEBUTTONDOWN:
                 return True
 
@@ -422,10 +421,14 @@ def jumpandrun():
                     reset_game()
                     print_thanks = True
 
-                if event.key in (pygame.K_SPACE, pygame.K_UP, pygame.K_w):
-                    if on_ground and not game_won and not game_lost:
-                        velocity_y = jump_strength
-                        on_ground = False
+                if (
+                    event.key in (pygame.K_SPACE, pygame.K_UP, pygame.K_w)
+                    and on_ground
+                    and not game_won
+                    and not game_lost
+                ):
+                    velocity_y = jump_strength
+                    on_ground = False
 
         keys = pygame.key.get_pressed()
 
@@ -441,17 +444,17 @@ def jumpandrun():
             if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
                 move_dx += speed_px_per_sec * dt_seconds
 
-            player.x += int(round(move_dx))
+            player.x += round(move_dx)
             player.left = max(player.left, 0)
             player.right = min(player.right, WIDTH)
 
             velocity_y += gravity * (dt_seconds * 60.0)
-            player.y += int(round(velocity_y * (dt_seconds * 60.0)))
+            player.y += round(velocity_y * (dt_seconds * 60.0))
 
             on_ground = False
             for platform in platforms:
                 if player.colliderect(platform):
-                    if velocity_y >= 0 and player.bottom - int(round(velocity_y * (dt_seconds * 60.0))) <= platform.top + 8:
+                    if velocity_y >= 0 and player.bottom - round(velocity_y * (dt_seconds * 60.0)) <= platform.top + 8:
                         player.bottom = platform.top
                         velocity_y = 0.0
                         on_ground = True

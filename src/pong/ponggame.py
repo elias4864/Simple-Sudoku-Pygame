@@ -1,11 +1,13 @@
-from collections import deque
-from datetime import datetime
 import io
 import math
-from pathlib import Path
 import random
 import struct
 import wave
+from collections import deque
+from datetime import datetime
+from pathlib import Path
+from typing import ClassVar
+
 import pygame
 
 try:
@@ -327,7 +329,7 @@ class Striker:
             if self.boost_timer_ms <= 0:
                 self.reset_buff()
 
-    def apply_magnet_pull(self, ball: "Ball", frame_scale: float):
+    def apply_magnet_pull(self, ball: Ball, frame_scale: float):
         if self.active_buff != "magnet":
             return
 
@@ -354,7 +356,7 @@ class Striker:
                     min(1.35, ball.yFac + (0.018 if dy > 0 else -0.018) * falloff * frame_scale),
                 )
 
-    def compute_bot_direction(self, ball: "Ball") -> float:
+    def compute_bot_direction(self, ball: Ball) -> float:
         striker_center_y = self.posy + self.height / 2.0
         diff_y = ball.posy - striker_center_y
         if abs(diff_y) < 3.0:
@@ -534,7 +536,7 @@ class Ball:
 
 
 class PowerUp:
-    LABELS = {
+    LABELS: ClassVar = {
         "speed": ("S", YELLOW),
         "big": ("B", YELLOW),
         "magnet": ("M", MAGENTA),
@@ -601,7 +603,7 @@ def _load_animated_gif(gif_path: Path, size: tuple[int, int] = (520, 320)) -> li
                     frames.append((_round_surface(surf, radius=16), max(20, dur_ms)))
             if frames:
                 return frames
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 - Pillow is optional and GIF loading is best-effort
             pass
 
     try:
@@ -691,7 +693,7 @@ def _read_player_directions(
     geek1: Striker,
     geek2: Striker,
     geek3: Striker,
-    ball: "Ball",
+    ball: Ball,
 ) -> tuple[float, float, float]:
     if all_bots_enabled:
         d1 = geek1.compute_bot_direction(ball)

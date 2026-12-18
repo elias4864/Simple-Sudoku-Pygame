@@ -608,7 +608,7 @@ fenster.bind("<Control-y>", redo_zug)
 # ==============================================================================
 def neues_spiel(seed=None):
     global aktuelles_feld, aktuelle_loesung, startzeit, spiel_laeuft, tipps_verfuegbar
-    global aktueller_modus, arcade_restzeit
+    global arcade_restzeit
 
     undo_stack.clear()
     redo_stack.clear()
@@ -811,9 +811,11 @@ def tipp_geben():
     kandidaten = []
     for r in range(9):
         for c in range(9):
-            if aktuelles_feld[r][c] == 0:
-                if eingaben[r][c].get().strip() != str(aktuelle_loesung[r][c]):
-                    kandidaten.append((r, c))
+            if (
+                aktuelles_feld[r][c] == 0
+                and eingaben[r][c].get().strip() != str(aktuelle_loesung[r][c])
+            ):
+                kandidaten.append((r, c))
 
     if not kandidaten:
         status_label.config(text="Bereits alle Zahlen richtig ausgefüllt!", fg="#86EFAC")
@@ -888,7 +890,7 @@ def spiel_speichern():
         with open(SAVE_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f)
         status_label.config(text="💾 Spielstand erfolgreich gespeichert!", fg="#4ADE80")
-    except Exception as ex:
+    except (OSError, json.JSONDecodeError, TypeError, ValueError) as ex:
         messagebox.showerror("Fehler", f"Konnte nicht speichern: {ex}")
 
 
@@ -937,7 +939,7 @@ def spiel_laden():
         alle_hervorhebungen_zuruecksetzen()
         restzaehler_aktualisieren()
         status_label.config(text="📂 Spielstand erfolgreich geladen!", fg="#4ADE80")
-    except Exception as ex:
+    except (OSError, json.JSONDecodeError, TypeError, ValueError) as ex:
         messagebox.showerror("Fehler", f"Konnte Spielstand nicht laden: {ex}")
 
 

@@ -1,9 +1,10 @@
-from datetime import datetime
-from pathlib import Path
-from random import choice, choices as weighted_choices, random
 import subprocess
 import sys
 import time
+from datetime import datetime
+from pathlib import Path
+from random import choice, random
+from random import choices as weighted_choices
 
 try:
     import pygame

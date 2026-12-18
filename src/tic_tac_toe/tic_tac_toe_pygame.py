@@ -1,9 +1,9 @@
 
-from sys import path
 
-import pygame as pg
 import sys
 from random import randint
+
+import pygame as pg
 
 #Fenster Grösse in Pixeln
 WIN_SIZE = 456
@@ -60,12 +60,11 @@ class TicTacToe:
         col, row = map(int, current_cell)
 
         # Prüfen ob die Maus innerhalb des Spielfelds ist
-        if 0 <= row < 3 and 0 <= col < 3:
-            if self.game_array[row][col] == INF:
-                self.game_array[row][col] = self.player
-                self.player = not self.player
-                self.game_steps += 1
-                self.check_winner()
+        if 0 <= row < 3 and 0 <= col < 3 and self.game_array[row][col] == INF:
+            self.game_array[row][col] = self.player
+            self.player = not self.player
+            self.game_steps += 1
+            self.check_winner()
 
     def draw_objekts(self):
         for y,row in enumerate(self.game_array):
@@ -93,7 +92,7 @@ class TicTacToe:
         if self.winner:
             pg.display.set_caption(f'Player"{self.winner}"wins! Press Enter to Restart')
         elif self.game_steps == 9:
-            pg.display.set_caption(f'Game Over! Press Enter to Restart')
+            pg.display.set_caption('Game Over! Press Enter to Restart')
 
     def draw(self):
         self.game.screen.blit(self.field_image, (0, 0))
@@ -129,13 +128,11 @@ class Game:
                 sys.exit()
 
             #Prüfung ob die linke Maustaste gedrückt wurde
-            if event.type == pg.MOUSEBUTTONDOWN:
-                if event.button == 1:
-                    self.tic_tac_toe.run_game_process(event.pos)
+            if event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
+                self.tic_tac_toe.run_game_process(event.pos)
 
-            if event.type == pg.KEYDOWN:
-                if event.key == pg.K_RETURN:
-                    self.new_game()
+            if event.type == pg.KEYDOWN and event.key == pg.K_RETURN:
+                self.new_game()
 
     # Haupt fuktion führt das Spiel aus
     def run(self):

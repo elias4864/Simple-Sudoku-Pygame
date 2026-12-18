@@ -1,7 +1,7 @@
-from importlib.util import module_from_spec, spec_from_file_location
-from pathlib import Path
 import sys
 import traceback
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
 
 import pygame
 
@@ -17,19 +17,19 @@ def _reset_pygame() -> None:
             pygame.mixer.music.stop()
             pygame.mixer.stop()
             pygame.mixer.quit()
-    except Exception:
+    except Exception:  # noqa: S110, BLE001 - cleanup is best-effort during shutdown
         pass
 
     try:
         if pygame.display.get_init():
             pygame.display.quit()
-    except Exception:
+    except Exception:  # noqa: S110, BLE001 - cleanup is best-effort during shutdown
         pass
 
     try:
         if pygame.get_init():
             pygame.quit()
-    except Exception:
+    except Exception:  # noqa: S110, BLE001 - cleanup is best-effort during shutdown
         pass
 
 
@@ -47,7 +47,7 @@ def _run_game(name: str, func) -> object:
     except SystemExit:
         print(f"\n[{name}] wurde beendet – zurück zum Hauptmenü.")
         return None
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - game isolation keeps the menu running
         print(f"\n[{name}] Fehler beim Ausführen: {exc}")
         traceback.print_exc()
         return None
@@ -89,7 +89,7 @@ def _get_thanks_image_path() -> Path | None:
             ("*thanking*.gif", "*thanking*.jpg", "*thanking*.png"),
         )
         return Path(path) if path and Path(path).exists() else None
-    except Exception:
+    except Exception:  # noqa: BLE001 - missing assets use a non-animated fallback
         return None
 
 
@@ -112,7 +112,7 @@ def _load_gif_frames(
                 ).copy()
                 scaled = pygame.transform.smoothscale(surface, (width, height))
                 frames.append((scaled, duration))
-    except Exception:
+    except Exception:  # noqa: BLE001 - Pillow and Pygame decoding failures use a fallback
         return None
 
     return frames if frames else None
@@ -131,7 +131,7 @@ def show_thanks_animation(max_duration_ms: int = 3500) -> None:
             show_result_img = _load_attr("black_jack.blackjack", "_show_result_image")
             pygame.init()
             show_result_img(thanks_path, "Thanks for playing!")
-        except Exception:
+        except Exception:  # noqa: S110, BLE001 - optional thanks animation must not block the menu
             pass
         finally:
             _reset_pygame()
@@ -181,7 +181,7 @@ def show_start_screen() -> None:
         start_bild = getattr(art_mod, "start_bild", "")
         if start_bild:
             print(start_bild)
-    except Exception:
+    except Exception:  # noqa: BLE001 - ASCII/asset startup output is optional
         print("=== ARCADE GAMES ===")
 
 

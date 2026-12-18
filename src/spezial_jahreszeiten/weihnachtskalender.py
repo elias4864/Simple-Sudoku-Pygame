@@ -1,12 +1,13 @@
-from datetime import date
 import json
 import math
-from pathlib import Path
 import random
-from PIL import Image, ImageDraw, ImageFont
+from datetime import date
+from pathlib import Path
+
 import numpy as np
 from moviepy.audio.io.AudioFileClip import AudioFileClip
 from moviepy.video.VideoClip import VideoClip
+from PIL import Image, ImageDraw, ImageFont
 
 from art_pictures_and_more.art import ASCII_MOTIVE, ASCII_SDCII
 
@@ -302,7 +303,7 @@ def zeige_weihnachtskalender_bild(pfad: Path = WEIHNACHTSBILD) -> bool:
             img.show()
         print(f"🎄 Weihnachtskalender-Bild wurde geöffnet: {pfad}")
         return True
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - opening an optional image can fail in several libraries
         print(f"Fehler beim Öffnen von {pfad}: {err}")
         return False
 
@@ -320,7 +321,7 @@ def spiele_glockensound(tag: int | None = None) -> None:
         sound = pygame.mixer.Sound(str(sound_pfad))
         sound.set_volume(0.6)
         sound.play()
-    except Exception:
+    except Exception:  # noqa: S110, BLE001 - optional sound cleanup and playback must not stop the game
         pass
 
 
@@ -481,7 +482,7 @@ def zeige_kalender_gitter(
         print("| " + " ".join(zeile_teile) + " |")
 
     print("+------------------------------------------------------+")
-    print("  ✔ Geöffnet ({}/24)  |  ★ Heute  |  ○ Offen  |  🔒 Gesperrt".format(len(geoeffnet)))
+    print(f"  ✔ Geöffnet ({len(geoeffnet)}/24)  |  ★ Heute  |  ○ Offen  |  🔒 Gesperrt")
 
 
 def oeffne_tuerchen(

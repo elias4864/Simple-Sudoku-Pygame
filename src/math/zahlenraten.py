@@ -1,7 +1,7 @@
-from pathlib import Path
 import random
 import threading
 import time
+from pathlib import Path
 
 try:
     from PIL import Image, ImageSequence
@@ -253,7 +253,7 @@ def _load_animated_gif(gif_path: Path, size: tuple[int, int] = (520, 320)):
                     frames.append((_round_surface(surf, radius=16), max(20, dur_ms)))
             if frames:
                 return frames
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - GIF decoding is a best-effort fallback
             print(f"GIF konnte mit Pillow nicht geladen werden ({gif_path}): {exc}")
 
     try:

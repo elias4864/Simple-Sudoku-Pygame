@@ -1,9 +1,8 @@
-from pathlib import Path
 import random
 import time
+from pathlib import Path
 
 import pygame
-
 
 MODULE_DIR = Path(__file__).resolve().parent
 BASE_DIR = MODULE_DIR
@@ -204,7 +203,7 @@ def _load_gif_frames(
                 ).copy()
                 scaled = pygame.transform.smoothscale(surface, (width, height))
                 frames.append((scaled, duration))
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - asset decoding is a best-effort fallback
         print(f"Fehler beim Laden des GIFs {image_path}: {err}")
         return None
 

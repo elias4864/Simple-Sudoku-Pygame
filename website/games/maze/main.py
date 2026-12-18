@@ -10,7 +10,7 @@ if str(BASE_DIR) not in sys.path:
 
 
 async def main():
-    from Maze.maze import play_mazerunner
+    from maze.maze import play_mazerunner
 
     await play_mazerunner()
 

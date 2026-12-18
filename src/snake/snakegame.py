@@ -1,11 +1,12 @@
-from datetime import datetime
 import json
-from pathlib import Path
 import random
-from PIL import Image, ImageSequence
-import pygame
+from datetime import datetime
+from pathlib import Path
 
-from black_jack.blackjack import _find_asset, DRAW_IMAGE_PATH
+import pygame
+from PIL import Image, ImageSequence
+
+from black_jack.blackjack import _find_asset
 
 WIDTH = 600
 HEIGHT = 400
@@ -216,7 +217,7 @@ def load_gif_frames(path: Path | str | None, size: tuple[int, int] | None = None
 
         print(f"Erfolg: Bild/GIF geladen ({img_path.name}, {len(frames)} Frames)")
         return frames
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - asset loading failures use an empty frame list
         print(f"Fehler beim Laden von {img_path}: {err}")
         return []
 

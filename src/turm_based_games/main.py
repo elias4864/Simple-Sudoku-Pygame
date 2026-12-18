@@ -1,5 +1,5 @@
-from pathlib import Path
 import sys
+from pathlib import Path
 
 # Sicherstellen, dass `src/` im Suchpfad liegt, auch wenn `main.py` direkt gestartet wird.
 SRC_DIR = Path(__file__).resolve().parent.parent
