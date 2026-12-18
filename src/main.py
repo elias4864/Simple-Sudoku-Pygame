@@ -5,32 +5,191 @@ import traceback
 
 import pygame
 
+
 SRC_DIR = Path(__file__).resolve().parent
-if str(SRC_DIR) not in sys.path:
-    sys.path.insert(0, str(SRC_DIR))
+PROJECT_ROOT = SRC_DIR.parent if SRC_DIR.name == "src" else SRC_DIR
+
+for p in (SRC_DIR, PROJECT_ROOT):
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
 
 
 def _reset_pygame() -> None:
-    """Setzt Pygame-Display, Mixer und Hauptmodul sauber zurück."""
-    try:
-        if pygame.mixer.get_init():
-            pygame.mixer.music.stop()
-            pygame.mixer.stop()
-            pygame.mixer.quit()
-    except Exception:
-        pass
-
-    try:
-        if pygame.display.get_init():
-            pygame.display.quit()
-    except Exception:
-        pass
-
+    """Setzt Pygame-Display und Module sauber zurück."""
     try:
         if pygame.get_init():
+            pygame.display.quit()
             pygame.quit()
     except Exception:
         pass
+
+
+def _find_asset_path(*relative_candidates: str | Path) -> Path | None:
+    """Sucht eine Datei über Projekt-Root, SRC_DIR und typische Asset-Ordner."""
+    search_bases = [PROJECT_ROOT, SRC_DIR]
+    extra_dirs = [
+        Path("assets") / "images",
+        Path("assets") / "gifs",
+        Path("assets"),
+        Path("src") / "assets" / "images",
+        Path("src") / "assets" / "gifs",
+        Path("src") / "assets",
+    ]
+
+    candidates: list[Path] = []
+    for base in search_bases:
+        for rel in relative_candidates:
+            rel_path = Path(rel)
+            candidates.append(base / rel_path)
+            for folder in extra_dirs:
+                candidates.append(base / folder / rel_path.name)
+
+    for path in candidates:
+        if path.exists():
+            return path.resolve()
+    return None
+
+
+def _resolve_red_arcade_path() -> Path:
+    found = _find_asset_path(
+        Path("assets") / "images" / "",
+        Path("assets") / "images" / "red_arcade.jpg",
+        Path("assets") / "images" / "arcade.png",
+        Path("assets") / "images" / "arcade.jpg",
+        Path("red_arcade.png"),
+        Path("arcade.png"),
+    )
+    if found is not None:
+        return found
+    return PROJECT_ROOT / "assets" / "images" / "red_arcade.png"
+
+
+RED_ARCADE_PATH: Path = _resolve_red_arcade_path()
+
+
+def _resolve_arcade_logo_path() -> Path:
+    """Sucht das Arcade-Logo für Start- und Endbildschirm."""
+    found = _find_asset_path(
+        Path("assets") / "images" / "arcade-logo.png",
+        Path("assets") / "images" / "arcadecode-logo.png",
+        Path("website") / "public" / "assets" / "arcadecode-logo.png",
+        Path("arcade-logo.png"),
+        Path("arcadecode-logo.png"),
+    )
+    if found is not None:
+        return found
+    return PROJECT_ROOT / "assets" / "images" / "arcade-logo.png"
+
+
+ARCADE_LOGO_PATH: Path = _resolve_arcade_logo_path()
+
+
+def _show_arcade_fallback(max_duration_ms: int = 2000) -> None:
+    """Fallback-Anzeige, wenn kein Arcade-Bild gefunden oder geladen werden konnte."""
+    pygame.init()
+    screen = pygame.display.set_mode((640, 480))
+    pygame.display.set_caption("Thanks for playing our Arcade Games")
+    font_big = pygame.font.SysFont(None, 56)
+    font_small = pygame.font.SysFont(None, 32)
+    clock = pygame.time.Clock()
+    start_ticks = pygame.time.get_ticks()
+
+    while pygame.time.get_ticks() - start_ticks < max_duration_ms:
+        for event in pygame.event.get():
+            if event.type in (pygame.QUIT, pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
+                _reset_pygame()
+                return
+
+        screen.fill((25, 25, 35))
+        title = font_big.render("ARCADE GAMES", True, (235, 75, 75))
+        subtitle = font_small.render("Thanks for playing!", True, (235, 235, 245))
+        screen.blit(title, title.get_rect(center=(320, 210)))
+        screen.blit(subtitle, subtitle.get_rect(center=(320, 275)))
+        pygame.display.flip()
+        clock.tick(60)
+
+    _reset_pygame()
+
+
+def _load_image_surface(image_path: Path, width: int, height: int) -> pygame.Surface | None:
+    if not image_path.exists():
+        return None
+
+    try:
+        surface = pygame.image.load(str(image_path))
+        return pygame.transform.smoothscale(surface.convert_alpha(), (width, height))
+    except Exception:
+        pass
+
+    try:
+        from PIL import Image
+
+        with Image.open(image_path) as pil_img:
+            rgba = pil_img.convert("RGBA")
+            surface = pygame.image.frombuffer(
+                rgba.tobytes(), rgba.size, "RGBA"
+            ).copy()
+            return pygame.transform.smoothscale(surface, (width, height))
+    except Exception:
+        return None
+
+
+def show_arcade_image(
+    image_path: Path | None = None, max_duration_ms: int = 3000
+) -> None:
+    candidates = [
+        p
+        for p in (
+            image_path,
+            RED_ARCADE_PATH,
+            _resolve_red_arcade_path(),
+            ARCADE_LOGO_PATH,
+            _resolve_arcade_logo_path(),
+        )
+        if p is not None
+    ]
+
+    _reset_pygame()
+    surface: pygame.Surface | None = None
+    resolved_path: Path | None = None
+
+    for candidate in candidates:
+        if candidate.exists():
+            loaded = _load_image_surface(candidate, 640, 480)
+            if loaded is not None:
+                surface = loaded
+                resolved_path = candidate
+                break
+
+    if surface is None:
+        print("Hinweis: Kein Arcade-Bild gefunden/ladbar – nutze Fallback.")
+        _show_arcade_fallback(min(max_duration_ms, 8000))
+        return
+
+    print(f"Zeige Arcade-Bild: {resolved_path}")
+    pygame.init()
+    screen = pygame.display.set_mode((640, 480))
+    pygame.display.set_caption("Arcade Games")
+
+    clock = pygame.time.Clock()
+    start_ticks = pygame.time.get_ticks()
+    running = True
+
+    while running:
+        now = pygame.time.get_ticks()
+        for event in pygame.event.get():
+            if event.type in (pygame.QUIT, pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
+                running = False
+
+        if now - start_ticks >= max_duration_ms:
+            running = False
+
+        screen.fill((25, 25, 35))
+        screen.blit(surface, (0, 0))
+        pygame.display.flip()
+        clock.tick(60)
+
+    _reset_pygame()
 
 
 def _load_attr(module_path: str, attr_name: str):
@@ -56,9 +215,12 @@ def _run_game(name: str, func) -> object:
 
 
 def _load_zahlenraten():
-    zr_path = SRC_DIR / "math" / "zahlenraten.py"
-    if not zr_path.exists():
-        print(f"Hinweis: {zr_path} wurde nicht gefunden.")
+    zr_path = _find_asset_path(
+        Path("math") / "zahlenraten.py",
+        Path("src") / "math" / "zahlenraten.py",
+    )
+    if zr_path is None:
+        print(f"Hinweis: zahlenraten.py wurde nicht gefunden (gesucht in {SRC_DIR} / {PROJECT_ROOT}).")
         return lambda: print("Zahlenraten ist aktuell nicht verfügbar.")
 
     spec = spec_from_file_location("custom_zahlenraten_game", zr_path)
@@ -82,13 +244,22 @@ def _play_zahlenraten_with_score() -> None:
 
 
 def _get_thanks_image_path() -> Path | None:
+    found = _find_asset_path(
+        Path("assets") / "images" / "Thanking.gif",
+        Path("assets") / "gifs" / "Thanking.gif",
+        Path("black_jack") / "Thanking.gif",
+        Path("Thanking.gif"),
+    )
+    if found is not None:
+        return found
+
     try:
         find_asset = _load_attr("black_jack.blackjack", "_find_asset")
         path = find_asset(
             "Thanking.gif",
             ("*thanking*.gif", "*thanking*.jpg", "*thanking*.png"),
         )
-        return Path(path) if path and Path(path).exists() else None
+        return Path(path).resolve() if path and Path(path).exists() else None
     except Exception:
         return None
 
@@ -183,6 +354,9 @@ def show_start_screen() -> None:
             print(start_bild)
     except Exception:
         print("=== ARCADE GAMES ===")
+        logo_path = _resolve_arcade_logo_path()
+        if logo_path.exists():
+            print(f"Arcade-Logo gefunden: {logo_path}")
 
 
 def _choose_from_list(title: str, items: list[tuple[str, object]]) -> object:
@@ -314,7 +488,8 @@ def main() -> None:
                     action()
 
             elif choice_one == "q":
-                print("Thanks for playing our Arcade Games!")
+                print("Thanks for playing our Arcade Games!", RED_ARCADE_PATH)
+                show_arcade_image(ARCADE_LOGO_PATH if RED_ARCADE_PATH.exists() is False else RED_ARCADE_PATH)
                 show_thanks_animation()
                 playgame = False
 
