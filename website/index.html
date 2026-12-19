@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#050505">
+  <meta name="google-site-verification" content="ZHnz1JOaDtWq6ZfFxbf6dslDh8CwY4KI8FdcqEDG-Dc" />
   <title>Welcome Arcade</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./css/style.css">
-  <meta name="google-site-verification" content="ZHnz1JOaDtWq6ZfFxbf6dslDh8CwY4KI8FdcqEDG-Dc" />
 </head>
 <body>
   <header class="topbar">
@@ -43,7 +43,7 @@
     <section class="games-section" id="games" aria-labelledby="games-title">
       <div class="section-heading">
         <div><p class="section-kicker">Auswahl</p>        <h2 id="games-title">Unsere Spiele</h2></div>
-        <span class="game-count">02 / 02</span>
+        <span class="game-count">06 / 06</span>
       </div>
       <div class="game-grid">
 
@@ -56,6 +56,14 @@
           </div>
         </article>
 
+        <article class="game-card featured" data-frame-title="TicTacToe">
+          <pre class="ascii-frame" aria-hidden="true"></pre>
+          <div class="game-card-content">
+            <div class="card-top"><span>02</span><span class="status">Bereit</span></div>
+            <h2>TicTacToe</h2><p>Drei in einer Reihe.</p>
+            <a class="game-card-play" href="pages/tictactoe.html">Spielen</a>
+          </div>
+        </article>
         <!-- Noch nicht implementierte Browser-Spiele:
         <article class="game-card" data-frame-title="PONG">
           <pre class="ascii-frame" aria-hidden="true"></pre>
@@ -77,9 +85,33 @@
         <article class="game-card" data-frame-title="MAZE HUNTER">
           <pre class="ascii-frame" aria-hidden="true"></pre>
           <div class="game-card-content">
-            <div class="card-top"><span>01</span><span class="status">Bereit</span></div>
+            <div class="card-top"><span>03</span><span class="status">Bereit</span></div>
             <h2>Maze Hunter</h2><p>Finde deinen Weg durch das Labyrinth.</p>
             <a class="game-card-play" href="pages/maze.html">Spielen</a>
+          </div>
+        </article>
+        <article class="game-card" data-frame-title="GUESS THE NUMBER">
+          <pre class="ascii-frame" aria-hidden="true"></pre>
+          <div class="game-card-content">
+            <div class="card-top"><span>04</span><span class="status">Bereit</span></div>
+            <h2>Guess the Number</h2><p>Errate die geheime Zahl mit möglichst wenigen Versuchen.</p>
+            <a class="game-card-play" href="games/guess-the-number/index.html">Spielen</a>
+          </div>
+        </article>
+        <article class="game-card" data-frame-title="ADVENTSKALENDER">
+          <pre class="ascii-frame" aria-hidden="true"></pre>
+          <div class="game-card-content">
+            <div class="card-top"><span>05</span><span class="status">Bereit</span></div>
+            <h2>Adventskalender</h2><p>Öffne die 24 Türchen und entdecke täglich neue Überraschungen.</p>
+            <a class="game-card-play" href="games/advent-calendar/index.html">Spielen</a>
+          </div>
+        </article>
+        <article class="game-card" data-frame-title="SCHERE STEIN PAPIER">
+          <pre class="ascii-frame" aria-hidden="true"></pre>
+          <div class="game-card-content">
+            <div class="card-top"><span>06</span><span class="status">Bereit</span></div>
+            <h2>Schere, Stein, Papier</h2><p>Fordere den Computer in einem taktischen Duell heraus.</p>
+            <a class="game-card-play" href="games/rock-paper-scissors/index.html">Spielen</a>
           </div>
         </article>
         <!-- Noch nicht implementierte Browser-Spiele:
@@ -107,28 +139,12 @@
             <button type="button" data-game="tic-tac-toe">Spielen</button>
           </div>
         </article>
-        <article class="game-card" data-frame-title="SCHERE STEIN PAPIER">
-          <pre class="ascii-frame" aria-hidden="true"></pre>
-          <div class="game-card-content">
-            <div class="card-top"><span>08</span><span class="status">Bereit</span></div>
-            <h2>Schere, Stein, Papier</h2><p>Wähle deinen Zug und tritt gegen den Computer an.</p>
-            <button type="button" data-game="rock-paper-scissors">Spielen</button>
-          </div>
-        </article>
         <article class="game-card" data-frame-title="BLACKJACK">
           <pre class="ascii-frame" aria-hidden="true"></pre>
           <div class="game-card-content">
             <div class="card-top"><span>09</span><span class="status">Bereit</span></div>
             <h2>Blackjack</h2><p>Nähere dich 21, ohne sie zu überschreiten.</p>
             <button type="button" data-game="blackjack">Spielen</button>
-          </div>
-        </article>
-        <article class="game-card" data-frame-title="ADVENTSKALENDER">
-          <pre class="ascii-frame" aria-hidden="true"></pre>
-          <div class="game-card-content">
-            <div class="card-top"><span>10</span><span class="status">Bereit</span></div>
-            <h2>Adventskalender</h2><p>Öffne die Weihnachtstürchen und entdecke jeden Tag neue  Überraschungen.</p>
-            <button type="button" data-game="advent-calendar">Spielen</button>
           </div>
         </article>
         -->
@@ -142,14 +158,16 @@
         <p>Lade den Projekt-Quellcode als ZIP herunter und richte die Spiele lokal mit Python ein.</p>
         <p class="download-note">Enthält den Quellcode, keine fertige Windows-EXE. Python und Projekt-Abhängigkeiten müssen lokal eingerichtet sein.</p>
       </div>
-      <a
-        class="download-button"
-        href="https://github.com/elias4864/Simple-Sudoku-Pygame/archive/refs/heads/main.zip"
-        aria-label="ArcadeCode Quellcode als ZIP von GitHub herunterladen"
-      >
-        <span aria-hidden="true">&gt;_</span>
-        Quellcode als ZIP herunterladen
-      </a>
+      <div class="download-links">
+        <a
+          class="download-button"
+          href="https://github.com/user-attachments/files/36546798/CodeArcade-V.1.0.0.n.zip"
+          aria-label="ArcadeCode Version 1.0.0n als ZIP herunterladen"
+        >
+          <span aria-hidden="true">&gt;_</span>
+          Version 1.0.0n herunterladen
+        </a>
+      </div>
     </section>
   </main>
 
@@ -168,15 +186,9 @@
     allow="fullscreen"
   ></iframe>
 </section>
- <footer class="site-footer">
-  <div class="footer-links">
-    <a href="https://github.com/Vinci4600" target="_blank" rel="noopener noreferrer">Vinci4600</a>
-    <span class="footer-sep">&amp;</span>
-    <a href="https://github.com/elias4864" target="_blank" rel="noopener noreferrer">Elias4864</a>
-  </div>
-  <span class="footer-copy">&copy; 2026 made by OneShot</span>
-</footer>
 
+
+  <footer><span><a href="https://github.com/Vinci4600">Vinci4600</a> & <a href="https://github.com/elias4864">Elias4864</a></span><span>© 2026 made by OneShot</span></footer>
   <script src="./js/main.js"></script>
 </body>
 </html>
