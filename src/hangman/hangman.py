@@ -1,7 +1,122 @@
 import os
 import random
+from pathlib import Path
 from string import ascii_letters
 import pygame
+
+from black_jack.blackjack import IMAGES_DIR, SOUNDS_DIR, ASSET_DIR, BASE_DIR
+from guess_the_number.guessnumber import MODULE_DIR
+from jump_and_run.jumpandrun import _find_first_existing
+
+
+def _find_asset(filename: str, patterns: tuple[str, ...], default_dir: Path | None = None) -> Path:
+    search_roots = [
+        IMAGES_DIR,
+        SOUNDS_DIR,
+        ASSET_DIR,
+        MODULE_DIR,
+        BASE_DIR,
+        BASE_DIR.parent,
+        BASE_DIR.parent.parent,
+    ]
+    seen_roots: list[Path] = []
+    for root in search_roots:
+        resolved = root.resolve()
+        if resolved not in seen_roots and resolved.exists():
+            seen_roots.append(resolved)
+
+    for root in seen_roots:
+        direct = root / filename
+        if direct.exists():
+            return direct
+        for pattern in patterns:
+            matches = list(root.rglob(pattern))
+            if matches:
+                return matches[0]
+
+    fallback_root = default_dir if default_dir is not None else IMAGES_DIR
+    return fallback_root / filename
+
+
+WELCOME_PATH: Path | None = _find_first_existing([
+    _find_asset(
+        "Welcome.gif",
+        ("*welcome*.gif", "*welcome*.jpg", "*welcome*.jpeg", "*welcome*.png", "*start*.gif", "*start*.png"),
+        IMAGES_DIR,
+    ),
+])
+
+CLOCK_CLICK_SOUND_PATH = _find_asset(
+    "clock_click.mp3",
+    ("*clock*click*.mp3", "*tick*.mp3", "*clock*.mp3", "*clock*click*.wav", "*tick*.wav"),
+    default_dir=SOUNDS_DIR,
+)
+
+LOST_IMAGE_PATH: Path | None = _find_first_existing([
+    _find_asset("Lost.jpg", ("*lost*.jpg", "*lost*.jpeg", "*lost*.png"), IMAGES_DIR),
+    _find_asset("Game Over.gif", ("*game over*.gif", "*gameover*.gif", "*gameover*.jpg", "*gameover*.png"), IMAGES_DIR),
+])
+
+
+def find_win_sound() -> Path:
+    return _find_asset(
+        "emand_edroff-victory-bell-success-fanfare-576275.mp3",
+        ("*victory-bell*.mp3", "*victory*.mp3", "*win*.mp3", "*win*.wav"),
+        default_dir=SOUNDS_DIR,
+    )
+
+
+def _try_set_window_icon(path: Path | None) -> None:
+    if path is None or not path.exists():
+        return
+    try:
+        icon = pygame.image.load(str(path))
+        pygame.display.set_icon(icon)
+    except Exception:
+        try:
+            from PIL import Image
+
+            with Image.open(path) as img:
+                rgba = img.convert("RGBA")
+                surface = pygame.image.frombuffer(rgba.tobytes(), rgba.size, "RGBA").copy()
+                pygame.display.set_icon(surface)
+        except Exception:
+            pass
+
+
+def _load_image_or_gif_frames(
+    path: Path | None, size: tuple[int, int]
+) -> list[tuple[pygame.Surface, int]]:
+    if path is None or not path.exists():
+        return []
+
+    try:
+        from PIL import Image, ImageSequence
+
+        frames: list[tuple[pygame.Surface, int]] = []
+        with Image.open(path) as img:
+            frame_count = getattr(img, "n_frames", 1)
+            if frame_count > 1:
+                for frame in ImageSequence.Iterator(img):
+                    duration = max(30, int(frame.info.get("duration", 90)))
+                    rgba = frame.convert("RGBA")
+                    surf = pygame.image.frombuffer(rgba.tobytes(), rgba.size, "RGBA").copy()
+                    scaled = pygame.transform.smoothscale(surf, size)
+                    frames.append((scaled, duration))
+                if frames:
+                    return frames
+
+            rgba = img.convert("RGBA")
+            surf = pygame.image.frombuffer(rgba.tobytes(), rgba.size, "RGBA").copy()
+            return [(pygame.transform.smoothscale(surf, size), 1000)]
+    except Exception:
+        pass
+
+    try:
+        surf = pygame.image.load(str(path)).convert_alpha()
+        return [(pygame.transform.smoothscale(surf, size), 1000)]
+    except Exception:
+        return []
 
 
 class Hangman:
@@ -12,7 +127,8 @@ class Hangman:
         self.width = 520
         self.height = 540
         self.screen = pygame.display.set_mode((self.width, self.height))
-        pygame.display.set_caption("Hangman")
+        pygame.display.set_caption("The Hangman-Game")
+        _try_set_window_icon(WELCOME_PATH)
 
         self.clock = pygame.time.Clock()
         self.fps = 60
@@ -24,12 +140,16 @@ class Hangman:
         self.gallow_color = pygame.Color(50, 50, 50)
         self.body_color = pygame.Color(20, 20, 20)
 
+        self.lost_frames = _load_image_or_gif_frames(LOST_IMAGE_PATH, (180, 120))
+        self.lost_frame_idx = 0
+        self.lost_last_switch_ms = 0
+
         self.words = self._load_words(words_path)
         self.reset_game()
 
     def _load_words(self, path):
-        if os.path.exists(path):
-            with open(path, "r", encoding="utf-8") as file:
+        if os.path.exists(str(path)):
+            with open(str(path), "r", encoding="utf-8") as file:
                 words = [w.strip().lower() for w in file.read().splitlines() if w.strip()]
                 if words:
                     return words
@@ -42,6 +162,8 @@ class Hangman:
         self.wrong_guess_count = 0
         self.taking_guess = True
         self.running = True
+        self.lost_frame_idx = 0
+        self.lost_last_switch_ms = pygame.time.get_ticks()
 
     def _guess_taker(self, guess_letter):
         guess_letter = guess_letter.lower()
@@ -84,12 +206,26 @@ class Hangman:
         if self.wrong_guess_count >= 6:
             pygame.draw.line(self.screen, self.body_color, (225, 185), (255, 235), 5)
 
+    def _draw_lost_media(self):
+        if not self.lost_frames:
+            return
+        now = pygame.time.get_ticks()
+        _, duration = self.lost_frames[self.lost_frame_idx]
+        if len(self.lost_frames) > 1 and now - self.lost_last_switch_ms >= duration:
+            self.lost_frame_idx = (self.lost_frame_idx + 1) % len(self.lost_frames)
+            self.lost_last_switch_ms = now
+
+        frame = self.lost_frames[self.lost_frame_idx][0]
+        self.screen.blit(frame, (320, 160))
+
     def _draw_status_and_messages(self):
         word_surface = self.font.render(f"Wort: {' '.join(self.guessed_word)}", True, (0, 0, 138))
         self.screen.blit(word_surface, (20, 340))
 
         wrong_text = " ".join(self.wrong_guesses)
-        wrong_surface = self.small_font.render(f"Fehlversuche ({self.wrong_guess_count}/6): {wrong_text}", True, (150, 0, 0))
+        wrong_surface = self.small_font.render(
+            f"Fehlversuche ({self.wrong_guess_count}/6): {wrong_text}", True, (150, 0, 0)
+        )
         self.screen.blit(wrong_surface, (20, 395))
 
         if self.guessed_word == self.secret_word:
@@ -99,6 +235,7 @@ class Hangman:
             self.screen.blit(msg, (35, 445))
         elif self.wrong_guess_count >= 6:
             self.taking_guess = False
+            self._draw_lost_media()
             pygame.draw.rect(self.screen, (70, 70, 70), (20, 440, 480, 75))
             msg = self.font.render("VERLOREN! (R = Neustart)", True, (255, 90, 90))
             self.screen.blit(msg, (35, 445))
