@@ -1,9 +1,9 @@
-from pathlib import Path
 import time
+from pathlib import Path
 
 import pygame
 
-from quiz.quiz import DRAW_IMAGE_PATH, WIDTH, HEIGHT
+from quiz.quiz import HEIGHT, WIDTH
 
 BASE_DIR = Path(__file__).resolve().parent
 ROOT_DIR = BASE_DIR.parent.parent

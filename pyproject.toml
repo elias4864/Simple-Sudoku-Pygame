@@ -14,3 +14,9 @@ dev = [
     "pygbag==0.9.2",
     "ruff>=0.17.6",
 ]
+
+[tool.ruff]
+exclude = [".venv", "website/node_modules", "website/.wrangler"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

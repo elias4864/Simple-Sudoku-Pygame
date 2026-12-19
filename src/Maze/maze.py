@@ -1,8 +1,10 @@
 def play_mazerunner():
-    from pathlib import Path
-    from Maze.maze_loader import load_walls, load_entities
-    import pygame
     import random
+    from pathlib import Path
+
+    import pygame
+
+    from Maze.maze_loader import load_entities, load_walls
 
 
     maze_folder = Path(__file__).parent / "maze_data"
@@ -76,9 +78,6 @@ def play_mazerunner():
     speed_up_radius = 7
 
     # Startpositionen speichern
-    player_start = player.copy()
-    hunter_start = p2_mazehunter.copy()
-
     # =========Das Spiel======
 
     # Spiel Maze Läuft
@@ -87,10 +86,7 @@ def play_mazerunner():
     # Schriftart
     font = pygame.font.SysFont(None, 50)
     # Nachricht wenn man das Ziel erreicht hat
-    message = font.render("Du hast gewonnen!", True, (0, 255, 0))
     # Nachricht wenn Hunter Spieler Erwischt
-    p2_message1 = font.render("Du hast verloren!", True, (0, 0, 255))
-    p2_message2 = font.render("Der Hunter hat dich gefangen!", True, (0, 0, 255))
     # Bewegungs Geschwindikeit
     clock = pygame.time.Clock()
 
@@ -133,10 +129,6 @@ def play_mazerunner():
                         # Speedups neu laden
                         speed_ups = entities["speedups"]
                         speed_up_visible = [True] * len(speed_ups)
-
-                        # Startpositionen aktualisieren
-                        player_start = player.copy()
-                        hunter_start = p2_mazehunter.copy()
 
                         # Geschwindigkeiten zurücksetzen
                         player_speed = 5

@@ -1,7 +1,7 @@
-from pathlib import Path
 import random
 import threading
 import time
+from pathlib import Path
 
 try:
     from PIL import Image, ImageSequence

@@ -1,12 +1,9 @@
+import sys
+import traceback
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
-import sys
-import traceback
-
-
 import pygame
-
 
 SRC_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = SRC_DIR.parent if SRC_DIR.name == "src" else SRC_DIR

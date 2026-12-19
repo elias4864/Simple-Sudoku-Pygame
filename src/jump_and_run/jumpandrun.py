@@ -3,6 +3,7 @@ import math
 import struct
 import sys
 from pathlib import Path
+
 import pygame
 
 WIDTH, HEIGHT = 900, 500

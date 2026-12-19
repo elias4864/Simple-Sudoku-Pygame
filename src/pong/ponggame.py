@@ -1,11 +1,12 @@
-from collections import deque
-from datetime import datetime
 import io
 import math
-from pathlib import Path
 import random
 import struct
 import wave
+from collections import deque
+from datetime import datetime
+from pathlib import Path
+
 import pygame
 
 try:
@@ -327,7 +328,7 @@ class Striker:
             if self.boost_timer_ms <= 0:
                 self.reset_buff()
 
-    def apply_magnet_pull(self, ball: "Ball", frame_scale: float):
+    def apply_magnet_pull(self, ball: Ball, frame_scale: float):
         if self.active_buff != "magnet":
             return
 
@@ -354,7 +355,7 @@ class Striker:
                     min(1.35, ball.yFac + (0.018 if dy > 0 else -0.018) * falloff * frame_scale),
                 )
 
-    def compute_bot_direction(self, ball: "Ball") -> float:
+    def compute_bot_direction(self, ball: Ball) -> float:
         striker_center_y = self.posy + self.height / 2.0
         diff_y = ball.posy - striker_center_y
         if abs(diff_y) < 3.0:
@@ -691,7 +692,7 @@ def _read_player_directions(
     geek1: Striker,
     geek2: Striker,
     geek3: Striker,
-    ball: "Ball",
+    ball: Ball,
 ) -> tuple[float, float, float]:
     if all_bots_enabled:
         d1 = geek1.compute_bot_direction(ball)
