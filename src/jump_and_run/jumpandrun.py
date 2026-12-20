@@ -2,6 +2,7 @@ import io
 import math
 import struct
 import sys
+import wave
 from pathlib import Path
 import pygame
 
@@ -87,6 +88,70 @@ WELCOME_PATH = _find_first_existing([
     _find_asset("Welcome.gif", ("*welcome*.gif", "*welcome*.jpg", "*welcome*.jpeg", "*welcome*.png", "*start*.gif", "*start*.png"), IMAGES_DIR),
 ])
 
+LOGO_PATH = _find_asset(
+    "Jump.webp",
+    ("*jump*.webp", "*jump*.jpg", "*jump*.png"),
+    default_dir=IMAGES_DIR,
+)
+
+CLOCK_CLICK_SOUND_PATH = _find_asset(
+    "clock_click.mp3",
+    ("*clock*click*.mp3", "*tick*.mp3", "*clock*.mp3", "*clock*click*.wav", "*tick*.wav"),
+    default_dir=SOUNDS_DIR,
+)
+
+
+def _ensure_mixer() -> bool:
+    if pygame.mixer.get_init() is not None:
+        return True
+    try:
+        pygame.mixer.pre_init(44100, -16, 2, 512)
+        pygame.mixer.init()
+        pygame.mixer.set_num_channels(16)
+        return True
+    except pygame.error as err:
+        print(f"Fehler beim Initialisieren des Mixers: {err}")
+        return False
+
+
+def _make_clock_click_sound(volume: float = 0.28) -> pygame.mixer.Sound | None:
+    if not _ensure_mixer():
+        return None
+    sample_rate = 44100
+    duration_s = 0.045
+    n_samples = int(sample_rate * duration_s)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wav_file:
+        wav_file.setnchannels(1)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(sample_rate)
+        frames = bytearray()
+        for i in range(n_samples):
+            t = i / sample_rate
+            decay = math.exp(-95.0 * t)
+            pulse = math.sin(2.0 * math.pi * 1350.0 * t) * 0.7 + math.sin(2.0 * math.pi * 2700.0 * t) * 0.3
+            sample = pulse * decay * volume
+            frames.extend(struct.pack("<h", max(-32767, min(32767, int(sample * 32767)))))
+        wav_file.writeframes(frames)
+    buf.seek(0)
+    try:
+        return pygame.mixer.Sound(file=buf)
+    except pygame.error:
+        return None
+
+
+def _load_clock_click_sound() -> pygame.mixer.Sound | None:
+    if not _ensure_mixer():
+        return None
+    if CLOCK_CLICK_SOUND_PATH.exists():
+        try:
+            sound = pygame.mixer.Sound(str(CLOCK_CLICK_SOUND_PATH))
+            print(f"Erfolg: Sound (Clock Click) geladen -> {CLOCK_CLICK_SOUND_PATH}")
+            return sound
+        except pygame.error as err:
+            print(f"Hinweis: Clock-Sound fehlgeschlagen ({err}), nutze Synth-Fallback.")
+    return _make_clock_click_sound()
+
 
 def find_win_sound() -> Path:
     return _find_asset(
@@ -140,19 +205,6 @@ WIN_SOUND_PATH = find_win_sound()
 DRAW_SOUND_PATH = find_draw_sound()
 GAMEOVER_SOUND_PATH = find_gameover_sound()
 WELCOME_SOUND_PATH = find_welcome_sound()
-
-
-def _ensure_mixer() -> bool:
-    if pygame.mixer.get_init() is not None:
-        return True
-    try:
-        pygame.mixer.pre_init(44100, -16, 2, 512)
-        pygame.mixer.init()
-        pygame.mixer.set_num_channels(16)
-        return True
-    except pygame.error as err:
-        print(f"Fehler beim Initialisieren des Mixers: {err}")
-        return False
 
 
 def _make_fallback_surface(width: int, height: int, bg_color=DARK_GREEN, label: str = "") -> pygame.Surface:
@@ -263,27 +315,32 @@ def _load_sound_safely(path: Path | None, label: str = "", fallback_freq: float 
         return path
 
 
-def _play_sound_safely(sound_or_path, label: str = "", fallback_freq: float = 520.0):
+def _play_sound_safely(sound_or_path, label: str = "", fallback_freq: float = 520.0, quiet: bool = False):
     if not _ensure_mixer():
-        print(f"Hinweis: Mixer nicht verfügbar für {label or 'unbekannt'}.")
+        if not quiet:
+            print(f"Hinweis: Mixer nicht verfügbar für {label or 'unbekannt'}.")
         return
     if isinstance(sound_or_path, pygame.mixer.Sound):
         sound_or_path.play()
-        print(f"Erfolg: Sound ({label}) abgespielt.")
+        if not quiet:
+            print(f"Erfolg: Sound ({label}) abgespielt.")
         return
     if isinstance(sound_or_path, Path) and sound_or_path.exists():
         try:
             pygame.mixer.music.load(str(sound_or_path))
             pygame.mixer.music.play()
-            print(f"Erfolg: Musik-Fallback ({label}) abgespielt -> {sound_or_path}")
+            if not quiet:
+                print(f"Erfolg: Musik-Fallback ({label}) abgespielt -> {sound_or_path}")
             return
         except pygame.error as err:
-            print(f"Fehler beim Abspielen von {sound_or_path} ({label}): {err}")
+            if not quiet:
+                print(f"Fehler beim Abspielen von {sound_or_path} ({label}): {err}")
 
     beep = _make_fallback_beep(freq=fallback_freq)
     if beep is not None:
         beep.play()
-        print(f"Hinweis: Beep-Fallback für ({label}) abgespielt.")
+        if not quiet:
+            print(f"Hinweis: Beep-Fallback für ({label}) abgespielt.")
 
 
 def show_welcome_screen(welcome_frames, welcome_sound) -> bool:
@@ -331,6 +388,7 @@ def jumpandrun():
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Welcome to Jump and Run")
     clock = pygame.time.Clock()
+    clock_click_sound = _load_clock_click_sound()
     font = pygame.font.Font(None, 32)
     small_font = pygame.font.Font(None, 24)
 
@@ -339,6 +397,7 @@ def jumpandrun():
     lost_fallback = _make_fallback_surface(220, 140, bg_color=(160, 45, 45), label="Game Over")
 
     welcome_frames = _load_gif_frames(WELCOME_PATH, WIDTH, HEIGHT, fallback_surface=welcome_fallback)
+
     playing_bg = load_image_safely(PLAYING_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False, fallback_surface=None)
     win_img = load_image_safely(WIN_IMAGE_PATH, scale_size=(220, 140), convert_alpha=True, fallback_surface=win_fallback)
     lost_img = load_image_safely(LOST_IMAGE_PATH, scale_size=(220, 140), convert_alpha=True, fallback_surface=lost_fallback)
@@ -352,25 +411,34 @@ def jumpandrun():
         sys.exit()
 
     player = pygame.Rect(80, 380, 35, 50)
+    jump_fallback = _make_fallback_surface(player.width, player.height, bg_color=BLUE, label="P")
+    jump_frames = _load_gif_frames(LOGO_PATH, player.width, player.height, fallback_surface=jump_fallback)
+    jump_frame_idx = 0
+    jump_frame_elapsed_ms = 0
+
     velocity_y = 0.0
     score = 0
     game_won = False
     game_lost = False
+
     won_sound_played = False
     lost_sound_played = False
     coins: list[pygame.Rect] = []
 
-    # 30-Sekunden-Timer & Lava
     lava_delay_seconds = 30.0
     elapsed_seconds = 0.0
     lava_active = False
     lava_y = float(HEIGHT)
-    lava_rise_speed = 38.0  # Pixel pro Sekunde
+    lava_rise_speed = 38.0
+    last_clock_tick_second: int | None = None
 
     def reset_game():
         nonlocal player, velocity_y, score, game_won, game_lost
         nonlocal won_sound_played, lost_sound_played, coins
-        nonlocal elapsed_seconds, lava_active, lava_y
+        nonlocal elapsed_seconds, lava_active, lava_y, last_clock_tick_second
+        nonlocal jump_frame_idx, jump_frame_elapsed_ms
+        jump_frame_idx = 0
+        jump_frame_elapsed_ms = 0
         player = pygame.Rect(80, 380, 35, 50)
         velocity_y = 0.0
         score = 0
@@ -381,10 +449,12 @@ def jumpandrun():
         elapsed_seconds = 0.0
         lava_active = False
         lava_y = float(HEIGHT)
+        last_clock_tick_second = None
         coins = [
-            pygame.Rect(230, 330, 20, 20),
-            pygame.Rect(450, 260, 20, 20),
-            pygame.Rect(700, 190, 20, 20),
+            pygame.Rect(230, 330, 20, 20),  # above platform 1
+            pygame.Rect(450, 260, 20, 20),  # above platform 2
+            pygame.Rect(700, 190, 20, 20),  # above platform 3
+            pygame.Rect(835, 195, 20, 20),  # above platform 4 (before the flag)
         ]
 
     reset_game()
@@ -398,10 +468,12 @@ def jumpandrun():
         pygame.Rect(0, 450, 900, 50),
         pygame.Rect(180, 370, 150, 20),
         pygame.Rect(400, 300, 150, 20),
-        pygame.Rect(650, 230, 150, 20),
+        pygame.Rect(630, 230, 130, 20),
+        pygame.Rect(780, 210, 120, 20),
     ]
 
-    goal = pygame.Rect(820, 170, 35, 60)
+    goal = pygame.Rect(855, 150, 35, 60)  # 150 + 60 = 210
+    # Unterkante 190 + 60 = 250 (steht auf der Plattform), endet bei 890
 
     running = True
     print_thanks = True
@@ -434,6 +506,12 @@ def jumpandrun():
             if elapsed_seconds >= lava_delay_seconds:
                 lava_active = True
                 lava_y = max(0.0, lava_y - lava_rise_speed * dt_seconds)
+            else:
+                remaining_sec = int(math.ceil(lava_delay_seconds - elapsed_seconds))
+                if remaining_sec > 0 and remaining_sec != last_clock_tick_second:
+                    last_clock_tick_second = remaining_sec
+                    if clock_click_sound is not None:
+                        _play_sound_safely(clock_click_sound, "Clock Click", fallback_freq=1350.0, quiet=True)
 
             move_dx = 0.0
             if keys[pygame.K_LEFT] or keys[pygame.K_a]:
@@ -459,6 +537,16 @@ def jumpandrun():
                         player.top = platform.bottom
                         velocity_y = 0.0
 
+            if not on_ground and jump_frames:
+                jump_frame_elapsed_ms += dt
+                _, frame_duration = jump_frames[jump_frame_idx]
+                if jump_frame_elapsed_ms >= frame_duration:
+                    jump_frame_elapsed_ms = 0
+                    jump_frame_idx = (jump_frame_idx + 1) % len(jump_frames)
+            else:
+                jump_frame_idx = 0
+                jump_frame_elapsed_ms = 0
+
             for coin in coins[:]:
                 if player.colliderect(coin):
                     coins.remove(coin)
@@ -475,7 +563,6 @@ def jumpandrun():
             if player.top > HEIGHT:
                 game_lost = True
 
-        # Drawing
         if playing_bg is not None:
             screen.blit(playing_bg, (0, 0))
         else:
@@ -486,11 +573,7 @@ def jumpandrun():
 
         for platform in platforms:
             pygame.draw.rect(screen, DARK_GREEN, platform)
-            pygame.draw.rect(
-                screen,
-                GREEN,
-                (platform.x, platform.y, platform.width, 7),
-            )
+            pygame.draw.rect(screen, GREEN, (platform.x, platform.y, platform.width, 7))
 
         for coin in coins:
             pygame.draw.ellipse(screen, YELLOW, coin)
@@ -506,7 +589,11 @@ def jumpandrun():
             ],
         )
 
-        pygame.draw.rect(screen, BLUE, player)
+        if not on_ground and jump_frames:
+            jump_surf, _ = jump_frames[jump_frame_idx]
+            screen.blit(jump_surf, player.topleft)
+        else:
+            pygame.draw.rect(screen, BLUE, player)
 
         if lava_active and lava_y < HEIGHT:
             lava_top = int(lava_y)
@@ -521,7 +608,7 @@ def jumpandrun():
             timer_label = f"Lava in: {remaining:.1f}s"
             timer_color = BLACK
         else:
-            timer_label = "LAVA RISING!"
+            timer_label = "LAVA IS RISING!"
             timer_color = LAVA_RED
         timer_text = font.render(timer_label, True, timer_color)
         screen.blit(timer_text, (WIDTH - timer_text.get_width() - 20, 20))
@@ -530,26 +617,19 @@ def jumpandrun():
             if not won_sound_played:
                 _play_sound_safely(win_sound, "Win", fallback_freq=783.99)
                 won_sound_played = True
-            message = font.render(
-                "You win! Press 'R' to Restart or ESC to quit.",
-                True,
-                BLACK,
-            )
+            message = font.render("You win! Press 'R' to Restart or ESC to quit.", True, BLACK)
             screen.blit(message, (WIDTH // 2 - message.get_width() // 2, 50))
             if win_img is not None:
                 screen.blit(win_img, (WIDTH // 2 - win_img.get_width() // 2, 95))
             if print_thanks:
                 print("Thanks for Playing Jump and Run")
                 print_thanks = False
+
         elif game_lost:
             if not lost_sound_played:
                 _play_sound_safely(gameover_sound, "Game Over", fallback_freq=220.0)
                 lost_sound_played = True
-            message = font.render(
-                "You Lose! Press 'R' to Restart or ESC to quit.",
-                True,
-                BLACK,
-            )
+            message = font.render("You Lose! Press 'R' to Restart or ESC to quit.", True, BLACK)
             screen.blit(message, (WIDTH // 2 - message.get_width() // 2, 50))
             if lost_img is not None:
                 screen.blit(lost_img, (WIDTH // 2 - lost_img.get_width() // 2, 95))
