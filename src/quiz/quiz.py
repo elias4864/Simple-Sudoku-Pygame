@@ -4,6 +4,13 @@ import random
 import time
 import pygame
 
+from main import PROJECT_ROOT
+
+try:
+    from snake.snakegame import WIN_IMAGE_PATH
+except Exception:
+    WIN_IMAGE_PATH = None
+
 WIDTH, HEIGHT = 720, 720
 WHITE = (255, 255, 255)
 GRAY = (205, 215, 230)
@@ -12,12 +19,114 @@ BG = (18, 34, 78)
 BLUE = (22, 48, 96)
 GREEN = (18, 82, 52)
 RED = (86, 22, 34)
-DATA_DIR = Path(__file__).resolve().parent / "data"
+
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "data"
+IMAGES_DIR = BASE_DIR / "images"
 DATA_DIR.mkdir(exist_ok=True)
+
 HIGHSCORE_FILE = DATA_DIR / "highscores.json"
 STATS_FILE = DATA_DIR / "statistics.json"
+WIN_FILE = IMAGES_DIR / "Win2.gif"
+LOST_FILE = IMAGES_DIR / "Lost.jpg"
+ARCADE_FILE = IMAGES_DIR / "Arcade Quiz.webp"
 
-# Fragenformat: Frage, Antwortmöglichkeiten, richtige Antwort(en), Erklärung
+"""Durchsucht alle Ordner im Root-Directory."""
+
+
+def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
+    search_roots = [
+        PROJECT_ROOT / "assets" / "sounds",
+        PROJECT_ROOT / "assets" / "images",
+        PROJECT_ROOT / "assets",
+        BASE_DIR,
+        BASE_DIR / "assets",
+        BASE_DIR / "sounds",
+        BASE_DIR / "audio",
+        BASE_DIR.parent,
+    ]
+    seen_roots: list[Path] = []
+    for root in search_roots:
+        resolved = root.resolve()
+        if resolved not in seen_roots and resolved.exists():
+            seen_roots.append(resolved)
+
+    for root in seen_roots:
+        direct = root / filename
+        if direct.exists():
+            return direct
+        for pattern in patterns:
+            matches = list(root.rglob(pattern))
+            if matches:
+                return matches[0]
+    return PROJECT_ROOT / "assets" / "sounds" / filename
+
+
+WIN_SOUND_PATH = _find_asset(
+    "emand_edroff-victory-bell-success-fanfare-576275.mp3",
+    ("*victory-bell*.mp3", "*victory*.mp3", "*win*.mp3", "*win*.wav"),
+)
+GAMEOVER_SOUND_PATH = _find_asset(
+    "koiroylers-game-over-voice-355993.mp3",
+    ("*game-over*.mp3", "*gameover*.mp3", "*game_over*.mp3"),
+)
+GAMEOVER_ALT_SOUND_PATH = _find_asset(
+    "universfield-game-over-deep-male-voice-clip-352695.mp3",
+    ("*gameover*.mp3", "*game-over-sound*.mp3", "*game_over*.mp3"),
+)
+
+
+def find_win_sound() -> Path:
+    return WIN_SOUND_PATH
+
+
+def gameover_sound() -> Path:
+    if GAMEOVER_SOUND_PATH.exists():
+        return GAMEOVER_SOUND_PATH
+    return GAMEOVER_ALT_SOUND_PATH
+
+
+def init_audio() -> bool:
+    try:
+        if not pygame.mixer.get_init():
+            pygame.mixer.init()
+        return True
+    except Exception:
+        return False
+
+
+def load_sounds() -> dict[str, pygame.mixer.Sound]:
+    sounds: dict[str, pygame.mixer.Sound] = {}
+    if not init_audio():
+        return sounds
+
+    candidates = {
+        "win": (WIN_SOUND_PATH, find_win_sound()),
+        "gameover": (GAMEOVER_SOUND_PATH, gameover_sound(), GAMEOVER_ALT_SOUND_PATH),
+    }
+
+    for key, paths in candidates.items():
+        for path in paths:
+            if path and path.exists():
+                try:
+                    sounds[key] = pygame.mixer.Sound(str(path))
+                    break
+                except Exception:
+                    continue
+    return sounds
+
+
+def play_sound(sounds: dict[str, pygame.mixer.Sound], key: str) -> None:
+    snd = sounds.get(key)
+    if snd is None:
+        return
+    try:
+        snd.stop()
+        snd.play()
+    except Exception:
+        pass
+
+
 QUESTION_BANK = {
     "Allgemeinwissen": [
         ("Wie viele Kontinente gibt es üblicherweise?", ["5", "6", "7", "8"], "7", "Die gängige Einteilung zählt sieben Kontinente."),
@@ -74,9 +183,11 @@ QUESTION_BANK = {
         ("Welches Gas nehmen Pflanzen bei der Fotosynthese auf?", ["Sauerstoff", "Stickstoff", "Kohlendioxid", "Helium"], "Kohlendioxid", "Pflanzen nehmen CO2 auf und geben Sauerstoff ab."),
     ],
 }
+
 DIFFICULTIES = ["Easy", "Medium", "Hard", "Expert", "Random"]
 MODES = ["Quick Quiz", "Endless", "Time Attack", "Survival", "Multiplayer"]
 QUESTION_TYPES = ["Multiple Choice", "Richtig oder Falsch", "Zahl erraten", "Fehlendes Wort", "Mehrfachauswahl"]
+
 
 def load_json(path, default):
     try:
@@ -84,25 +195,55 @@ def load_json(path, default):
     except (OSError, json.JSONDecodeError):
         return default
 
+
 def save_json(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
-def game():
-    pygame.init()
-    screen = pygame.display.set_mode((WIDTH, HEIGHT))
-    pygame.display.set_caption("Arcade Quiz")
+
+def load_image_surface(paths, size=(220, 150)):
+    for path in paths:
+        if not path:
+            continue
+        try:
+            loaded = pygame.image.load(str(path))
+            return pygame.transform.smoothscale(loaded, size)
+        except Exception:
+            continue
+    return None
+
+
+def game(win_surface=None):
+    if not pygame.get_init():
+        pygame.init()
+
+    screen = win_surface if win_surface is not None else pygame.display.set_mode((WIDTH, HEIGHT))
+    pygame.display.set_caption("CodeQuiz")
+
+    sounds = load_sounds()
+
     clock = pygame.time.Clock()
     font = pygame.font.SysFont("Arial", 30)
     small = pygame.font.SysFont("Arial", 22)
     tiny = pygame.font.SysFont("Arial", 18)
 
+    arcade_surface = load_image_surface((ARCADE_FILE,), size=(160, 64))
+    win_img = load_image_surface((WIN_FILE, WIN_IMAGE_PATH), size=(220, 140))
+    lost_img = load_image_surface((LOST_FILE,), size=(220, 140))
+
     highscores = load_json(HIGHSCORE_FILE, [])
     stats = load_json(STATS_FILE, {"played": 0, "correct": 0, "answered": 0})
     topics = list(QUESTION_BANK)
     state = "menu"
-    menu_items = ["Quick Quiz", "Kategorie wählen", "Schwierigkeit wählen", "Spielmodus wählen",
-                  "Highscores", "Statistiken", "Beenden"]
+    menu_items = [
+        "Quick Quiz",
+        "Kategorie wählen",
+        "Schwierigkeit wählen",
+        "Spielmodus wählen",
+        "Highscores",
+        "Statistiken",
+        "Beenden",
+    ]
     menu_choice = 0
     category = "Alle Themen"
     difficulty = "Random"
@@ -118,11 +259,10 @@ def game():
     selected = []
     feedback = ""
     feedback_until = 0
-    question_start = 0
     round_start = 0
     joker_used = False
     hidden_answers = []
-    used = set()
+    end_sound_played = False
     running = True
 
     def draw_text(txt, x, y, color=WHITE, f=small):
@@ -142,9 +282,14 @@ def game():
         if line:
             draw_text(line, x, yy, color, f)
 
+    def enter_finished_state():
+        nonlocal state, end_sound_played
+        state = "finished"
+        end_sound_played = False
+
     def begin_round(chosen_mode=None):
         nonlocal questions, q_index, score, streak, lives, player, player_scores
-        nonlocal answer, selected, feedback, question_start, round_start, joker_used, hidden_answers, used, state, mode
+        nonlocal answer, selected, feedback, round_start, joker_used, hidden_answers, end_sound_played, state, mode
         if chosen_mode:
             mode = chosen_mode
         pool = []
@@ -154,20 +299,15 @@ def game():
         random.shuffle(pool)
         count = 10 if mode in ("Quick Quiz", "Multiplayer") else (999 if mode == "Endless" else 30)
         questions = pool[:count] if mode != "Endless" else pool * 20
-        if difficulty == "Random":
-            pass
-        else:
-            # Derzeit gibt es keine getrennten Schwierigkeits-Tags in der lokalen Fragenbank.
-            pass
         q_index, score, streak, lives, player = 0, 0, 0, 3, 1
         player_scores = [0, 0]
         answer, selected, feedback = "", [], ""
-        joker_used, hidden_answers, used = False, [], set()
-        question_start = round_start = time.time()
+        joker_used, hidden_answers = False, []
+        end_sound_played = False
+        round_start = time.time()
         state = "playing"
 
     def current():
-        """Gibt Thema und Fragedaten einheitlich als Zweier-Tupel zurück."""
         return questions[q_index]
 
     def qtype():
@@ -175,7 +315,7 @@ def game():
 
     def finish_question(correct):
         nonlocal score, streak, lives, q_index, answer, selected, feedback, feedback_until
-        nonlocal player, state, joker_used
+        nonlocal player, joker_used, hidden_answers
         stats["answered"] += 1
         if correct:
             streak += 1
@@ -185,60 +325,79 @@ def game():
             feedback = f"Richtig! +{points} Punkte"
         else:
             streak = 0
-            lives -= 1 if mode == "Survival" else 0
+            if mode == "Survival":
+                lives -= 1
             score = max(0, score - 5)
             feedback = "Leider falsch."
         feedback_until = time.time() + 1.25
         answer, selected = "", []
-        joker_used = False
+        joker_used, hidden_answers = False, []
         if mode == "Multiplayer":
             player_scores[player - 1] = score
             player = 2 if player == 1 else 1
             score = player_scores[player - 1]
         q_index += 1
-        if (mode == "Time Attack" and time.time() - round_start >= 60) or (mode == "Survival" and lives <= 0) or q_index >= len(questions):
-            state = "finished"
+        if (
+            (mode == "Time Attack" and time.time() - round_start >= 60)
+            or (mode == "Survival" and lives <= 0)
+            or q_index >= len(questions)
+        ):
+            enter_finished_state()
 
     while running:
         now = time.time()
         screen.fill(BG if state in ("menu", "category", "difficulty", "mode", "scores", "stats") else BLUE)
+
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
             if event.type != pygame.KEYDOWN:
                 continue
             if event.key == pygame.K_ESCAPE:
-                if state == "playing":
-                    state = "menu"
-                elif state != "menu":
+                if state != "menu":
                     state = "menu"
                 else:
                     running = False
                 continue
+
             if state == "menu":
-                if event.key in (pygame.K_UP, pygame.K_w): menu_choice = (menu_choice - 1) % len(menu_items)
-                elif event.key in (pygame.K_DOWN, pygame.K_s): menu_choice = (menu_choice + 1) % len(menu_items)
+                if event.key in (pygame.K_UP, pygame.K_w):
+                    menu_choice = (menu_choice - 1) % len(menu_items)
+                elif event.key in (pygame.K_DOWN, pygame.K_s):
+                    menu_choice = (menu_choice + 1) % len(menu_items)
                 elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
                     choice = menu_items[menu_choice]
-                    if choice == "Quick Quiz": category = "Alle Themen"; begin_round("Quick Quiz")
-                    elif choice == "Kategorie wählen": state = "category"
-                    elif choice == "Schwierigkeit wählen": state = "difficulty"
-                    elif choice == "Spielmodus wählen": state = "mode"
-                    elif choice == "Highscores": state = "scores"
-                    elif choice == "Statistiken": state = "stats"
-                    else: running = False
+                    if choice == "Quick Quiz":
+                        category = "Alle Themen"
+                        begin_round("Quick Quiz")
+                    elif choice == "Kategorie wählen":
+                        state = "category"
+                    elif choice == "Schwierigkeit wählen":
+                        state = "difficulty"
+                    elif choice == "Spielmodus wählen":
+                        state = "mode"
+                    elif choice == "Highscores":
+                        state = "scores"
+                    elif choice == "Statistiken":
+                        state = "stats"
+                    else:
+                        running = False
             elif state == "category":
                 if event.key == pygame.K_0:
                     category = topics[9] if len(topics) >= 10 else "Alle Themen"
                     state = "menu"
                 elif event.key == pygame.K_a:
-                    category = "Alle Themen"; state = "menu"
+                    category = "Alle Themen"
+                    state = "menu"
                 elif pygame.K_1 <= event.key <= pygame.K_9:
                     i = event.key - pygame.K_1
-                    if i < len(topics): category = topics[i]; state = "menu"
+                    if i < len(topics):
+                        category = topics[i]
+                        state = "menu"
             elif state == "difficulty":
                 if pygame.K_1 <= event.key <= pygame.K_5:
-                    difficulty = DIFFICULTIES[event.key - pygame.K_1]; state = "menu"
+                    difficulty = DIFFICULTIES[event.key - pygame.K_1]
+                    state = "menu"
             elif state == "mode":
                 if pygame.K_1 <= event.key <= pygame.K_5:
                     mode = MODES[event.key - pygame.K_1]
@@ -257,28 +416,40 @@ def game():
                         correct = answer.strip().lower() in ("r", "richtig", "w", "wahr", "ja")
                     elif kind == "Zahl erraten":
                         target = len(str(correct_answer))
-                        try: correct = abs(float(answer) - target) <= 1
-                        except ValueError: correct = False
+                        try:
+                            correct = abs(float(answer) - target) <= 1
+                        except ValueError:
+                            correct = False
                     elif kind == "Fehlendes Wort":
                         correct = answer.strip().lower() == str(correct_answer).lower()
                     elif kind == "Mehrfachauswahl":
                         correct = set(selected) == {correct_answer}
                     else:
-                        correct = answer.strip().lower() == str(correct_answer).lower() or answer.strip() == str(correct_answer)
+                        correct = (
+                            answer.strip().lower() == str(correct_answer).lower()
+                            or answer.strip() == str(correct_answer)
+                        )
                     finish_question(correct)
                 elif event.key == pygame.K_BACKSPACE:
                     answer = answer[:-1]
-                elif kind in ("Multiple Choice", "Mehrfachauswahl") and event.key in (pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4):
+                elif kind in ("Multiple Choice", "Mehrfachauswahl") and event.key in (
+                    pygame.K_1,
+                    pygame.K_2,
+                    pygame.K_3,
+                    pygame.K_4,
+                ):
                     idx = event.key - pygame.K_1
                     if idx < len(q[1]) and q[1][idx] not in hidden_answers:
                         answer = q[1][idx]
-                        if kind == "Mehrfachauswahl": selected = [answer]
+                        if kind == "Mehrfachauswahl":
+                            selected = [answer]
                 elif event.unicode and event.unicode.isprintable():
                     answer += event.unicode
             elif state == "finished":
                 if event.key in (pygame.K_RETURN, pygame.K_SPACE):
                     stats["played"] += 1
-                    highscores.append({"score": score, "mode": mode, "category": category})
+                    final_score = max(player_scores) if mode == "Multiplayer" else score
+                    highscores.append({"score": final_score, "mode": mode, "category": category})
                     highscores = sorted(highscores, key=lambda x: x["score"], reverse=True)[:10]
                     save_json(HIGHSCORE_FILE, highscores)
                     save_json(STATS_FILE, stats)
@@ -287,9 +458,17 @@ def game():
                 state = "menu"
 
         if state == "menu":
-            draw_text("ARCADE QUIZ", 220, 85, GOLD, font)
+            if arcade_surface is not None:
+                screen.blit(arcade_surface, (45, 70))
+            draw_text("CODEQUIZ", 230, 85, GOLD, font)
             for i, item in enumerate(menu_items):
-                draw_text(("▶ " if i == menu_choice else "  ") + item, 210, 180 + i * 55, GOLD if i == menu_choice else WHITE, small)
+                draw_text(
+                    ("▶ " if i == menu_choice else "  ") + item,
+                    210,
+                    180 + i * 55,
+                    GOLD if i == menu_choice else WHITE,
+                    small,
+                )
             draw_text("Pfeiltasten + Enter | ESC = Zurück", 160, 630, GRAY, tiny)
         elif state == "category":
             draw_text("Kategorie wählen", 220, 65, GOLD, font)
@@ -300,10 +479,17 @@ def game():
             draw_text("ESC = Zurück", 80, 650, GRAY, tiny)
         elif state == "difficulty":
             draw_text("Schwierigkeit wählen", 170, 80, GOLD, font)
-            for i, name in enumerate(DIFFICULTIES): draw_text(f"[{i+1}] {name}", 230, 170 + i * 65)
+            for i, name in enumerate(DIFFICULTIES):
+                draw_text(f"[{i+1}] {name}", 230, 170 + i * 65)
         elif state == "mode":
             draw_text("Spielmodus wählen", 190, 80, GOLD, font)
-            descriptions = ["10 Fragen", "Bis alle Fragen gespielt sind", "60 Sekunden", "3 Leben", "Zwei Spieler, abwechselnd"]
+            descriptions = [
+                "10 Fragen",
+                "Bis alle Fragen gespielt sind",
+                "60 Sekunden",
+                "3 Leben",
+                "Zwei Spieler, abwechselnd",
+            ]
             for i, name in enumerate(MODES):
                 draw_text(f"[{i+1}] {name}", 100, 155 + i * 75)
                 draw_text(descriptions[i], 340, 160 + i * 75, GRAY, tiny)
@@ -320,29 +506,30 @@ def game():
             draw_text("Enter = Zurück", 250, 640, GRAY, tiny)
         elif state == "playing":
             if q_index >= len(questions):
-                state = "finished"
+                enter_finished_state()
                 continue
             topic, q = current()
             kind = qtype()
             elapsed = now - round_start
             remaining = max(0, 60 - int(elapsed))
             if mode == "Time Attack" and remaining <= 0:
-                state = "finished"
+                enter_finished_state()
                 continue
             draw_text(f"{mode} | {category if category != 'Alle Themen' else topic}", 25, 25, GOLD, small)
             draw_text(f"Frage {q_index+1} | Punkte: {score} | Serie: {streak} | Leben: {lives}", 25, 65, WHITE, tiny)
-            if mode == "Time Attack": draw_text(f"Zeit: {remaining}s", 580, 65, GOLD, tiny)
+            if mode == "Time Attack":
+                draw_text(f"Zeit: {remaining}s", 580, 65, GOLD, tiny)
             draw_text(f"Spieler {player}" if mode == "Multiplayer" else f"Level: {difficulty}", 25, 95, GRAY, tiny)
             draw_lines(q[0], 35, 175, WIDTH - 70)
             if kind == "Richtig oder Falsch":
                 draw_lines(f"Ist „{q[2]}“ die richtige Antwort auf die Frage?", 45, 285, WIDTH - 90, GOLD, small)
                 draw_text("Antworte mit R = Richtig oder F = Falsch", 45, 370, GOLD)
             elif kind == "Zahl erraten":
-                draw_text(f"Wie viele Buchstaben hat die richtige Antwort? (Toleranz ±1)", 45, 330, GOLD, tiny)
+                draw_text("Wie viele Buchstaben hat die richtige Antwort? (Toleranz ±1)", 45, 330, GOLD, tiny)
             elif kind == "Fehlendes Wort":
                 draw_text("Gib das fehlende Wort / die Lösung ein", 45, 330, GOLD)
             elif kind == "Mehrfachauswahl":
-                draw_text("Wähle alle passenden Antworten (1–4)", 45, 330, GOLD)
+                draw_text("Wähle alle passenden Antworten aus (1–4)", 45, 330, GOLD)
             else:
                 draw_text("Wähle eine Antwort (1–4) oder tippe sie ein:", 45, 330, GOLD)
             if kind in ("Multiple Choice", "Mehrfachauswahl"):
@@ -354,19 +541,37 @@ def game():
             if feedback and now < feedback_until:
                 draw_text(feedback, 230, 615, GREEN if "Richtig" in feedback else GOLD, tiny)
         elif state == "finished":
-            screen.fill(GREEN if score > 0 else RED)
-            draw_text("RUNDE BEENDET", 205, 170, GOLD, font)
-            draw_text(f"Endpunktzahl: {score}", 210, 260, WHITE, font)
-            draw_text(f"Richtige Antworten insgesamt: {stats.get('correct', 0)}", 130, 325, WHITE)
-            if mode == "Survival": draw_text(f"Übrige Leben: {lives}", 250, 375)
             if mode == "Multiplayer":
-                draw_text(f"Spieler 1: {player_scores[0]} | Spieler 2: {player_scores[1]}", 100, 420, WHITE, small)
-            draw_text("ENTER = Hauptmenü", 220, 550, GRAY, small)
+                won_round = max(player_scores) > 0
+            elif mode == "Survival":
+                won_round = lives > 0 and score > 0
+            else:
+                won_round = score > 0
+
+            if not end_sound_played:
+                play_sound(sounds, "win" if won_round else "gameover")
+                end_sound_played = True
+
+            screen.fill(GREEN if won_round else RED)
+            draw_text("Du hast die RUNDE GEWONNEN" if won_round else "RUNDE BEENDET", 190, 60, GOLD, font)
+            end_img = win_img if won_round else lost_img
+            if end_img is not None:
+                rect = end_img.get_rect(center=(WIDTH // 2, 185))
+                screen.blit(end_img, rect)
+            draw_text(f"Endpunktzahl: {max(player_scores) if mode == 'Multiplayer' else score}", 210, 295, WHITE, font)
+            draw_text(f"Richtige Antworten insgesamt: {stats.get('correct', 0)}", 130, 345, WHITE)
+            if mode == "Survival":
+                draw_text(f"Übrige Leben: {lives}", 250, 395)
+            if mode == "Multiplayer":
+                draw_text(f"Spieler 1: {player_scores[0]} | Spieler 2: {player_scores[1]}", 100, 440, WHITE, small)
+            draw_text("ENTER = Hauptmenü", 220, 560, GRAY, small)
 
         pygame.display.flip()
         clock.tick(60)
 
-    pygame.quit()
+    if win_surface is None:
+        pygame.quit()
+
 
 if __name__ == "__main__":
     game()
