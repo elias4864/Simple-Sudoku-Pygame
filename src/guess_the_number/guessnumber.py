@@ -72,6 +72,11 @@ WELCOME_PATH = _find_asset(
     ("*welcome*.gif", "*welcome*.jpg", "*welcome*.jpeg", "*welcome*.png", "*start*.gif", "*start*.png"),
 )
 
+GAME_OVER_PATH = _find_asset(
+    "Game Over.gif",
+    ("*gameover*.gif", "*game-over*.gif", "*game_over*.gif", "*game over*.gif"),
+
+)
 HURRY_PATH =  _find_asset(
     "Hurry.gif",
     ("*hurry*.gif", "*hurry*.jpg", "*hurry*.jpeg", "*hurry*.png", "*hurry.gif", "*hurry*.png"),
@@ -90,6 +95,9 @@ def find_gameover_sound() -> Path:
         "koiroylers-game-over-voice-355993.mp3",
         ("*game-over*.mp3", "*gameover*.mp3", "*game_over*.mp3", "*gameover*.wav"),
     )
+
+
+
 
 
 
@@ -483,15 +491,13 @@ def play_guess_the_number(
                 duration_ms=5000,
             )
 
-
-
     if versuche == max_versuche:
         print(f"Leider keine Versuche mehr! Die gesuchte Zahl war {geheimzahl}.\n")
         _play_sound_safely(gameover_sound, "GAMEOVER")
         _show_outcome_media(
             title="Game Over!",
             subtitle=f"Die gesuchte Zahl wäre {geheimzahl} gewesen.",
-            gif_path=None,
+            gif_path=GAME_OVER_PATH,
             static_path=LOST_IMAGE_PATH,
             duration_ms=3200,
         )
@@ -551,6 +557,7 @@ def zahlenraten(punkte: int = 0, zeitlimit_sek: float = ZEITLIMIT_SEK) -> int:
         _play_sound_safely(win_sound, "WIN")
     elif punkte == 0:
         _play_sound_safely(gameover_sound, "GAMEOVER")
+        GAME_OVER_PATH
     else:
         _play_sound_safely(draw_sound, "DRAW")
     return punkte
