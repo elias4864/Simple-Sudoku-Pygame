@@ -37,11 +37,10 @@ def _find_asset(filename: str, patterns: tuple[str, ...], default_dir: Path | No
     fallback_root = default_dir if default_dir is not None else IMAGES_DIR
     return fallback_root / filename
 
-
 WELCOME_PATH: Path | None = _find_first_existing([
     _find_asset(
-        "Welcome.gif",
-        ("*welcome*.gif", "*welcome*.jpg", "*welcome*.jpeg", "*welcome*.png", "*start*.gif", "*start*.png"),
+        "Hangman.webp",
+        ("*hangman*.webp", "*welcome*.gif", "*welcome*.jpg", "*welcome*.jpeg", "*welcome*.png", "*start*.gif", "*start*.png"),
         IMAGES_DIR,
     ),
 ])
