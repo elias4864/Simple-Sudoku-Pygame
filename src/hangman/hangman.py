@@ -46,6 +46,10 @@ WELCOME_PATH: Path | None = _find_first_existing([
     ),
 ])
 
+
+WIN_IMAGE_PATH = _find_asset("Win.jpg", ("*win*.jpg", "*win*.jpeg", "*win*.png"))
+
+
 CLOCK_CLICK_SOUND_PATH = _find_asset(
     "clock_click.mp3",
     ("*clock*click*.mp3", "*tick*.mp3", "*clock*.mp3", "*clock*click*.wav", "*tick*.wav"),
@@ -57,11 +61,67 @@ LOST_IMAGE_PATH: Path | None = _find_first_existing([
     _find_asset("Game Over.gif", ("*game over*.gif", "*gameover*.gif", "*gameover*.jpg", "*gameover*.png"), IMAGES_DIR),
 ])
 
+WIN_SOUND_PATH = _find_asset(
+    "emand_edroff-victory-bell-success-fanfare-576275.mp3",
+    ("*victory-bell*.mp3", "*victory*.mp3", "*win*.mp3", "*win*.wav"),
+    default_dir=SOUNDS_DIR,
+)
+
+GAMEOVER_SOUND_PATH = _find_asset(
+    "koiroylers-game-over-voice-355993.mp3",
+    ("*game-over*.mp3", "*gameover*.mp3", "*game*over*.wav"),
+    default_dir=SOUNDS_DIR,
+)
+
+DRAW_SOUND_PATH = _find_asset(
+    "freesound_community-draw-sword1-44724.mp3",
+    ("*draw-sword*.mp3", "*draw*.mp3", "*sword*.mp3"),
+    default_dir=SOUNDS_DIR,
+)
+
+FALSE_ANSWER_SOUND_PATH = _find_asset(
+    "Voicy__, Mr. Han-Man!.mp3",
+    ("*han-man*.mp3", "*wrong*.mp3", "*false*.mp3", "*error*.mp3"),
+    default_dir=SOUNDS_DIR,
+)
+
 
 def find_win_sound() -> Path:
+    if WIN_SOUND_PATH.exists():
+        return WIN_SOUND_PATH
     return _find_asset(
         "emand_edroff-victory-bell-success-fanfare-576275.mp3",
         ("*victory-bell*.mp3", "*victory*.mp3", "*win*.mp3", "*win*.wav"),
+        default_dir=SOUNDS_DIR,
+    )
+
+
+def false_answer_sound() -> Path:
+    if FALSE_ANSWER_SOUND_PATH.exists():
+        return FALSE_ANSWER_SOUND_PATH
+    return _find_asset(
+        "Voicy__, Mr. Han-Man!.mp3",
+        ("*han-man*.mp3", "*wrong*.mp3", "*false*.mp3", "*error*.mp3"),
+        default_dir=SOUNDS_DIR,
+    )
+
+
+def draw_sound() -> Path:
+    if DRAW_SOUND_PATH.exists():
+        return DRAW_SOUND_PATH
+    return _find_asset(
+        "freesound_community-draw-sword1-44724.mp3",
+        ("*draw-sword*.mp3", "*draw*.mp3", "*sword*.mp3"),
+        default_dir=SOUNDS_DIR,
+    )
+
+
+def _game_over_sound() -> Path:
+    if GAMEOVER_SOUND_PATH.exists():
+        return GAMEOVER_SOUND_PATH
+    return _find_asset(
+        "universfield-game-over-deep-male-voice-clip-352695.mp3",
+        ("*game-over*.mp3", "*gameover*.mp3", "*voice*.mp3"),
         default_dir=SOUNDS_DIR,
     )
 
@@ -124,6 +184,14 @@ class Hangman:
         pygame.init()
         pygame.font.init()
 
+        self.mixer_ready = False
+        try:
+            if not pygame.mixer.get_init():
+                pygame.mixer.init()
+            self.mixer_ready = True
+        except Exception:
+            self.mixer_ready = False
+
         self.width = 520
         self.height = 540
         self.screen = pygame.display.set_mode((self.width, self.height))
@@ -133,19 +201,49 @@ class Hangman:
         self.clock = pygame.time.Clock()
         self.fps = 60
 
-        self.font = pygame.font.SysFont("Courier New", 28, bold=True)
+        self.font = pygame.font.SysFont("Arial", 28, bold=True)
         self.small_font = pygame.font.SysFont("Courier New", 20)
 
-        self.background_color = pygame.Color("white")
+        self.background_color = pygame.Color("brown")
         self.gallow_color = pygame.Color(50, 50, 50)
         self.body_color = pygame.Color(20, 20, 20)
 
+        self.click_sound = self._load_sound(CLOCK_CLICK_SOUND_PATH)
+        self.win_sound = self._load_sound(find_win_sound())
+        self.draw_sound = self._load_sound(draw_sound())
+        self.false_answer_sound = self._load_sound(false_answer_sound())
+        self.gameover_sound = self._load_sound(_game_over_sound())
+
         self.lost_frames = _load_image_or_gif_frames(LOST_IMAGE_PATH, (180, 120))
+        # In __init__():
+        self.win_frames = _load_image_or_gif_frames(WIN_IMAGE_PATH, (180, 120))
+        self.win_frame_idx = 0
+        self.win_last_switch_ms = 0
+
+        # In reset_game():
+        self.win_frame_idx = 0
+        self.win_last_switch_ms = pygame.time.get_ticks()
+
         self.lost_frame_idx = 0
         self.lost_last_switch_ms = 0
 
         self.words = self._load_words(words_path)
         self.reset_game()
+
+    def _load_sound(self, path: Path | None) -> pygame.mixer.Sound | None:
+        if not self.mixer_ready or path is None or not path.exists():
+            return None
+        try:
+            return pygame.mixer.Sound(str(path))
+        except Exception:
+            return None
+
+    def _play_sound(self, sound: pygame.mixer.Sound | None) -> None:
+        if self.mixer_ready and sound is not None:
+            try:
+                sound.play()
+            except Exception:
+                pass
 
     def _load_words(self, path):
         if os.path.exists(str(path)):
@@ -156,12 +254,14 @@ class Hangman:
         return ["python", "pygame", "computer", "galgenmaennchen", "tastatur"]
 
     def reset_game(self):
+        """Setzt den Spielzustand wieder auf den Ursprung zurück."""
         self.secret_word = random.choice(self.words)
         self.guessed_word = "*" * len(self.secret_word)
         self.wrong_guesses = []
         self.wrong_guess_count = 0
         self.taking_guess = True
         self.running = True
+        self.end_sound_played = False
         self.lost_frame_idx = 0
         self.lost_last_switch_ms = pygame.time.get_ticks()
 
@@ -185,12 +285,16 @@ class Hangman:
     def _wrong_guess(self, guess_letter):
         self.wrong_guesses.append(guess_letter)
         self.wrong_guess_count += 1
+        self._play_sound(self.click_sound)
+        self._play_sound(self.false_answer_sound)
 
     def _gallow(self):
         pygame.draw.rect(self.screen, self.gallow_color, pygame.Rect(75, 280, 140, 12))
         pygame.draw.rect(self.screen, self.gallow_color, pygame.Rect(135, 40, 12, 240))
         pygame.draw.rect(self.screen, self.gallow_color, pygame.Rect(135, 40, 95, 12))
         pygame.draw.rect(self.screen, self.gallow_color, pygame.Rect(220, 40, 10, 35))
+        pygame.draw.rect(self.screen, self.gallow_color, pygame.Rect(220, 40, 120, 12))
+        pygame.draw.rect(self.screen, self.gallow_color, pygame.Rect(330, 40, 10, 35))
 
     def _man_pieces(self):
         if self.wrong_guess_count >= 1:
@@ -205,6 +309,8 @@ class Hangman:
             pygame.draw.line(self.screen, self.body_color, (225, 185), (195, 235), 5)
         if self.wrong_guess_count >= 6:
             pygame.draw.line(self.screen, self.body_color, (225, 185), (255, 235), 5)
+        if self.wrong_guess_count >= 7:
+            pygame.draw.line(self.screen, self.body_color, (240, 135), (255, 235), 5)
 
     def _draw_lost_media(self):
         if not self.lost_frames:
@@ -216,6 +322,18 @@ class Hangman:
             self.lost_last_switch_ms = now
 
         frame = self.lost_frames[self.lost_frame_idx][0]
+        self.screen.blit(frame, (320, 160))
+
+    def _draw_win_media(self):
+        if not self.win_frames:
+            return
+        now = pygame.time.get_ticks()
+        _, duration = self.win_frames[self.win_frame_idx]
+        if len(self.win_frames) > 1 and now - self.win_last_switch_ms >= duration:
+            self.win_frame_idx = (self.win_frame_idx + 1) % len(self.win_frames)
+            self.win_last_switch_ms = now
+
+        frame = self.win_frames[self.win_frame_idx][0]
         self.screen.blit(frame, (320, 160))
 
     def _draw_status_and_messages(self):
@@ -230,16 +348,24 @@ class Hangman:
 
         if self.guessed_word == self.secret_word:
             self.taking_guess = False
+            if not self.end_sound_played:
+                self._play_sound(self.win_sound)
+                self.end_sound_played = True
+            self._draw_win_media()
             pygame.draw.rect(self.screen, (0, 0, 79), (20, 440, 480, 40))
             msg = self.font.render("GEWONNEN! (R = Neustart)", True, (255, 235, 0))
             self.screen.blit(msg, (35, 445))
+
         elif self.wrong_guess_count >= 6:
             self.taking_guess = False
+            if not self.end_sound_played:
+                self._play_sound(self.gameover_sound)
+                self.end_sound_played = True
             self._draw_lost_media()
             pygame.draw.rect(self.screen, (70, 70, 70), (20, 440, 480, 75))
             msg = self.font.render("VERLOREN! (R = Neustart)", True, (255, 90, 90))
             self.screen.blit(msg, (35, 445))
-            secret = self.small_font.render(f"Gesuchtes Wort: {self.secret_word}", True, (255, 255, 255))
+            secret = self.small_font.render(f"Gesuchtes Wort war : {self.secret_word}", True, (255, 255, 255))
             self.screen.blit(secret, (35, 482))
         else:
             hint = self.small_font.render("Druecke einen Buchstaben zum Raten", True, (20, 140, 60))
