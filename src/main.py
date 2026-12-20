@@ -1,12 +1,9 @@
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
-
 import sys
 import traceback
 
-
 import pygame
-
 
 SRC_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = SRC_DIR.parent if SRC_DIR.name == "src" else SRC_DIR
@@ -54,7 +51,7 @@ def _find_asset_path(*relative_candidates: str | Path) -> Path | None:
 
 def _resolve_red_arcade_path() -> Path:
     found = _find_asset_path(
-        Path("assets") / "images" / "",
+        Path("assets") / "images" / "red_arcade.png",
         Path("assets") / "images" / "red_arcade.jpg",
         Path("assets") / "images" / "arcade.png",
         Path("assets") / "images" / "arcade.jpg",
@@ -192,6 +189,7 @@ def show_arcade_image(
         clock.tick(60)
 
     _reset_pygame()
+
 
 def _play_hangman() -> None:
     """Startet Hangman sicher über hangman.hangman (Klasse oder Funktion)."""
@@ -384,15 +382,15 @@ def _choose_from_list(title: str, items: list[tuple[str, object]]) -> object:
             print(f"[{idx}] {label}")
         print("[Z] Back to main menu")
 
-        choice = input(f"Select a game (1-{len(items)} or Z): ").strip().lower()
-        if choice == "z":
+        choice = input(f"Select a game (1-{len(items)} or Q): ").strip()
+        if choice == "Q":
             return "BACK"
         if choice.isdigit():
             num = int(choice)
             if 1 <= num <= len(items):
                 return items[num - 1][1]
         print(
-            f"Invalid selection. Please enter a number from 1 to {len(items)} or 'Z' to go back."
+            f"Invalid selection. Please enter a number from 1 to {len(items)} or 'Q' to go back."
         )
 
 
@@ -481,13 +479,10 @@ def main() -> None:
                 lambda: _load_attr("tic_tac_toe.tictactoe_board", "play_board")(),
             ),
         ),
-
         (
             "Hang Man",
-            lambda: _run_game("Hangman", _play_hangman()),
+            lambda: _run_game("Hangman", _play_hangman),
         ),
-
-
     ]
 
     playgame = True
@@ -513,7 +508,8 @@ def main() -> None:
 
             elif choice_one == "q":
                 print("Thanks for playing our Arcade Games!", RED_ARCADE_PATH)
-                show_arcade_image(ARCADE_LOGO_PATH if RED_ARCADE_PATH.exists() is False else RED_ARCADE_PATH)
+                target_img = ARCADE_LOGO_PATH if not RED_ARCADE_PATH.exists() else RED_ARCADE_PATH
+                show_arcade_image(target_img)
                 show_thanks_animation()
                 playgame = False
 
