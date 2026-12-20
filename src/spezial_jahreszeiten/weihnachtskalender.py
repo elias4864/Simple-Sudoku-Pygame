@@ -3,6 +3,7 @@ import json
 import math
 from pathlib import Path
 import random
+
 from PIL import Image, ImageDraw, ImageFont
 import numpy as np
 from moviepy.audio.io.AudioFileClip import AudioFileClip
@@ -21,6 +22,7 @@ GLOCKEN_SOUND_PFAD = ASSET_DIR / "sounds" / "emand_edroff-victory-bell-success-f
 TUEREN_VIDEO_ORDNER = ROOT_DIR / "videos"
 TUEREN_BILD_ORDNER = ROOT_DIR / "bilder"
 WEIHNACHTSBILD = ASSET_DIR / "images" / "Weihnachtskalender.webp"
+WINTERBILD = ASSET_DIR / "images" / "Winter.jpg"
 
 KALENDER_SOUNDS: list[Path] = sorted((ASSET_DIR / "sounds").glob("*.mp3"))
 
@@ -399,12 +401,26 @@ def zeige_countdown(heute: date | None = None) -> str:
     return "📅 Hinweis: Außerhalb des Dezembers – aktiviere 'test', um alle Türchen auszuprobieren."
 
 
-def zeig_countdown_silvester(heute: date |None = None) -> str:
-    """
+def zeige_countdown_winteranfang(heute: date | None = None, zeige_bild: bool = False) -> str:
+    stichtag = heute or date.today()
+    if stichtag.month == 12:
+        if stichtag.day < 21:
+            rest = 21 - stichtag.day
+            tag_wort = "Tag" if rest == 1 else "Tage"
+            return f"Heute ist der {stichtag.day}. Dezember – noch {rest} {tag_wort} bis zum Winterbeginn!"
+        if stichtag.day == 21:
+            if zeige_bild:
+                zeige_winterbild()
+            return "❄️ Der Winter ist im Anmarsch, bereite dich für eine wunderbare Winterzeit vor!"
+        if zeige_bild:
+            zeige_winterbild()
+        return "❄️ Der Winter hat nun begonnen!"
+    return ""
 
-    :param heute:
-    :return:
-    """
+
+def zeig_countdown_silvester(heute: date | None = None) -> str:
+    """Countdown bis Silvester."""
+    return ""
 
 
 def zeig_countdown_stephanstag(heute: date | None = None) -> str:
@@ -429,6 +445,21 @@ def zeig_countdown_nikolaus(heute: date | None = None) -> str:
             return "🎅 Heute ist Nikolaustag! Stiefel nicht vergessen!"
         return "🎅 Der Nikolaustag (6. Dezember) liegt in diesem Jahr schon hinter uns."
     return ""
+
+
+def zeige_winterbild(pfad: Path = WINTERBILD) -> bool:
+    """Öffnet das Winterbild, falls vorhanden."""
+    if not pfad.exists():
+        print(f"Hinweis: Kein Winterbild unter {pfad} gefunden.")
+        return False
+    try:
+        with Image.open(pfad) as img:
+            img.show()
+        print(f"❄️ Winterbild wurde geöffnet: {pfad}")
+        return True
+    except Exception as err:
+        print(f"Fehler beim Öffnen von {pfad}: {err}")
+        return False
 
 
 def zeig_countdown_neujahr(heute: date | None = None) -> str:
@@ -461,7 +492,6 @@ def zeig_countdown_weihnachten(heute: date | None = None) -> str:
         return "🎄 Frohe Weihnachten! Heute ist der 1. Weihnachtstag!"
 
     return f"🎄 Noch {rest} Tage bis Weihnachten!"
-
 
 
 def zeige_status_uebersicht(geoeffnet: list[int], erlaubter_tag: int) -> None:
@@ -588,7 +618,13 @@ def play_kalendar(
     testmodus = False
 
     print(zeige_countdown())
-    for msg in (zeig_countdown_nikolaus(), zeig_countdown_stephanstag(), zeig_countdown_neujahr(),zeig_countdown_weihnachten()):
+    for msg in (
+        zeig_countdown_nikolaus(),
+        zeig_countdown_stephanstag(),
+        zeig_countdown_neujahr(),
+        zeig_countdown_weihnachten(),
+        zeige_countdown_winteranfang(zeige_bild=True),
+    ):
         if msg:
             print(msg)
 
@@ -598,7 +634,7 @@ def play_kalendar(
         auswahl = (
             input(
                 f"\nTürchen (1–24), 'zufall', 'status', 'test', 'video', 'bild', "
-                f"'alle24', 'kalenderbild', 'reset' oder 'q'{modus_hinweis}: "
+                f"'alle24', 'kalenderbild', 'winterbild', 'reset' oder 'q'{modus_hinweis}: "
             )
             .strip()
             .lower()
@@ -607,6 +643,9 @@ def play_kalendar(
         if auswahl == "q":
             print("Bis morgen beim nächsten Türchen! Frohe Adventszeit!")
             break
+        if auswahl == "winterbild":
+            zeige_winterbild()
+            continue
 
         if auswahl == "test":
             testmodus = not testmodus
