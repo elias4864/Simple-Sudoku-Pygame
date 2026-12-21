@@ -82,6 +82,11 @@ LOST_IMAGE_PATH = _find_asset(
     "Lost.jpg",
     ("*lost*.jpg", "*lost*.jpeg", "*lost*.png", "*gameover*.jpg", "*gameover*.png"),
 )
+GAMEOVER_IMAGE_PATH = _find_asset("Game Over.gif", ("*game over*.gif", "*gameover*.gif", "*gameover*.jpg", "*gameover*.png"),)
+
+
+
+
 BG_IMAGE_PATH = _find_asset(
     "background.jpg",
     ("*background*.jpg", "*background*.png", "*bg*.jpg", "*bg*.png"),
@@ -109,6 +114,13 @@ GAMEOVER_SOUND_PATH = _find_asset(
 DRAW_SOUND_PATH = _find_asset(
     "freesound_community-draw-sword1-44724.mp3",
     ("*draw-sword*.mp3", "*draw*.mp3", "*sword*.mp3"),
+)
+
+
+
+MATH_IMAGE_PATH = _find_asset(
+    "Mathtasks.webp",
+    ("*math-tasks*.webp","*mathtasks*.png"),
 )
 
 
@@ -366,6 +378,50 @@ def play_draw_sound(volume: float = 1.0) -> bool:
     return _play_sound_file(DRAW_SOUND_PATH, volume=volume)
 
 
+def _show_end_animation(
+    title: str,
+    frames: list[tuple],
+    max_duration_sec: float = 3.5,
+    fps: int = 60,
+) -> None:
+    if pygame is None or not frames:
+        return
+
+    pygame.init()
+    size = frames[0][0].get_size()
+    screen = pygame.display.set_mode(size)
+    pygame.display.set_caption(title)
+
+    clock = pygame.time.Clock()
+    max_duration_ms = max_duration_sec * 1000
+    elapsed_total_ms = 0
+    frame_index = 0
+    elapsed_in_frame = 0
+
+    running = True
+    while running:
+        dt_ms = clock.tick(fps)
+        elapsed_total_ms += dt_ms
+        elapsed_in_frame += dt_ms
+
+        for event in pygame.event.get():
+            if event.type in (pygame.QUIT, pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
+                running = False
+
+        _, frame_dur = frames[frame_index]
+        if elapsed_in_frame >= frame_dur:
+            elapsed_in_frame = 0
+            frame_index = (frame_index + 1) % len(frames)
+
+        screen.fill((24, 28, 36))
+        screen.blit(frames[frame_index][0], (0, 0))
+        pygame.display.flip()
+
+        if elapsed_total_ms >= max_duration_ms:
+            running = False
+
+    pygame.display.quit()
+
 def show_welcome_animation(
     max_duration_sec: float = 4.0,
     size: tuple[int, int] = (520, 320),
@@ -381,6 +437,14 @@ def show_welcome_animation(
 
     screen = pygame.display.set_mode(size)
     pygame.display.set_caption("Willkommen beim Mathe-Rätsel")
+    if MATH_IMAGE_PATH.exists():
+        try:
+            icon = pygame.image.load(str(MATH_IMAGE_PATH))
+            pygame.display.set_icon(pygame.transform.smoothscale(icon, (32, 32)))
+        except pygame.error:
+            pass
+
+    math_frames = _load_animated_gif(MATH_IMAGE_PATH,size=size)
     frames = _load_animated_gif(WELCOME_PATH, size=size)
     if not frames:
         pygame.display.quit()
@@ -523,16 +587,22 @@ def zahlenraten(punkte: int = 0, zeitlimit_sek: float = ZEITLIMIT_SEK) -> int:
 
     if punkte >= RUNDEN:
         play_win_sound()
-        _load_animated_gif(WIN_IMAGE_PATH,size=130)
+        win_frames = _load_animated_gif(WIN_IMAGE_PATH, size=(520, 320))
+        _show_end_animation(" Du hast gewonnen Gewonnen!", win_frames)
 
     elif punkte == 0:
         play_gameover_sound()
-        _load_animated_gif(LOST_IMAGE_PATH,size=(100,100))
+        gameover_source = (
+            GAMEOVER_IMAGE_PATH if GAMEOVER_IMAGE_PATH.exists() else LOST_IMAGE_PATH
+        )
+        gameover_frames = _load_animated_gif(gameover_source, size=(300, 300))
+        _show_end_animation("Game Over", gameover_frames)
 
     elif punkte == 5:
         play_draw_sound()
-        _load_animated_gif(D)
-
+        draw_source = DRAW_IMAGE_PATH if DRAW_IMAGE_PATH.exists() else MATH_IMAGE_PATH
+        draw_frames = _load_animated_gif(draw_source, size=(300, 300))
+        _show_end_animation("Unentschieden", draw_frames)
     return punkte
 
 
