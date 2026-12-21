@@ -380,10 +380,10 @@ def _choose_from_list(title: str, items: list[tuple[str, object]]) -> object:
         print(f"\n--- {title} ---")
         for idx, (label, _) in enumerate(items, start=1):
             print(f"[{idx}] {label}")
-        print("[Z] Back to main menu")
+        print("[Q] Back to main menu")
 
-        choice = input(f"Select a game (1-{len(items)} or Q): ").strip()
-        if choice == "Q":
+        choice = input(f"Select a game (1-{len(items)} or Q): ").strip().lower()
+        if choice == "q":
             return "BACK"
         if choice.isdigit():
             num = int(choice)
@@ -392,7 +392,6 @@ def _choose_from_list(title: str, items: list[tuple[str, object]]) -> object:
         print(
             f"Invalid selection. Please enter a number from 1 to {len(items)} or 'Q' to go back."
         )
-
 
 def main() -> None:
     _reset_pygame()
@@ -462,6 +461,15 @@ def main() -> None:
             lambda: _run_game(
                 "Weihnachtskalender",
                 lambda: _load_attr("spezial_jahreszeiten.weihnachtskalender", "play_kalendar")(),
+            ),
+        ),
+        (
+            "Advent Calendar Version 2",
+            lambda: _run_game(
+                "Weihnachtskalender Version 2",
+                lambda: _load_attr(
+                    "spezial_jahreszeiten.weihnachtskalender_gesamt", "play_kalendar"
+                )(),
             ),
         ),
         (

@@ -1,3 +1,4 @@
+import math
 from pathlib import Path
 import random
 import threading
@@ -31,7 +32,21 @@ ZAHL_BEREICHE = {
     "//": {"min": 25, "basis_max": 180, "steigerung_pro_runde": 60},
     "**": {"min": 2, "basis_max": 10, "steigerung_pro_runde": 2},
     "%": {"min": 15, "basis_max": 120, "steigerung_pro_runde": 40},
+    "√": {"min": 4, "basis_max": 15, "steigerung_pro_runde": 5},
 }
+
+MATHE_WITZE = [
+    "Warum hat das Mathebuch geweint? Weil es zu viele Probleme hatte.",
+    "Was sagt die Null zur Acht? „Schöner Gürtel!“",
+    "Warum ist 6 vor 7 weggelaufen? Weil 7, 8, 9!",
+    "Treffen sich zwei Geraden. Sagt die eine: „Wir sehen uns im Unendlichen.“",
+    "Was ist das Lieblingstier von Mathematikern? Der Pi-thon.",
+    "Warum war der Bruch so gestresst? Er wusste nicht, ob er oben oder unten bleiben soll.",
+    "Was macht ein Mathematiker im Garten? Wurzeln ziehen.",
+    "„Ich habe heute 0 Aufgaben falsch gerechnet.“ – „Stark!“ – „Es gab auch nur 0.“",
+    "Warum mögen Taschenrechner keine Geheimnisse? Sie zählen immer alles zusammen.",
+    "Was ist ein Keks unter einem Baum? Ein Krümel-Monster im Schatten – nein, ein schattiges Plätzchen!",
+]
 
 
 def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
@@ -107,18 +122,11 @@ def _round_surface(surface, radius: int = 16):
     return rounded
 
 
-def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
-    """Berechnet das Ergebnis für die unterstützten Operatoren."""
-    if operator == "+":
-        return zahl1 + zahl2
-    if operator == "-":
-        return zahl1 - zahl2
-    if operator == "*":
-        return zahl1 * zahl2
+def berechne(zahl1, operator, zahl2=None):
     if operator == "/":
         if zahl2 == 0:
             raise ZeroDivisionError("Division durch 0 ist nicht erlaubt.")
-        return zahl1 // zahl2
+        return zahl1 / zahl2
     if operator == "//":
         if zahl2 == 0:
             raise ZeroDivisionError("Ganzzahlige Division durch 0 ist nicht erlaubt.")
@@ -129,7 +137,11 @@ def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
         return zahl1 % zahl2
     if operator == "**":
         return zahl1 ** zahl2
-    raise ValueError(f"Unbekannter Operator: {operator}, bitte einen gültigen eingeben")
+    if operator == "√":
+        if zahl1 < 0:
+            raise ValueError("Wurzel aus negativen Zahlen ist nicht erlaubt.")
+        return math.sqrt(zahl1)
+    raise ValueError(f"Unbekannter Operator: {operator}, bitte einen gültigen eingeben.")
 
 
 def _erzeuge_aufgabe(runde: int, faktor: float, operatoren: list[str]) -> tuple[str, int]:
@@ -220,6 +232,16 @@ def _erzeuge_aufgabe(runde: int, faktor: float, operatoren: list[str]) -> tuple[
     zahl1 = random.randint(cfg["min"], obergrenze)
     zahl2 = random.randint(cfg["min"], obergrenze)
     return f"{zahl1} {operator} {zahl2}", _berechne_loesung(zahl1, zahl2, operator)
+
+
+def _naechster_witz(verwendete: set[int]) -> str:
+    """Gibt einen zufälligen Mathe-Witz zurück (möglichst ohne Wiederholung)."""
+    if len(verwendete) >= len(MATHE_WITZE):
+        verwendete.clear()
+    auswahl = [i for i in range(len(MATHE_WITZE)) if i not in verwendete]
+    idx = random.choice(auswahl)
+    verwendete.add(idx)
+    return MATHE_WITZE[idx]
 
 
 def _load_win_image():
@@ -416,6 +438,7 @@ def zahlenraten(punkte: int = 0, zeitlimit_sek: float = ZEITLIMIT_SEK) -> int:
     faktor = 1.2
     antwortzeiten: list[float] = []
     start_punkte = punkte
+    verwendete_witze: set[int] = set()
 
     for i in range(RUNDEN):
         frage, loesung = _erzeuge_aufgabe(i, faktor, operatoren)
@@ -427,8 +450,9 @@ def zahlenraten(punkte: int = 0, zeitlimit_sek: float = ZEITLIMIT_SEK) -> int:
             if eingabe is None:
                 print(
                     f"\nZeit abgelaufen! ({aufgaben_sek:.1f} s > {limit_fuer_runde:.0f} s) – "
-                    f"Richtige Antwort war: {loesung}\n"
+                    f"Richtige Antwort war: {loesung}"
                 )
+                print(f"Witz zur Aufmunterung: {_naechster_witz(verwendete_witze)}\n")
                 faktor = max(0.85, faktor - 0.1)
                 antwortzeiten.append(aufgaben_sek)
                 break
@@ -459,21 +483,22 @@ def zahlenraten(punkte: int = 0, zeitlimit_sek: float = ZEITLIMIT_SEK) -> int:
 
             antwortzeiten.append(aufgaben_sek)
             zu_langsam = aufgaben_sek > limit_fuer_runde
-            zuschnell = aufgaben_sek <limit_fuer_runde
 
             if antwort == loesung and not zu_langsam:
-                print(f"Richtig & rechtzeitig! ({aufgaben_sek:.1f} s)\n")
+                print(f"Richtig & rechtzeitig! ({aufgaben_sek:.1f} s)")
                 punkte += 1
                 faktor = min(2.2, faktor + (0.2 if aufgaben_sek < limit_fuer_runde * 0.6 else 0.1))
+                if random.random() < 0.4:
+                    print(f"Mathe-Witz: {_naechster_witz(verwendete_witze)}")
+                print()
             elif antwort == loesung and zu_langsam:
                 print(
                     f"Richtig gerechnet, aber zu langsam ({aufgaben_sek:.1f} s > {limit_fuer_runde:.0f} s) – 0 Punkte!\n"
                 )
                 faktor = max(0.85, faktor - 0.05)
-            elif antwort == loesung and zuschnell:
-                print(f"Richtig gerechnet, zu schnell({aufgaben_sek:.1f} s > {limit_fuer_runde:.0f} s)\n")
             else:
-                print(f"Falsch! Richtige Antwort: {loesung} ({aufgaben_sek:.1f} s)\n")
+                print(f"Falsch! Richtige Antwort: {loesung} ({aufgaben_sek:.1f} s)")
+                print(f"Mathe-Witz: {_naechster_witz(verwendete_witze)}\n")
                 faktor = max(0.85, faktor - 0.15)
             break
 
@@ -485,13 +510,19 @@ def zahlenraten(punkte: int = 0, zeitlimit_sek: float = ZEITLIMIT_SEK) -> int:
         f"Fertig! Du hast {punkte} Punkte ({erzielte_punkte} in dieser Runde) bei {RUNDEN} Aufgaben "
         f"in {gesamtzeit_sek:.1f} Sekunden erreicht (Ø {schnitt_sek:.1f} s/Aufgabe, Endfaktor: {faktor:.2f})."
     )
+    print(f"Abschluss-Witz: {_naechster_witz(verwendete_witze)}")
 
     if punkte >= RUNDEN:
         play_win_sound()
+        _load_animated_gif(WIN_IMAGE_PATH,size=130)
+
     elif punkte == 0:
         play_gameover_sound()
+        _load_animated_gif(LOST_IMAGE_PATH,size=100)
+
     elif punkte == 5:
         play_draw_sound()
+        _load_animated_gif(D)
 
     return punkte
 
