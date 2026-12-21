@@ -122,7 +122,16 @@ def _round_surface(surface, radius: int = 16):
     return rounded
 
 
-def berechne(zahl1, operator, zahl2=None):
+import math
+
+
+def _berechne_loesung(zahl1, zahl2, operator):
+    if operator == "+":
+        return zahl1 + zahl2
+    if operator == "-":
+        return zahl1 - zahl2
+    if operator == "*":
+        return zahl1 * zahl2
     if operator == "/":
         if zahl2 == 0:
             raise ZeroDivisionError("Division durch 0 ist nicht erlaubt.")
@@ -141,7 +150,7 @@ def berechne(zahl1, operator, zahl2=None):
         if zahl1 < 0:
             raise ValueError("Wurzel aus negativen Zahlen ist nicht erlaubt.")
         return math.sqrt(zahl1)
-    raise ValueError(f"Unbekannter Operator: {operator}, bitte einen gültigen eingeben.")
+    raise ValueError(f"Unbekannter Operator: {operator}")
 
 
 def _erzeuge_aufgabe(runde: int, faktor: float, operatoren: list[str]) -> tuple[str, int]:
@@ -518,7 +527,7 @@ def zahlenraten(punkte: int = 0, zeitlimit_sek: float = ZEITLIMIT_SEK) -> int:
 
     elif punkte == 0:
         play_gameover_sound()
-        _load_animated_gif(LOST_IMAGE_PATH,size=100)
+        _load_animated_gif(LOST_IMAGE_PATH,size=(100,100))
 
     elif punkte == 5:
         play_draw_sound()
