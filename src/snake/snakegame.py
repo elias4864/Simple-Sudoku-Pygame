@@ -19,6 +19,8 @@ GREEN = (70, 200, 90)
 DARK_GREEN = (35, 130, 55)
 P2_HEAD_COLOR = (255, 190, 60)
 P2_TAIL_COLOR = (190, 95, 25)
+P4_HEAD_COLOR = (255, 110, 180)
+P4_TAIL_COLOR = (165, 45, 110)
 YELLOW = (240, 200, 60)
 ORANGE = (255, 145, 40)
 RED = (230, 60, 70)
@@ -79,6 +81,14 @@ P3_KEYS = {
     pygame.K_l: (CELL_SIZE, 0),
 }
 
+P4_KEYS = {
+    pygame.K_KP8: (0, -CELL_SIZE),
+    pygame.K_KP5: (0, CELL_SIZE),
+    pygame.K_KP4: (-CELL_SIZE, 0),
+    pygame.K_KP6: (CELL_SIZE, 0),
+}
+
+
 SOLO_KEYS = {
     **P1_KEYS,
     **P2_KEYS,
@@ -93,6 +103,8 @@ LOST_IMAGE_PATH = _find_asset(
     "Lost.jpg",
     ("*lost*.jpg", "*lost*.jpeg", "*lost*.png", "*gameover*.jpg", "*gameover*.png"),
 )
+
+LOGO_IMAGE_PATH = _find_asset("Snake.webp",("*Snake*.jpg*","*Snake.jpeg*","*Snake.png"))
 
 WIN_IMAGE_PATH = _find_asset(
     "Win2.jpg",
@@ -242,6 +254,7 @@ def load_highscores() -> dict[str, int]:
         "classic_best": 0,
         "multiplayer_best": 0,
         "multiplayer3_best": 0,
+        "miltiplayer4_best":0,
     }
     if not HIGHSCORE_PATH.exists():
         return default_scores
@@ -252,6 +265,7 @@ def load_highscores() -> dict[str, int]:
             "classic_best": int(data.get("classic_best", data.get("classic_wins", 0))),
             "multiplayer_best": int(data.get("multiplayer_best", 0)),
             "multiplayer3_best": int(data.get("multiplayer3_best", 0)),
+            "multiplayer4_best": int(data.get("multiplayer4_best", 0)),
         }
     except (OSError, ValueError, TypeError):
         return default_scores
@@ -693,7 +707,7 @@ def _make_player(
 
 
 def reset_game(mode: str = "classic"):
-    if mode in ("multiplayer", "multiplayer_3"):
+    if mode in ("multiplayer", "multiplayer_3","multiplayer_4"):
         players = [
             _make_player(
                 "Spieler 1",
@@ -719,6 +733,12 @@ def reset_game(mode: str = "classic"):
                     P3_HEAD_COLOR,
                     P3_TAIL_COLOR,
                 )
+            )
+
+        if mode == "multiplayer_4":
+            players.append(
+                _make_player("Spieler 4", [[300, 120], [280, 120], [260, 120]], (-CELL_SIZE, 0), P4_HEAD_COLOR,
+                             P4_TAIL_COLOR)
             )
     else:
         players = [
@@ -785,6 +805,8 @@ def _update_highscores_from_state(state: dict, highscores: dict[str, int]) -> No
     elif mode == "multiplayer_3" and best_player_score > highscores["multiplayer3_best"]:
         highscores["multiplayer3_best"] = best_player_score
         save_highscores(highscores)
+    elif mode == "multiplayer_4" and best_player_score > highscores["multiplayer4_best"]:
+        highscores["multuplayer4_best"] = best_player_score
 
 
 def _trigger_game_over(state: dict, reason: str, highscores: dict[str, int], gameover_sound, win_sound=None) -> None:
@@ -1007,6 +1029,8 @@ def draw_hud(screen, font, small_font, state: dict, highscores: dict[str, int]):
         "endless": highscores["endless_best"],
         "multiplayer": highscores["multiplayer_best"],
         "multiplayer_3": highscores["multiplayer3_best"],
+        "multiplayer_4": highscores["multiplayer4_best"],
+
     }
     best_score = best_map.get(mode, 0)
     time_str = format_clock_duration(state["elapsed_ms"])
@@ -1124,6 +1148,7 @@ def draw_menu(screen, title_font, font, small_font, highscores: dict[str, int], 
         "[2] Endless / Survival (WASD / Pfeile)",
         "[3] 2 Spieler (P1: WASD | P2: Pfeile)",
         "[4] 3 Spieler (P1: WASD | P2: Pfeile | P3: IJKL)",
+        "[5] 4 Spieler (P1: WASD | P2: Pfeile | P3: IJKL | P4: Numpad 8/5/4/6)",
     ]
     y = 235
     for opt in options:
@@ -1143,7 +1168,15 @@ def draw_menu(screen, title_font, font, small_font, highscores: dict[str, int], 
 def run_game():
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
-    pygame.display.set_caption("Snake Extreme")
+    pygame.display.set_caption("Snake Extreme Game")
+
+    if "LOGO_IMAGE_PATH" in globals() and LOGO_IMAGE_PATH and Path(LOGO_IMAGE_PATH).exists():
+        try:
+            icon = pygame.image.load(str(LOGO_IMAGE_PATH)).convert_alpha()
+            pygame.display.set_icon(icon)
+        except pygame.error as err:
+            print(f"Hinweis: Logo konnte nicht geladen werden ({err}).")
+
     clock = pygame.time.Clock()
 
     title_font = pygame.font.SysFont(None, 42)
@@ -1179,6 +1212,7 @@ def run_game():
                         pygame.K_2: "endless",
                         pygame.K_3: "multiplayer",
                         pygame.K_4: "multiplayer_3",
+                        pygame.K_5: "multiplayer_4",
                     }
                     if event.key in mode_map:
                         state = reset_game(mode_map[event.key])
