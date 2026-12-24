@@ -60,6 +60,26 @@ def _find_asset(filename: str, patterns: tuple[str, ...], default_dir: Path | No
     return fallback_root / filename
 
 
+
+def _try_set_window_icon(path: Path | None) -> None:
+    if path is None or not path.exists():
+        return
+    try:
+        icon = pygame.image.load(str(path))
+        pygame.display.set_icon(icon)
+    except Exception:
+        try:
+            from PIL import Image
+
+            with Image.open(path) as img:
+                rgba = img.convert("RGBA")
+                surface = pygame.image.frombuffer(rgba.tobytes(), rgba.size, "RGBA").copy()
+                pygame.display.set_icon(surface)
+        except Exception:
+            pass
+
+
+
 def _find_first_existing(candidates: list[Path]) -> Path | None:
     for path in candidates:
         if path is not None and path.exists():
@@ -92,6 +112,12 @@ LOGO_PATH = _find_asset(
     "Jump.webp",
     ("*jump*.webp", "*jump*.jpg", "*jump*.png"),
     default_dir=IMAGES_DIR,
+)
+
+JUMP_RUN_PATH = _find_asset(
+    "Jump and Run.webp",
+    ("*jumpandrun.webp","*jumpandrun*.png","*jumpandrun*.jpeg"),
+      default_dir=IMAGES_DIR,
 )
 
 CLOCK_CLICK_SOUND_PATH = _find_asset(
@@ -212,7 +238,8 @@ def _make_fallback_surface(width: int, height: int, bg_color=DARK_GREEN, label: 
     surf.fill(bg_color)
     pygame.draw.rect(surf, WHITE, surf.get_rect(), width=2, border_radius=8)
     if label:
-        txt = small_font.render(label, True, WHITE)
+        active_font = small_font if "small_font" in globals() and small_font is not None else pygame.font.Font(None, 24)
+        txt = active_font.render(label, True, WHITE)
         rect = txt.get_rect(center=(width // 2, height // 2))
         surf.blit(txt, rect)
     return surf
@@ -236,8 +263,24 @@ def load_image_safely(
         print(f"Erfolg: Bild geladen -> {path} ({image.get_width()}x{image.get_height()} px)")
         return image
     except pygame.error as err:
-        print(f"Fehler beim Laden des Bildes {path}: {err} – nutze Fallback.")
-        return fallback_surface
+        try:
+            from PIL import Image
+
+            with Image.open(path) as pil_img:
+                mode = "RGBA" if convert_alpha else "RGB"
+                converted = pil_img.convert(mode)
+                image = pygame.image.frombuffer(
+                    converted.tobytes(), converted.size, mode
+                ).copy()
+                image = image.convert_alpha() if convert_alpha else image.convert()
+                if scale_size is not None:
+                    image = pygame.transform.scale(image, scale_size)
+                print(f"Erfolg: Bild via PIL geladen -> {path} ({image.get_width()}x{image.get_height()} px)")
+                return image
+        except Exception as pil_err:
+            print(f"Fehler beim Laden des Bildes {path}: {err} (PIL: {pil_err}) – nutze Fallback.")
+            return fallback_surface
+
 
 
 def _load_gif_frames(
@@ -382,11 +425,15 @@ def show_welcome_screen(welcome_frames, welcome_sound) -> bool:
     return True
 
 
+
+
 def jumpandrun():
     global screen, clock, font, small_font
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
-    pygame.display.set_caption("Welcome to Jump and Run")
+    pygame.display.set_caption( "Jump and Run")
+    _try_set_window_icon(LOGO_PATH)
+
     clock = pygame.time.Clock()
     clock_click_sound = _load_clock_click_sound()
     font = pygame.font.Font(None, 32)
@@ -395,14 +442,36 @@ def jumpandrun():
     welcome_fallback = _make_fallback_surface(WIDTH, HEIGHT, bg_color=BLUE, label="Jump & Run")
     win_fallback = _make_fallback_surface(220, 140, bg_color=GREEN, label="You Win!")
     lost_fallback = _make_fallback_surface(220, 140, bg_color=(160, 45, 45), label="Game Over")
+    bg_fallback = _make_fallback_surface(WIDTH, HEIGHT, bg_color=SKY, label="")
 
     welcome_frames = _load_gif_frames(WELCOME_PATH, WIDTH, HEIGHT, fallback_surface=welcome_fallback)
-
-    playing_bg = load_image_safely(PLAYING_IMAGE_PATH, scale_size=(WIDTH, HEIGHT), convert_alpha=False, fallback_surface=None)
-    win_img = load_image_safely(WIN_IMAGE_PATH, scale_size=(220, 140), convert_alpha=True, fallback_surface=win_fallback)
-    lost_img = load_image_safely(LOST_IMAGE_PATH, scale_size=(220, 140), convert_alpha=True, fallback_surface=lost_fallback)
+    playing_bg = load_image_safely(
+        PLAYING_IMAGE_PATH,
+        scale_size=(WIDTH, HEIGHT),
+        convert_alpha=False,
+        fallback_surface=bg_fallback,
+    )
+    win_img = load_image_safely(
+        WIN_IMAGE_PATH,
+        scale_size=(220, 140),
+        convert_alpha=True,
+        fallback_surface=win_fallback,
+    )
+    lost_img = load_image_safely(
+        LOST_IMAGE_PATH,
+        scale_size=(220, 140),
+        convert_alpha=True,
+        fallback_surface=lost_fallback,
+    )
+    logo_pc = load_image_safely(
+        JUMP_RUN_PATH,
+        scale_size=(220, 140),
+        convert_alpha=True,
+    )
+    _ = logo_pc
 
     welcome_sound = _load_sound_safely(WELCOME_SOUND_PATH, "Welcome", fallback_freq=587.33)
+
     win_sound = _load_sound_safely(WIN_SOUND_PATH, "Win", fallback_freq=783.99)
     gameover_sound = _load_sound_safely(GAMEOVER_SOUND_PATH, "Game Over", fallback_freq=220.0)
 
@@ -411,8 +480,8 @@ def jumpandrun():
         sys.exit()
 
     player = pygame.Rect(80, 380, 35, 50)
-    jump_fallback = _make_fallback_surface(player.width, player.height, bg_color=BLUE, label="P")
-    jump_frames = _load_gif_frames(LOGO_PATH, player.width, player.height, fallback_surface=jump_fallback)
+    player_fallback = _make_fallback_surface(player.width, player.height, bg_color=BLUE, label="P")
+    jump_frames = _load_gif_frames(JUMP_RUN_PATH, player.width, player.height, fallback_surface=player_fallback)
     jump_frame_idx = 0
     jump_frame_elapsed_ms = 0
 
@@ -451,10 +520,11 @@ def jumpandrun():
         lava_y = float(HEIGHT)
         last_clock_tick_second = None
         coins = [
-            pygame.Rect(230, 330, 20, 20),  # above platform 1
-            pygame.Rect(450, 260, 20, 20),  # above platform 2
-            pygame.Rect(700, 190, 20, 20),  # above platform 3
-            pygame.Rect(835, 195, 20, 20),  # above platform 4 (before the flag)
+            pygame.Rect(245, 330, 20, 20),  # über Plattform (180, 370, 150, 20)
+            pygame.Rect(465, 260, 20, 20),  # über Plattform (400, 300, 150, 20)
+            pygame.Rect(685, 190, 20, 20),  # über Plattform (630, 230, 130, 20)
+            pygame.Rect(825, 135, 20, 20),  # über Plattform (780, 175, 110, 20)
+            pygame.Rect(850, 80, 20, 20),  # über Plattform (820, 120, 80, 20)
         ]
 
     reset_game()
@@ -469,12 +539,11 @@ def jumpandrun():
         pygame.Rect(180, 370, 150, 20),
         pygame.Rect(400, 300, 150, 20),
         pygame.Rect(630, 230, 130, 20),
-        pygame.Rect(780, 210, 120, 20),
+        pygame.Rect(780, 175, 110, 20),
+        pygame.Rect(820, 120, 80, 20),
     ]
 
-    goal = pygame.Rect(855, 150, 35, 60)  # 150 + 60 = 210
-    # Unterkante 190 + 60 = 250 (steht auf der Plattform), endet bei 890
-
+    goal = pygame.Rect(850, 100, 40, 20)
     running = True
     print_thanks = True
 
@@ -529,7 +598,8 @@ def jumpandrun():
             on_ground = False
             for platform in platforms:
                 if player.colliderect(platform):
-                    if velocity_y >= 0 and player.bottom - int(round(velocity_y * (dt_seconds * 60.0))) <= platform.top + 8:
+                    if velocity_y >= 0 and player.bottom - int(
+                            round(velocity_y * (dt_seconds * 60.0))) <= platform.top + 8:
                         player.bottom = platform.top
                         velocity_y = 0.0
                         on_ground = True
@@ -539,7 +609,9 @@ def jumpandrun():
 
             if not on_ground and jump_frames:
                 jump_frame_elapsed_ms += dt
+
                 _, frame_duration = jump_frames[jump_frame_idx]
+                radius = min(player.width, player.height) // 2
                 if jump_frame_elapsed_ms >= frame_duration:
                     jump_frame_elapsed_ms = 0
                     jump_frame_idx = (jump_frame_idx + 1) % len(jump_frames)
@@ -590,6 +662,8 @@ def jumpandrun():
         )
 
         if not on_ground and jump_frames:
+            radius = min(player.width, player.height)
+            pygame.draw.circle(screen, BLUE, player.center, radius)
             jump_surf, _ = jump_frames[jump_frame_idx]
             screen.blit(jump_surf, player.topleft)
         else:
@@ -608,7 +682,7 @@ def jumpandrun():
             timer_label = f"Lava in: {remaining:.1f}s"
             timer_color = BLACK
         else:
-            timer_label = "LAVA IS RISING!"
+            timer_label = "LAVA IS RISING more and more !"
             timer_color = LAVA_RED
         timer_text = font.render(timer_label, True, timer_color)
         screen.blit(timer_text, (WIDTH - timer_text.get_width() - 20, 20))
@@ -621,6 +695,13 @@ def jumpandrun():
             screen.blit(message, (WIDTH // 2 - message.get_width() // 2, 50))
             if win_img is not None:
                 screen.blit(win_img, (WIDTH // 2 - win_img.get_width() // 2, 95))
+            thanks = small_font.render("Thanks for Playing Jump and Run", True, WHITE)
+            thanks_bg = pygame.Surface((thanks.get_width() + 16, thanks.get_height() + 8), pygame.SRCALPHA)
+            thanks_bg.fill((0, 0, 0, 160))
+            tx = WIDTH // 2 - thanks.get_width() // 2
+            ty = 245
+            screen.blit(thanks_bg, (tx - 8, ty - 4))
+            screen.blit(thanks, (tx, ty))
             if print_thanks:
                 print("Thanks for Playing Jump and Run")
                 print_thanks = False
@@ -633,12 +714,13 @@ def jumpandrun():
             screen.blit(message, (WIDTH // 2 - message.get_width() // 2, 50))
             if lost_img is not None:
                 screen.blit(lost_img, (WIDTH // 2 - lost_img.get_width() // 2, 95))
+            thanks = small_font.render("Thanks for Playing Jump and Run", True, BLACK)
+            screen.blit(thanks, (WIDTH // 2 - thanks.get_width() // 2, 250))
 
         pygame.display.flip()
 
     pygame.quit()
     sys.exit()
-
 
 if __name__ == "__main__":
     jumpandrun()
