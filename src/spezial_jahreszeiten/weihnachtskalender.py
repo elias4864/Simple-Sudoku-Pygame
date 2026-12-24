@@ -23,6 +23,7 @@ TUEREN_VIDEO_ORDNER = ROOT_DIR / "videos"
 TUEREN_BILD_ORDNER = ROOT_DIR / "bilder"
 WEIHNACHTSBILD = ASSET_DIR / "images" / "Weihnachtskalender.webp"
 WINTERBILD = ASSET_DIR / "images" / "Winter.jpg"
+NEUHJAHR = ASSET_DIR /"images" / "New Year.gif"
 
 KALENDER_SOUNDS: list[Path] = sorted((ASSET_DIR / "sounds").glob("*.mp3"))
 
@@ -418,9 +419,27 @@ def zeige_countdown_winteranfang(heute: date | None = None, zeige_bild: bool = F
     return ""
 
 
+
+
+
+
+
 def zeig_countdown_silvester(heute: date | None = None) -> str:
     """Countdown bis Silvester."""
-    return ""
+    stichtag = heute or date.today()
+
+    if stichtag.month == 12 and stichtag.day < 31:
+        rest = 31 - stichtag.day
+        tag_wort = "Tag" if rest == 1 else "Tage"
+        return f"Heute ist der {stichtag.day}. Dezember – noch {rest} {tag_wort} bis Silvester."
+
+    if stichtag.month == 12 and stichtag.day == 31:
+        return "Heute ist Silvester – guten Rutsch ins neue Jahr!"
+
+    if stichtag.month == 1 and stichtag.day == 1:
+        return f"Heute ist Neujahr, willkommen im {stichtag.year}! {zeig_neujahrbild(stichtag.year)}"
+
+    return f"Heute ist der {stichtag.isoformat()}. Kein Silvester-Countdown aktiv."
 
 
 def zeig_countdown_stephanstag(heute: date | None = None) -> str:
@@ -431,6 +450,9 @@ def zeig_countdown_stephanstag(heute: date | None = None) -> str:
         tag_wort = "Tag" if rest == 1 else "Tage"
         return f"🎁 Heute ist der {stichtag.day}. Dezember – noch {rest} {tag_wort} bis zum Stephanstag!"
     return ""
+
+
+
 
 
 def zeig_countdown_nikolaus(heute: date | None = None) -> str:
@@ -462,6 +484,21 @@ def zeige_winterbild(pfad: Path = WINTERBILD) -> bool:
         return False
 
 
+def zeig_neujahrbild(pfad: Path = NEUHJAHR) -> bool:
+    """Zeigt das Neujahresbidl an und öffnet es """
+    if not pfad.exists():
+        print(f"Bald ist Neujahresbidl: {pfad}")
+        return False
+    try:
+        with Image.open(pfad) as img:
+            img.show()
+        print(f"Zeige das Neujahresbild an: {pfad}")
+        return True
+    except Exception as err:
+        print(f"Fehler beim Öffnen von {pfad}: {err}")
+        return False
+
+
 def zeig_countdown_neujahr(heute: date | None = None) -> str:
     """Zeigt den Status oder Countdown bis Neujahr (1. Januar) an."""
     stichtag = heute or date.today()
@@ -474,6 +511,7 @@ def zeig_countdown_neujahr(heute: date | None = None) -> str:
     return (
         f"🥂 Heute ist der {stichtag.day}.{stichtag.month}.{stichtag.year} – "
         f"noch {rest} {tag_wort} bis Neujahr (1. Januar {naechstes_neujahr.year})!"
+
     )
 
 
@@ -624,6 +662,7 @@ def play_kalendar(
         zeig_countdown_neujahr(),
         zeig_countdown_weihnachten(),
         zeige_countdown_winteranfang(zeige_bild=True),
+        zeig_neujahrbild(NEUHJAHR)
     ):
         if msg:
             print(msg)
@@ -688,6 +727,8 @@ def play_kalendar(
         if auswahl == "bild":
             abschlussbild(geoeffnet_anzahl=len(geoeffnet))
             continue
+
+
 
         if auswahl == "kalenderbild":
             zeige_weihnachtskalender_bild()
