@@ -1,14 +1,14 @@
-from datetime import date, datetime, timedelta
-import time
 import json
 import math
-from pathlib import Path
 import random
+import time
+from datetime import date, datetime
+from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
 import numpy as np
 from moviepy.audio.io.AudioFileClip import AudioFileClip
 from moviepy.video.VideoClip import VideoClip
+from PIL import Image, ImageDraw, ImageFont
 
 from art_pictures_and_more.art import ASCII_MOTIVE, ASCII_SDCII
 
@@ -313,7 +313,7 @@ def zeige_weihnachtskalender_bild(pfad: Path = WEIHNACHTSBILD) -> bool:
             img.show()
         print(f"🎄 Weihnachtskalender-Bild wurde geöffnet: {pfad}")
         return True
-    except Exception as err:
+    except (OSError, AttributeError) as err:
         print(f"Fehler beim Öffnen von {pfad}: {err}")
         return False
 
@@ -331,8 +331,8 @@ def spiele_glockensound(tag: int | None = None) -> None:
         sound = pygame.mixer.Sound(str(sound_pfad))
         sound.set_volume(0.6)
         sound.play()
-    except Exception:
-        pass
+    except (OSError, pygame.error) as err:
+        print(f"Hinweis: Weihnachts-Sound konnte nicht abgespielt werden: {err}")
 
 
 def lade_tueren(pfad: Path = DATEI) -> dict[str, dict[str, str]]:
@@ -470,7 +470,7 @@ def zeige_winterbild(pfad: Path = WINTERBILD) -> bool:
             img.show()
         print(f"❄️ Winterbild wurde geöffnet: {pfad}")
         return True
-    except Exception as err:
+    except (OSError, AttributeError) as err:
         print(f"Fehler beim Öffnen von {pfad}: {err}")
         return False
 
@@ -550,7 +550,7 @@ def zeige_kalender_gitter(
         print("| " + " ".join(zeile_teile) + " |")
 
     print("+------------------------------------------------------+")
-    print("  ✔ Geöffnet ({}/24)  |  ★ Heute  |  ○ Offen  |  🔒 Gesperrt".format(len(geoeffnet)))
+    print(f"  ✔ Geöffnet ({len(geoeffnet)}/24)  |  ★ Heute  |  ○ Offen  |  🔒 Gesperrt")
 
 
 def oeffne_tuerchen(

@@ -1,9 +1,9 @@
-from pathlib import Path
 import time
+from pathlib import Path
 
 import pygame
 
-from quiz.quiz import DRAW_IMAGE_PATH, WIDTH, HEIGHT
+from quiz.quiz import DRAW_IMAGE_PATH, HEIGHT, WIDTH
 
 BASE_DIR = Path(__file__).resolve().parent
 ROOT_DIR = BASE_DIR.parent.parent
@@ -27,7 +27,6 @@ RECT = (
 ASSET_DIR = ROOT_DIR / "assets"
 WIN_IMAGE_PATH = ASSET_DIR / "images" / "Win.jpg"
 LOST_IMAGE_PATH = ASSET_DIR / "images" / "Lost.jpg"
-DRAW_IMAGE_PATH = ASSET_DIR / "images" / "Draw.gif"
 
 
 
@@ -198,12 +197,7 @@ def check_winner(board: list[list[str]], player: str) -> bool:
         if all(board[row][col] == player for row in range(3)):
             return True
 
-    if all(board[i][i] == player for i in range(3)) or all(
-        board[i][2 - i] == player for i in range(3)
-    ):
-        return True
-
-    return False
+    return bool(all(board[i][i] == player for i in range(3)) or all(board[i][2 - i] == player for i in range(3)))
 
 
 def play_tictactoe() -> None:

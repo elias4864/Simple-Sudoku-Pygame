@@ -1,7 +1,7 @@
-from importlib.util import module_from_spec, spec_from_file_location
-from pathlib import Path
 import sys
 import traceback
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
 
 import pygame
 
@@ -19,8 +19,8 @@ def _reset_pygame() -> None:
         if pygame.get_init():
             pygame.display.quit()
             pygame.quit()
-    except Exception:
-        pass
+    except (pygame.error, AttributeError):
+        return
 
 
 def _find_asset_path(*relative_candidates: str | Path) -> Path | None:
@@ -117,8 +117,8 @@ def _load_image_surface(image_path: Path, width: int, height: int) -> pygame.Sur
     try:
         surface = pygame.image.load(str(image_path))
         return pygame.transform.smoothscale(surface.convert_alpha(), (width, height))
-    except Exception:
-        pass
+    except (OSError, pygame.error, AttributeError):
+        return None
 
     try:
         from PIL import Image
@@ -129,7 +129,7 @@ def _load_image_surface(image_path: Path, width: int, height: int) -> pygame.Sur
                 rgba.tobytes(), rgba.size, "RGBA"
             ).copy()
             return pygame.transform.smoothscale(surface, (width, height))
-    except Exception:
+    except (OSError, ImportError, AttributeError, ValueError):
         return None
 
 
@@ -203,7 +203,7 @@ def _play_hangman() -> None:
             if hasattr(game, "main") and callable(game.main):
                 game.main()
                 return
-    except Exception as exc:
+    except (ImportError, AttributeError, RuntimeError, OSError) as exc:
         print(f"Hinweis: Hangman konnte nicht direkt gestartet werden ({exc}).")
 
 
@@ -221,7 +221,7 @@ def _run_game(name: str, func) -> object:
     except SystemExit:
         print(f"\n[{name}] wurde beendet – zurück zum Hauptmenü.")
         return None
-    except Exception as exc:
+    except (AttributeError, ImportError, RuntimeError, OSError, pygame.error, TypeError, ValueError) as exc:
         print(f"\n[{name}] Fehler beim Ausführen: {exc}")
         traceback.print_exc()
         return None
@@ -275,7 +275,7 @@ def _get_thanks_image_path() -> Path | None:
             ("*thanking*.gif", "*thanking*.jpg", "*thanking*.png"),
         )
         return Path(path).resolve() if path and Path(path).exists() else None
-    except Exception:
+    except (OSError, AttributeError):
         return None
 
 
@@ -298,7 +298,7 @@ def _load_gif_frames(
                 ).copy()
                 scaled = pygame.transform.smoothscale(surface, (width, height))
                 frames.append((scaled, duration))
-    except Exception:
+    except (OSError, pygame.error, ValueError, AttributeError):
         return None
 
     return frames if frames else None
@@ -317,8 +317,8 @@ def show_thanks_animation(max_duration_ms: int = 3500) -> None:
             show_result_img = _load_attr("black_jack.blackjack", "_show_result_image")
             pygame.init()
             show_result_img(thanks_path, "Thanks for playing!")
-        except Exception:
-            pass
+        except (ImportError, AttributeError, pygame.error, OSError) as err:
+            print(f"Hinweis: Danke-Bild konnte nicht angezeigt werden: {err}")
         finally:
             _reset_pygame()
         return
@@ -367,7 +367,7 @@ def show_start_screen() -> None:
         start_bild = getattr(art_mod, "start_bild", "")
         if start_bild:
             print(start_bild)
-    except Exception:
+    except (ImportError, AttributeError):
         print("=== ARCADE GAMES ===")
         logo_path = _resolve_arcade_logo_path()
         if logo_path.exists():

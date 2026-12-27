@@ -1,6 +1,7 @@
 
 # NEU: asyncio wird für die asynchrone Ausführung in Pygbag benötigt.
 import asyncio
+
 import pygame
 
 WIDTH, HEIGHT = 500, 600

@@ -1,8 +1,8 @@
 import math
-from pathlib import Path
 import random
 import threading
 import time
+from pathlib import Path
 
 try:
     from PIL import Image, ImageSequence
@@ -83,6 +83,10 @@ LOST_IMAGE_PATH = _find_asset(
     ("*lost*.jpg", "*lost*.jpeg", "*lost*.png", "*gameover*.jpg", "*gameover*.png"),
 )
 GAMEOVER_IMAGE_PATH = _find_asset("Game Over.gif", ("*game over*.gif", "*gameover*.gif", "*gameover*.jpg", "*gameover*.png"),)
+DRAW_IMAGE_PATH = _find_asset(
+    "Draw.gif",
+    ("*draw*.gif", "*draw*.jpg", "*draw*.png", "*tie*.gif", "*tie*.jpg", "*tie*.png"),
+)
 
 
 
@@ -134,7 +138,6 @@ def _round_surface(surface, radius: int = 16):
     return rounded
 
 
-import math
 
 
 def _berechne_loesung(zahl1, zahl2, operator):
@@ -296,7 +299,7 @@ def _load_animated_gif(gif_path: Path, size: tuple[int, int] = (520, 320)):
                     frames.append((_round_surface(surf, radius=16), max(20, dur_ms)))
             if frames:
                 return frames
-        except Exception as exc:
+        except (OSError, ValueError, AttributeError) as exc:
             print(f"GIF konnte mit Pillow nicht geladen werden ({gif_path}): {exc}")
 
     try:
@@ -444,7 +447,7 @@ def show_welcome_animation(
         except pygame.error:
             pass
 
-    math_frames = _load_animated_gif(MATH_IMAGE_PATH,size=size)
+    _load_animated_gif(MATH_IMAGE_PATH,size=size)
     frames = _load_animated_gif(WELCOME_PATH, size=size)
     if not frames:
         pygame.display.quit()
