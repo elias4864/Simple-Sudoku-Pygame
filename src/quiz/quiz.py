@@ -1,14 +1,15 @@
-from pathlib import Path
 import json
 import random
 import time
+from pathlib import Path
+
 import pygame
 
 from main import PROJECT_ROOT
 
 try:
     from snake.snakegame import WIN_IMAGE_PATH
-except Exception:
+except (ImportError, AttributeError):
     WIN_IMAGE_PATH = None
 
 WIDTH, HEIGHT = 720, 720
@@ -91,7 +92,7 @@ def init_audio() -> bool:
         if not pygame.mixer.get_init():
             pygame.mixer.init()
         return True
-    except Exception:
+    except pygame.error:
         return False
 
 
@@ -111,7 +112,8 @@ def load_sounds() -> dict[str, pygame.mixer.Sound]:
                 try:
                     sounds[key] = pygame.mixer.Sound(str(path))
                     break
-                except Exception:
+                except (OSError, pygame.error) as err:
+                    print(f"Hinweis: Ton konnte nicht geladen werden: {err}")
                     continue
     return sounds
 
@@ -123,8 +125,8 @@ def play_sound(sounds: dict[str, pygame.mixer.Sound], key: str) -> None:
     try:
         snd.stop()
         snd.play()
-    except Exception:
-        pass
+    except (pygame.error, AttributeError) as err:
+        print(f"Hinweis: Ton konnte nicht abgespielt werden: {err}")
 
 
 QUESTION_BANK = {
@@ -208,7 +210,8 @@ def load_image_surface(paths, size=(220, 150)):
         try:
             loaded = pygame.image.load(str(path))
             return pygame.transform.smoothscale(loaded, size)
-        except Exception:
+        except (OSError, pygame.error) as err:
+            print(f"Hinweis: Bild konnte nicht geladen werden: {err}")
             continue
     return None
 

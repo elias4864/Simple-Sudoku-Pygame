@@ -5,12 +5,16 @@ SRC_DIR = ART_DIR.parent.parent
 ASCII_TAG_8_DATEI = SRC_DIR / "ascii-art.txt"
 
 
+def _ascii_join(lines: list[str] | tuple[str, ...]) -> str:
+    return "\n".join(lines)
+
+
 def _lade_ascii_tag_8(pfad: Path = ASCII_TAG_8_DATEI) -> str:
     if pfad.exists():
         zeilen = pfad.read_text(encoding="utf-8").splitlines()
         if any(z.strip() for z in zeilen):
-            return "\n".join(zeilen)
-    return "\n".join([
+            return _ascii_join(zeilen)
+    return _ascii_join([
         r"            .-.",
         r"           (   )",
         r"          .-' '-. ",
@@ -45,28 +49,28 @@ ASCII_SDCII = r"""
 """.strip("\n")
 
 ASCII_MOTIVE: dict[int, str] = {
-    1: f"{ASCII_SDCII}\n" + "\n".join([
+    1: f"{ASCII_SDCII}\n" + _ascii_join([
         r"           *",
         r"          /.\ ",
         r"         /..*\ ",
         r"        /_____\ ",
         r"          | |",
     ]),
-    2: "\n".join([
+    2: _ascii_join([
         r'          _.-""""-._',
         r"         .'  _  _  '.",
         r"         |  (o)(o)  |",
         r"         |   .::.   |",
         r"          '._'--'_.'",
     ]),
-    3: "\n".join([
+    3: _ascii_join([
         r"           .::.",
         r"         .:':':':.",
         r"         :  * *  :",
         r"          ':   :'",
         r"            ':.'",
     ]),
-    4: "\n".join([
+    4: _ascii_join([
         r"    /\    /\\",
         r"   /  \__/  \\",
         r"  |  o    o  |",
@@ -74,7 +78,7 @@ ASCII_MOTIVE: dict[int, str] = {
         r"   \  \__/  /",
         r"    \/    \/",
     ]),
-    5: "\n".join([
+    5: _ascii_join([
         r'        _.-""""-.',
         r"      .'  .-.   '.",
         r"     /   /   \    \\",
@@ -82,7 +86,7 @@ ASCII_MOTIVE: dict[int, str] = {
         r"     \   \___/    /",
         r"      '.________.'",
     ]),
-    6: "\n".join([
+    6: _ascii_join([
         r"-        *        *        __o    *       *",
         r"-      *       *        *    /_| _     *",
         r"   K  *     K      *        O'_)/ \  *    *",
@@ -91,21 +95,21 @@ ASCII_MOTIVE: dict[int, str] = {
         r"-  |   |    |   |  * \ \____| |___/ /  *",
         r"    |*  |    |   | V,E \____________/       *",
     ]),
-    7: "\n".join([
+    7: _ascii_join([
         r"           .--.",
         r"          /.-. '----------.",
         r"          \'-' .--\"--\"\"-\"-'",
         r"           '--'",
     ]),
     8: _lade_ascii_tag_8(ASCII_TAG_8_DATEI),
-    9: "\n".join([
+    9: _ascii_join([
         r"          /\_/\_",
         r"         ( o.o )",
         r"          > ^ <",
         r"         /     \\",
         r"        (__) (__)",
     ]),
-    10: "\n".join([
+    10: _ascii_join([
         r'           .-""""-.',
         r"          /  .  .  \\",
         r"         |  (o)(o)  |",
@@ -113,7 +117,7 @@ ASCII_MOTIVE: dict[int, str] = {
         r"          \  '--'  /",
         r"           '------'",
     ]),
-    11: "\n".join([
+    11: _ascii_join([
         r"              __",
         r"   _|==|_  ",
         r"    ('')___/",
@@ -121,7 +125,7 @@ ASCII_MOTIVE: dict[int, str] = {
         r"  (`^'^'`)",
         r"  `======'  ldb",
     ]),
-    12: "\n".join([
+    12: _ascii_join([
         r'           .-""""-',
         r"          /        \\",
         r"         |  O    O  |",
@@ -129,7 +133,7 @@ ASCII_MOTIVE: dict[int, str] = {
         r"          \        /",
         r"           '------'",
     ]),
-    13: "\n".join([
+    13: _ascii_join([
         r"            _.._",
         r"           /    \\",
         r"          |  ()  |",
@@ -137,7 +141,7 @@ ASCII_MOTIVE: dict[int, str] = {
         r"           \____/",
         r"            |  |",
     ]),
-    14: "\n".join([
+    14: _ascii_join([
         r'           .-""""-.',
         r"          /  *  *  \\",
         r"         |    __    |",
@@ -145,7 +149,7 @@ ASCII_MOTIVE: dict[int, str] = {
         r"         \  \__/  /",
         r"           '------'",
     ]),
-    15: "\n".join([
+    15: _ascii_join([
         r"            /\\",
         r"           /  \  /\\",
         r"          /    \/  \\",
@@ -153,7 +157,7 @@ ASCII_MOTIVE: dict[int, str] = {
         r"        /__/  \/  \__\\",
         r"           |  ||  |",
     ]),
-    16: "\n".join([
+    16: _ascii_join([
         r"           .---.",
         r"          / o o \\",
         r"         |   ^   |",
@@ -161,14 +165,14 @@ ASCII_MOTIVE: dict[int, str] = {
         r"          \     /",
         r"           '---'",
     ]),
-    17: "\n".join([
+    17: _ascii_join([
         r"        .  *  .",
         r"       *  /_\  *",
         r"      .  /___\  .",
         r"        /_____\\",
         r"          | |",
     ]),
-    18: "\n".join([
+    18: _ascii_join([
         r'       .-""""-.',
         r"      /  .  .  \\",
         r"     |  <    >  |",
@@ -176,7 +180,7 @@ ASCII_MOTIVE: dict[int, str] = {
         r"      \        /",
         r"       '------'",
     ]),
-    19: "\n".join([
+    19: _ascii_join([
         r"         /\\",
         r"        /  \\",
         r"       / *  \\",
@@ -184,7 +188,7 @@ ASCII_MOTIVE: dict[int, str] = {
         r"     /________\\",
         r"        |  |",
     ]),
-    20: "\n".join([
+    20: _ascii_join([
         r'       .-""""-.',
         r"      /  o  o  \\",
         r"     |    __    |",
@@ -192,14 +196,14 @@ ASCII_MOTIVE: dict[int, str] = {
         r"       \  ''  /",
         r"        '----'",
     ]),
-    21: "\n".join([
+    21: _ascii_join([
         r"        *    *",
         r"      .  \  /  .",
         r"     --- (  ) ---",
         r"      .  /  \  .",
         r"        *    *",
     ]),
-    22: "\n".join([
+    22: _ascii_join([
         r'       .-""""-.',
         r"      /  ^  ^  \\",
         r"     |    __    |",
@@ -207,7 +211,7 @@ ASCII_MOTIVE: dict[int, str] = {
         r"      \        /",
         r"       '------'",
     ]),
-    23: "\n".join([
+    23: _ascii_join([
         r"",
         r"          .",
         r"   __/ \__",
@@ -221,7 +225,7 @@ ASCII_MOTIVE: dict[int, str] = {
         r"   [_____]",
         r"    \___/",
     ]),
-    24: "\n".join([
+    24: _ascii_join([
         r"          *",
         r"         / \\",
         r"        / * \\",

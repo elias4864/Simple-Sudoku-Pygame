@@ -1,9 +1,8 @@
-from pathlib import Path
 import random
 import time
+from pathlib import Path
 
 import pygame
-
 
 MODULE_DIR = Path(__file__).resolve().parent
 BASE_DIR = MODULE_DIR
@@ -212,7 +211,7 @@ def _load_gif_frames(
                 ).copy()
                 scaled = pygame.transform.smoothscale(surface, (width, height))
                 frames.append((scaled, duration))
-    except Exception as err:
+    except (OSError, pygame.error, ValueError) as err:
         print(f"Fehler beim Laden des GIFs {image_path}: {err}")
         return None
 
@@ -557,7 +556,6 @@ def zahlenraten(punkte: int = 0, zeitlimit_sek: float = ZEITLIMIT_SEK) -> int:
         _play_sound_safely(win_sound, "WIN")
     elif punkte == 0:
         _play_sound_safely(gameover_sound, "GAMEOVER")
-        GAME_OVER_PATH
     else:
         _play_sound_safely(draw_sound, "DRAW")
     return punkte

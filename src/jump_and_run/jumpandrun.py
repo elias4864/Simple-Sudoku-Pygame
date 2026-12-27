@@ -4,6 +4,7 @@ import struct
 import sys
 import wave
 from pathlib import Path
+
 import pygame
 
 WIDTH, HEIGHT = 900, 500
@@ -67,7 +68,7 @@ def _try_set_window_icon(path: Path | None) -> None:
     try:
         icon = pygame.image.load(str(path))
         pygame.display.set_icon(icon)
-    except Exception:
+    except (OSError, pygame.error, AttributeError):
         try:
             from PIL import Image
 
@@ -75,8 +76,8 @@ def _try_set_window_icon(path: Path | None) -> None:
                 rgba = img.convert("RGBA")
                 surface = pygame.image.frombuffer(rgba.tobytes(), rgba.size, "RGBA").copy()
                 pygame.display.set_icon(surface)
-        except Exception:
-            pass
+        except (OSError, ImportError, AttributeError) as err:
+            print(f"Hinweis: Fallback-Icon konnte nicht geladen werden: {err}")
 
 
 
@@ -277,7 +278,7 @@ def load_image_safely(
                     image = pygame.transform.scale(image, scale_size)
                 print(f"Erfolg: Bild via PIL geladen -> {path} ({image.get_width()}x{image.get_height()} px)")
                 return image
-        except Exception as pil_err:
+        except (OSError, ValueError, AttributeError) as pil_err:
             print(f"Fehler beim Laden des Bildes {path}: {err} (PIL: {pil_err}) – nutze Fallback.")
             return fallback_surface
 
@@ -312,7 +313,7 @@ def _load_gif_frames(
                 return frames
         except ImportError:
             print("Hinweis: Pillow (PIL) nicht installiert – nutze Bild-Fallback.")
-        except Exception as err:
+        except (OSError, pygame.error, ValueError) as err:
             print(f"Fehler beim Laden des GIFs {image_path}: {err} – nutze Bild-Fallback.")
 
     img = load_image_safely(image_path, scale_size=(width, height), convert_alpha=True, fallback_surface=fallback_surface)
@@ -405,9 +406,7 @@ def show_welcome_screen(welcome_frames, welcome_sound) -> bool:
             if event.type == pygame.QUIT:
                 return False
             if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    return False
-                return True
+                return event.key != pygame.K_ESCAPE
             if event.type == pygame.MOUSEBUTTONDOWN:
                 return True
 
@@ -563,10 +562,14 @@ def jumpandrun():
                     reset_game()
                     print_thanks = True
 
-                if event.key in (pygame.K_SPACE, pygame.K_UP, pygame.K_w):
-                    if on_ground and not game_won and not game_lost:
-                        velocity_y = jump_strength
-                        on_ground = False
+                if (
+                    event.key in (pygame.K_SPACE, pygame.K_UP, pygame.K_w)
+                    and on_ground
+                    and not game_won
+                    and not game_lost
+                ):
+                    velocity_y = jump_strength
+                    on_ground = False
 
         keys = pygame.key.get_pressed()
 
@@ -576,7 +579,7 @@ def jumpandrun():
                 lava_active = True
                 lava_y = max(0.0, lava_y - lava_rise_speed * dt_seconds)
             else:
-                remaining_sec = int(math.ceil(lava_delay_seconds - elapsed_seconds))
+                remaining_sec = math.ceil(lava_delay_seconds - elapsed_seconds)
                 if remaining_sec > 0 and remaining_sec != last_clock_tick_second:
                     last_clock_tick_second = remaining_sec
                     if clock_click_sound is not None:
@@ -588,18 +591,17 @@ def jumpandrun():
             if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
                 move_dx += speed_px_per_sec * dt_seconds
 
-            player.x += int(round(move_dx))
+            player.x += round(move_dx)
             player.left = max(player.left, 0)
             player.right = min(player.right, WIDTH)
 
             velocity_y += gravity * (dt_seconds * 60.0)
-            player.y += int(round(velocity_y * (dt_seconds * 60.0)))
+            player.y += round(velocity_y * (dt_seconds * 60.0))
 
             on_ground = False
             for platform in platforms:
                 if player.colliderect(platform):
-                    if velocity_y >= 0 and player.bottom - int(
-                            round(velocity_y * (dt_seconds * 60.0))) <= platform.top + 8:
+                    if velocity_y >= 0 and player.bottom - round(velocity_y * (dt_seconds * 60.0)) <= platform.top + 8:
                         player.bottom = platform.top
                         velocity_y = 0.0
                         on_ground = True

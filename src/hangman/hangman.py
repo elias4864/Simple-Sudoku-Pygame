@@ -2,9 +2,10 @@ import os
 import random
 from pathlib import Path
 from string import ascii_letters
+
 import pygame
 
-from black_jack.blackjack import IMAGES_DIR, SOUNDS_DIR, ASSET_DIR, BASE_DIR
+from black_jack.blackjack import ASSET_DIR, BASE_DIR, IMAGES_DIR, SOUNDS_DIR
 from guess_the_number.guessnumber import MODULE_DIR
 from jump_and_run.jumpandrun import _find_first_existing
 
@@ -131,7 +132,7 @@ def _try_set_window_icon(path: Path | None) -> None:
     try:
         icon = pygame.image.load(str(path))
         pygame.display.set_icon(icon)
-    except Exception:
+    except (OSError, pygame.error, AttributeError):
         try:
             from PIL import Image
 
@@ -139,8 +140,8 @@ def _try_set_window_icon(path: Path | None) -> None:
                 rgba = img.convert("RGBA")
                 surface = pygame.image.frombuffer(rgba.tobytes(), rgba.size, "RGBA").copy()
                 pygame.display.set_icon(surface)
-        except Exception:
-            pass
+        except (OSError, ImportError, AttributeError) as err:
+            print(f"Hinweis: Pygame-Icon konnte nicht geladen werden: {err}")
 
 
 def _load_image_or_gif_frames(
@@ -168,13 +169,13 @@ def _load_image_or_gif_frames(
             rgba = img.convert("RGBA")
             surf = pygame.image.frombuffer(rgba.tobytes(), rgba.size, "RGBA").copy()
             return [(pygame.transform.smoothscale(surf, size), 1000)]
-    except Exception:
-        pass
+    except (OSError, pygame.error, ValueError) as err:
+        print(f"Hinweis: GIF konnte nicht geladen werden: {err}")
 
     try:
         surf = pygame.image.load(str(path)).convert_alpha()
         return [(pygame.transform.smoothscale(surf, size), 1000)]
-    except Exception:
+    except (OSError, pygame.error, ValueError):
         return []
 
 
@@ -188,7 +189,7 @@ class Hangman:
             if not pygame.mixer.get_init():
                 pygame.mixer.init()
             self.mixer_ready = True
-        except Exception:
+        except (pygame.error, AttributeError):
             self.mixer_ready = False
 
         self.width = 520
@@ -234,15 +235,15 @@ class Hangman:
             return None
         try:
             return pygame.mixer.Sound(str(path))
-        except Exception:
+        except (OSError, pygame.error, AttributeError):
             return None
 
     def _play_sound(self, sound: pygame.mixer.Sound | None) -> None:
         if self.mixer_ready and sound is not None:
             try:
                 sound.play()
-            except Exception:
-                pass
+            except (OSError, pygame.error, AttributeError) as err:
+                print(f"Hinweis: Ton konnte nicht abgespielt werden: {err}")
 
     def _load_words(self, path):
         if os.path.exists(str(path)):
