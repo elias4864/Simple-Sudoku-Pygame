@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import random
 import pygame
@@ -17,7 +18,6 @@ CARDS_LIST = [
     "Jack",
     "Queen",
     "King",
-    "Pong"
 ]
 
 
@@ -91,6 +91,127 @@ PROJECT_ROOT = BASE_DIR.parent.parent
 ASSET_DIR = PROJECT_ROOT / "assets"
 IMAGES_DIR = ASSET_DIR / "images"
 SOUNDS_DIR = ASSET_DIR / "sounds"
+STATS_PATH = BASE_DIR / "blackjack_stats.json"
+
+
+def load_stats() -> dict[str, int]:
+    """Lädt gespeicherte Blackjack-Statistiken aus JSON."""
+    defaults = {
+        "hands_played": 0,
+        "wins": 0,
+        "losses": 0,
+        "pushes": 0,
+        "blackjacks": 0,
+        "surrenders": 0,
+        "best_bankroll": 0,
+        "current_streak": 0,
+        "best_streak": 0,
+    }
+    if not STATS_PATH.exists():
+        return defaults
+    try:
+        data = json.loads(STATS_PATH.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return {k: int(data.get(k, v)) for k, v in defaults.items()}
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        pass
+    return defaults
+
+
+def save_stats(stats: dict[str, int]) -> None:
+    """Speichert Blackjack-Statistiken persistent in JSON."""
+    try:
+        STATS_PATH.write_text(json.dumps(stats, indent=2), encoding="utf-8")
+    except OSError as exc:
+        print(f"Hinweis: Statistiken konnten nicht gespeichert werden ({exc}).")
+
+
+def record_outcome(stats: dict[str, int], outcome: str, bankroll: int) -> None:
+    """Aktualisiert Gewinnserie, Statistiken und Bestwert."""
+    stats["hands_played"] += 1
+    if outcome in ("win", "blackjack"):
+        stats["wins"] += 1
+        if outcome == "blackjack":
+            stats["blackjacks"] += 1
+        stats["current_streak"] += 1
+        stats["best_streak"] = max(stats["best_streak"], stats["current_streak"])
+    elif outcome == "push":
+        stats["pushes"] += 1
+    elif outcome == "surrender":
+        stats["surrenders"] += 1
+        stats["losses"] += 1
+        stats["current_streak"] = 0
+    else:
+        stats["losses"] += 1
+        stats["current_streak"] = 0
+    stats["best_bankroll"] = max(stats["best_bankroll"], bankroll)
+    save_stats(stats)
+
+
+def print_stats(stats: dict[str, int]) -> None:
+    """Gibt eine kompakte Übersicht der bisherigen Blackjack-Statistiken aus."""
+    played = stats["hands_played"]
+    win_rate = (stats["wins"] / played * 100.0) if played > 0 else 0.0
+    print("\n--- Blackjack-Statistiken ---")
+    print(f"  Gespielte Hände : {played}")
+    print(f"  Siege / Verl.   : {stats['wins']} / {stats['losses']} (Push: {stats['pushes']}, Rate: {win_rate:.1f}%)")
+    print(f"  Blackjacks      : {stats['blackjacks']} | Aufgegeben: {stats['surrenders']}")
+    print(f"  Aktuelle Serie  : {stats['current_streak']} (Rekord: {stats['best_streak']})")
+    print(f"  Bestes Guthaben : {stats['best_bankroll']}")
+    print("-----------------------------\n")
+
+
+def can_split_hand(cards: list[tuple[str, str]], bankroll: int, bet: int) -> bool:
+    """Prüft, ob eine 2-Karten-Hand geteilt (Split) werden kann."""
+    return len(cards) == 2 and card_value(cards[0]) == card_value(cards[1]) and bankroll >= bet
+
+
+def get_strategy_hint(
+    player_cards: list[tuple[str, str]],
+    dealer_up_card: tuple[str, str],
+    can_double: bool,
+    can_split: bool,
+) -> str:
+    """Gibt eine einfache Basis-Strategie-Empfehlung für den aktuellen Zug."""
+    total = calculate_score(player_cards)
+    dealer_val = card_value(dealer_up_card)
+    soft = is_soft_hand(player_cards)
+
+    if can_split:
+        pair_val = card_value(player_cards[0])
+        if pair_val in (11, 8):
+            return "Split (P): Asse und Achter sollte man fast immer teilen!"
+        if pair_val in (2, 3, 7) and 2 <= dealer_val <= 7:
+            return "Split (P): Gutes Paar gegen diese Dealer-Karte."
+        if pair_val == 6 and 2 <= dealer_val <= 6:
+            return "Split (P): Gegen schwachen Dealer aufteilen."
+        if pair_val == 9 and dealer_val not in (7, 10, 11):
+            return "Split (P): Starke Ausgangslage mit zwei Händen."
+
+    if soft:
+        if total >= 19:
+            return "Stand (S): Soft 19+ ist bereits sehr stark."
+        if total == 18:
+            if can_double and 3 <= dealer_val <= 6:
+                return "Double (D): Soft 18 gegen schwachen Dealer verdoppeln."
+            return "Stand (S)" if dealer_val <= 8 else "Hit (H)"
+        if can_double and 4 <= dealer_val <= 6 and total >= 15:
+            return "Double (D): Gute Chance zum Verdoppeln mit Soft-Hand."
+        return "Hit (H): Mit Soft-Hand kannst du risikofrei ziehen."
+
+    if total >= 17:
+        return "Stand (S): Bei 17 oder mehr ist Stehenbleiben sicherer."
+    if 13 <= total <= 16:
+        return "Stand (S): Dealer muss ziehen und könnte überkaufen." if 2 <= dealer_val <= 6 else "Hit (H): Gegen starke Dealer-Karte weiterziehen."
+    if total == 12:
+        return "Stand (S)" if 4 <= dealer_val <= 6 else "Hit (H)"
+    if total == 11 and can_double:
+        return "Double (D): 11 ist ideal zum Verdoppeln!"
+    if total == 10 and can_double and dealer_val <= 9:
+        return "Double (D): Gute Verdopplungschance."
+    if total == 9 and can_double and 3 <= dealer_val <= 6:
+        return "Double (D): Gegen schwachen Dealer verdoppeln."
+    return "Hit (H): Noch sicher Platz bis 21."
 
 
 def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
@@ -359,6 +480,7 @@ def play_blackjack() -> None:
     draw_sound = _load_draw_sound()
     welcome_sound = _load_welcome_sound()
     gameover_sound = _load_gameover_sound()
+    stats = load_stats()
 
     _play_sound(welcome_sound)
     _show_result_image(WELCOME_PATH, "Welcome to Blackjack!", duration_ms=2200)
@@ -368,6 +490,8 @@ def play_blackjack() -> None:
     bankroll = level["start_bankroll"]
     min_bet = level["min_bet"]
     target_bankroll = level["target_bankroll"]
+    stats["best_bankroll"] = max(stats["best_bankroll"], bankroll)
+    last_bet = min_bet
     shoe = create_shoe(level["num_decks"])
     target_celebrated = False
 
@@ -377,15 +501,27 @@ def play_blackjack() -> None:
                 shoe = create_shoe(level["num_decks"])
                 print("Neuer Karten-Schuh wurde gemischt.\n")
 
-            print(f"Aktuelles Guthaben: {bankroll} (Ziel: {target_bankroll} | Min: {min_bet})")
+            streak_info = f" | Serie: {stats['current_streak']}" if stats["current_streak"] > 0 else ""
+            print(f"Aktuelles Guthaben: {bankroll} (Ziel: {target_bankroll} | Min: {min_bet}{streak_info})")
             while True:
+                default_bet = min(max(min_bet, last_bet), bankroll)
                 bet_input = input(
-                    f"Einsatz ({min_bet}-{bankroll}) oder 'q' zum Beenden: "
+                    f"Einsatz ({min_bet}-{bankroll}, Enter={default_bet}, 'a'=All-in, 'stat'=Stats, 'q'=Beenden): "
                 ).strip().lower()
                 if bet_input in ("q", "quit", "exit"):
                     print(f"Thanks for playing Blackjack! Endstand: {bankroll}")
+                    print_stats(stats)
                     _show_result_image(THANKS_IMAGE_PATH, "Thanks for playing!", duration_ms=2500)
                     return
+                if bet_input in ("stat", "stats"):
+                    print_stats(stats)
+                    continue
+                if bet_input == "":
+                    bet = default_bet
+                    break
+                if bet_input in ("a", "all", "allin", "max"):
+                    bet = bankroll
+                    break
                 try:
                     bet = int(bet_input)
                     if min_bet <= bet <= bankroll:
@@ -394,75 +530,158 @@ def play_blackjack() -> None:
                     pass
                 print(f"Bitte eine gültige Zahl zwischen {min_bet} und {bankroll} eingeben.")
 
+            last_bet = bet
             bankroll -= bet
             player_cards = [shoe.pop(), shoe.pop()]
             dealer_cards = [shoe.pop(), shoe.pop()]
-            player_busted = False
 
             player_score = calculate_score(player_cards)
             dealer_score = calculate_score(dealer_cards)
+            insurance_bet = 0
+
+            # Optionale Versicherung (Insurance), wenn der Dealer ein Ass zeigt.
+            if dealer_cards[0][0] == "Ace" and bankroll >= max(1, bet // 2):
+                ins_cost = max(1, bet // 2)
+                print(f"Dealer zeigt Ass! Versicherung (Insurance) für {ins_cost} möglich (2:1 bei Dealer-Blackjack).")
+                ins_choice = input('Versicherung abschließen? ["y" / "n"]: ').strip().lower()
+                if ins_choice in ("y", "j", "yes", "ja"):
+                    bankroll -= ins_cost
+                    insurance_bet = ins_cost
+                    print(f"Versicherung abgeschlossen ({insurance_bet}).\n")
+
+            if insurance_bet > 0:
+                if dealer_score == 21:
+                    ins_payout = insurance_bet * 3
+                    bankroll += ins_payout
+                    print(f"Dealer hat Blackjack! Versicherung zahlt +{insurance_bet * 2}!")
+                else:
+                    print("Dealer hat keinen Blackjack – Versicherung verloren.")
 
             if player_score == 21 and dealer_score == 21:
-                print("Both you and the dealer have Blackjack! Push.")
+                print(f"Both you and the dealer have Blackjack! ({format_cards(dealer_cards)}) Push.")
                 bankroll += bet
+                record_outcome(stats, "push", bankroll)
                 _play_sound(draw_sound)
                 _show_result_image(DRAW_IMAGE_PATH, "Blackjack - Unentschieden (Draw)!")
             elif player_score == 21:
                 win_amount = int(bet * 1.5 * level["payout_multiplier"])
                 bankroll += bet + win_amount
                 print(f"Blackjack! You win +{win_amount}!")
+                record_outcome(stats, "blackjack", bankroll)
                 _play_sound(win_sound)
                 _show_result_image(WIN_IMAGE_PATH, "Blackjack - Gewonnen (Won)!")
+            elif dealer_score == 21 and insurance_bet > 0:
+                print(f"Dealer reveals Blackjack: {format_cards(dealer_cards)}")
+                record_outcome(stats, "loss", bankroll)
+                _play_sound(gameover_sound)
+                _show_result_image(LOST_IMAGE_PATH, "Blackjack - Verloren!")
             else:
-                while True:
-                    player_score = calculate_score(player_cards)
-                    dealer_visible_score = calculate_score([dealer_cards[0]])
-                    can_double = len(player_cards) == 2 and bankroll >= bet
+                hands: list[dict] = [
+                    {
+                        "cards": player_cards,
+                        "bet": bet,
+                        "busted": False,
+                        "surrendered": False,
+                        "is_split": False,
+                    }
+                ]
+                hand_idx = 0
+                while hand_idx < len(hands):
+                    hand = hands[hand_idx]
+                    cards = hand["cards"]
+                    hand_label = f"Hand {hand_idx + 1}" if len(hands) > 1 else "Your cards"
 
-                    print(f"Your cards: {format_cards(player_cards)} (Score: {player_score}, Bet: {bet})")
-                    print(
-                        f"Dealer shows: {dealer_cards[0][0]} of {dealer_cards[0][1]} "
-                        f"(Value: {dealer_visible_score})"
-                    )
+                    while True:
+                        h_score = calculate_score(cards)
+                        soft_tag = ", Soft" if is_soft_hand(cards) else ""
+                        dealer_visible_score = calculate_score([dealer_cards[0]])
+                        can_double = len(cards) == 2 and bankroll >= hand["bet"]
+                        can_split = len(hands) < 4 and can_split_hand(cards, bankroll, hand["bet"])
+                        can_surrender = len(cards) == 2 and not hand["is_split"]
 
-                    if player_score == 21:
-                        print("You reached 21! Standing automatically.\n")
-                        break
+                        print(
+                            f"{hand_label}: {format_cards(cards)} "
+                            f"(Score: {h_score}{soft_tag}, Bet: {hand['bet']})"
+                        )
+                        print(
+                            f"Dealer shows: {dealer_cards[0][0]} of {dealer_cards[0][1]} "
+                            f"(Value: {dealer_visible_score})"
+                        )
 
-                    prompt = 'Action? ["h" hit, "s" stand' + (', "d" double]' if can_double else ']: ')
-                    choice = input(prompt).strip().lower()
-
-                    if choice in ("h", "play", "hit"):
-                        new_card = shoe.pop()
-                        player_cards.append(new_card)
-                        player_score = calculate_score(player_cards)
-                        print(f"Drew: {new_card[0]} of {new_card[1]} -> Score: {player_score}\n")
-                        if player_score > 21:
-                            player_busted = True
-                            print("Bust! Over 21. You lose your bet.")
-                            _play_sound(gameover_sound)
-                            _show_result_image(LOST_IMAGE_PATH, "Blackjack - Verloren!")
+                        if h_score == 21:
+                            print("You reached 21! Standing automatically.\n")
                             break
-                    elif choice in ("d", "double") and can_double:
-                        bankroll -= bet
-                        bet *= 2
-                        new_card = shoe.pop()
-                        player_cards.append(new_card)
-                        player_score = calculate_score(player_cards)
-                        print(f"Double Down! Drew: {new_card[0]} of {new_card[1]} -> Score: {player_score}\n")
-                        if player_score > 21:
-                            player_busted = True
-                            print("Bust after Double Down! You lose.")
-                            _play_sound(gameover_sound)
-                            _show_result_image(LOST_IMAGE_PATH, "Blackjack - Verloren!")
-                        break
-                    elif choice in ("s", "stop", "stand"):
-                        print()
-                        break
-                    else:
-                        print("Ungültige Eingabe.\n")
 
-                if not player_busted:
+                        actions = ['"h" hit', '"s" stand']
+                        if can_double:
+                            actions.append('"d" double')
+                        if can_split:
+                            actions.append('"p" split')
+                        if can_surrender:
+                            actions.append('"u" surrender')
+                        actions.append('"t" tipp')
+                        choice = input(f"Action? [{', '.join(actions)}]: ").strip().lower()
+
+                        if choice in ("t", "tipp", "hint"):
+                            hint = get_strategy_hint(cards, dealer_cards[0], can_double, can_split)
+                            print(f"💡 Strategie-Tipp: {hint}\n")
+                            continue
+
+                        if choice in ("h", "play", "hit"):
+                            new_card = shoe.pop()
+                            cards.append(new_card)
+                            h_score = calculate_score(cards)
+                            print(f"Drew: {new_card[0]} of {new_card[1]} -> Score: {h_score}\n")
+                            if h_score > 21:
+                                hand["busted"] = True
+                                print(f"Bust! Over 21 on {hand_label}.\n")
+                                break
+                        elif choice in ("d", "double") and can_double:
+                            bankroll -= hand["bet"]
+                            hand["bet"] *= 2
+                            new_card = shoe.pop()
+                            cards.append(new_card)
+                            h_score = calculate_score(cards)
+                            print(f"Double Down! Drew: {new_card[0]} of {new_card[1]} -> Score: {h_score}\n")
+                            if h_score > 21:
+                                hand["busted"] = True
+                                print("Bust after Double Down!\n")
+                            break
+                        elif choice in ("p", "split") and can_split:
+                            bankroll -= hand["bet"]
+                            second_card = cards.pop()
+                            cards.append(shoe.pop())
+                            new_hand = {
+                                "cards": [second_card, shoe.pop()],
+                                "bet": hand["bet"],
+                                "busted": False,
+                                "surrendered": False,
+                                "is_split": True,
+                            }
+                            hand["is_split"] = True
+                            hands.insert(hand_idx + 1, new_hand)
+                            print(f"Split! Du spielst jetzt {len(hands)} Hände.\n")
+                            if second_card[0] == "Ace":
+                                print("Geteilte Asse erhalten je 1 Karte und stehen automatisch.\n")
+                                break
+                        elif choice in ("u", "surrender", "aufgeben") and can_surrender:
+                            refund = hand["bet"] // 2
+                            bankroll += refund
+                            hand["surrendered"] = True
+                            print(f"Aufgegeben (Surrender): {refund} zurückerhalten.\n")
+                            break
+                        elif choice in ("s", "stop", "stand"):
+                            print()
+                            break
+                        else:
+                            print("Ungültige Eingabe.\n")
+
+                    hand_idx += 1
+
+                active_hands = [h for h in hands if not h["busted"] and not h["surrendered"]]
+                net_delta = 0
+
+                if active_hands:
                     dealer_score = calculate_score(dealer_cards)
                     print(f"Dealer reveals: {format_cards(dealer_cards)} (Score: {dealer_score})")
                     while dealer_score < 17 or (
@@ -474,25 +693,44 @@ def play_blackjack() -> None:
                         dealer_cards.append(new_card)
                         dealer_score = calculate_score(dealer_cards)
                         print(f"Dealer draws {new_card[0]} of {new_card[1]} -> Score: {dealer_score}")
-
                     print()
-                    player_score = calculate_score(player_cards)
 
-                    if dealer_score > 21 or player_score > dealer_score:
-                        win_amount = int(bet * level["payout_multiplier"])
-                        bankroll += bet + win_amount
-                        print(f"You win +{win_amount}!")
-                        _play_sound(win_sound)
-                        _show_result_image(WIN_IMAGE_PATH, "Blackjack - Gewonnen!")
-                    elif dealer_score > player_score:
-                        print("Dealer wins!")
-                        _play_sound(gameover_sound)
-                        _show_result_image(LOST_IMAGE_PATH, "Blackjack - Verloren!")
+                for idx, hand in enumerate(hands, start=1):
+                    prefix = f"Hand {idx}: " if len(hands) > 1 else ""
+                    if hand["surrendered"]:
+                        net_delta -= hand["bet"] - (hand["bet"] // 2)
+                        record_outcome(stats, "surrender", bankroll)
+                        print(f"{prefix}Aufgegeben.")
+                    elif hand["busted"]:
+                        net_delta -= hand["bet"]
+                        record_outcome(stats, "loss", bankroll)
+                        print(f"{prefix}Bust! Einsatz ({hand['bet']}) verloren.")
                     else:
-                        bankroll += bet
-                        print("Push! Bet returned.")
-                        _play_sound(draw_sound)
-                        _show_result_image(DRAW_IMAGE_PATH, "Blackjack - Unentschieden (Draw)!")
+                        h_score = calculate_score(hand["cards"])
+                        if dealer_score > 21 or h_score > dealer_score:
+                            win_amount = int(hand["bet"] * level["payout_multiplier"])
+                            bankroll += hand["bet"] + win_amount
+                            net_delta += win_amount
+                            record_outcome(stats, "win", bankroll)
+                            print(f"{prefix}Gewonnen! +{win_amount}")
+                        elif dealer_score > h_score:
+                            net_delta -= hand["bet"]
+                            record_outcome(stats, "loss", bankroll)
+                            print(f"{prefix}Dealer gewinnt! (-{hand['bet']})")
+                        else:
+                            bankroll += hand["bet"]
+                            record_outcome(stats, "push", bankroll)
+                            print(f"{prefix}Push! Einsatz zurück.")
+
+                if net_delta > 0:
+                    _play_sound(win_sound)
+                    _show_result_image(WIN_IMAGE_PATH, "Blackjack - Gewonnen!")
+                elif net_delta < 0:
+                    _play_sound(gameover_sound)
+                    _show_result_image(LOST_IMAGE_PATH, "Blackjack - Verloren!")
+                else:
+                    _play_sound(draw_sound)
+                    _show_result_image(DRAW_IMAGE_PATH, "Blackjack - Unentschieden (Draw)!")
 
             if bankroll >= target_bankroll and not target_celebrated:
                 target_celebrated = True
@@ -502,6 +740,7 @@ def play_blackjack() -> None:
 
             if bankroll < min_bet:
                 print(f"\nGuthaben ({bankroll}) unter Mindesteinsatz ({min_bet}) – Game Over!")
+                print_stats(stats)
                 _play_sound(gameover_sound)
                 _show_result_image(LOST_IMAGE_PATH, "Blackjack - Game Over!")
                 break
@@ -509,6 +748,7 @@ def play_blackjack() -> None:
             again = input('\nPlay another round? ["y" / "n"]: ').strip().lower()
             if again not in ("y", "j", "yes", "ja"):
                 print(f"Thanks for playing Blackjack! Endstand: {bankroll}")
+                print_stats(stats)
                 _show_result_image(THANKS_IMAGE_PATH, "Thanks for playing!", duration_ms=2500)
                 break
             print()

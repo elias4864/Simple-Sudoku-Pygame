@@ -25,7 +25,38 @@ WEIHNACHTSBILD = ASSET_DIR / "images" / "Weihnachtskalender.webp"
 WINTERBILD = ASSET_DIR / "images" / "Winter.jpg"
 NEUHJAHR = ASSET_DIR /"images" / "New Year.gif"
 
-KALENDER_SOUNDS: list[Path] = sorted((ASSET_DIR / "sounds").glob("*.mp3"))
+EXCLUDED_SOUND_TOKENS = (
+    "game-over",
+    "gameover",
+    "evil",
+    "horror",
+    "draw-sword",
+    "button-clicks",
+    "quiz-thinking",
+    "days-of-the-week",
+    "months-of-the-year",
+    "(1)",
+)
+
+
+def _lade_festliche_sounds() -> list[Path]:
+    """Sammelt eindeutige festliche/Win-MP3-Dateien für die 24 Türchen."""
+    sounds_dir = ASSET_DIR / "sounds"
+    if not sounds_dir.exists():
+        return []
+
+    kandidaten: list[Path] = []
+    for pfad in sorted(sounds_dir.glob("*.mp3")):
+        name_lower = pfad.name.lower()
+        if any(token in name_lower for token in EXCLUDED_SOUND_TOKENS):
+            continue
+        kandidaten.append(pfad)
+
+    # Falls nach dem Filtern wider Erwarten weniger als 1 Datei übrig ist, auf alle MP3s zurückfallen.
+    return kandidaten if kandidaten else sorted(sounds_dir.glob("*.mp3"))
+
+
+KALENDER_SOUNDS: list[Path] = _lade_festliche_sounds()
 
 STANDARD_TUEREN: dict[str, dict[str, str]] = {
     str(tag): {
@@ -89,11 +120,21 @@ def erstelle_alle_24_bilder(
     return erstellte_dateien
 
 
-def _sound_fuer_tag(tag: int | None = None) -> Path | None:
-    """Wählt einen passenden Sound für ein Türchen oder das Abschlussvideo."""
+def _sound_fuer_tag(tag: int | None = None, custom_sound: str | None = None) -> Path | None:
+    """Wählt einen eindeutigen festlichen/Win-Sound für ein Türchen oder das Abschlussvideo."""
+    if custom_sound:
+        custom_pfad = Path(custom_sound)
+        if not custom_pfad.is_absolute():
+            for basis in (ASSET_DIR / "sounds", ROOT_DIR, BASE_DIR):
+                kandidat = basis / custom_sound
+                if kandidat.exists():
+                    return kandidat
+        elif custom_pfad.exists():
+            return custom_pfad
+
     vorhandene = [p for p in KALENDER_SOUNDS if p.exists()]
     if not vorhandene:
-        return None
+        return GLOCKEN_SOUND_PFAD if GLOCKEN_SOUND_PFAD.exists() else None
     if tag is None:
         return GLOCKEN_SOUND_PFAD if GLOCKEN_SOUND_PFAD.exists() else vorhandene[0]
     return vorhandene[(tag - 1) % len(vorhandene)]
@@ -310,11 +351,12 @@ def zeige_weihnachtskalender_bild(pfad: Path = WEIHNACHTSBILD) -> bool:
         return False
 
 
-def spiele_glockensound(tag: int | None = None) -> None:
-    """Spielt beim Öffnen eines Türchens einen Sound ab (falls verfügbar)."""
-    sound_pfad = _sound_fuer_tag(tag)
+def spiele_glockensound(tag: int | None = None, custom_sound: str | None = None) -> Path | None:
+    """Spielt beim Öffnen eines Türchens dessen zugeordneten Sound ab (falls verfügbar)."""
+    sound_pfad = _sound_fuer_tag(tag, custom_sound=custom_sound)
     if sound_pfad is None or not sound_pfad.exists():
-        return
+        return None
+    print(f"🔊 Sound für Türchen {tag if tag is not None else 'Abschluss'}: {sound_pfad.name}")
     try:
         import pygame
 
@@ -325,6 +367,7 @@ def spiele_glockensound(tag: int | None = None) -> None:
         sound.play()
     except Exception:
         pass
+    return sound_pfad
 
 
 def lade_tueren(pfad: Path = DATEI) -> dict[str, dict[str, str]]:
@@ -437,7 +480,8 @@ def zeig_countdown_silvester(heute: date | None = None) -> str:
         return "Heute ist Silvester – guten Rutsch ins neue Jahr!"
 
     if stichtag.month == 1 and stichtag.day == 1:
-        return f"Heute ist Neujahr, willkommen im {stichtag.year}! {zeig_neujahrbild(stichtag.year)}"
+        zeig_neujahrbild(NEUHJAHR)
+        return f"Heute ist Neujahr, willkommen im {stichtag.year}!"
 
     return f"Heute ist der {stichtag.isoformat()}. Kein Silvester-Countdown aktiv."
 
@@ -543,6 +587,7 @@ def zeige_status_uebersicht(geoeffnet: list[int], erlaubter_tag: int) -> None:
     print(f"  - Aktuell freigeschaltet bis Tag: {erlaubter_tag}")
     print(f"  - Noch nicht geöffnete freigeschaltete Türchen: {verfuegbare_offene or 'Keine'}")
     print(f"  - Generierte Türchen-Bilder: {bilder_da} | Videos: {videos_da}")
+    print(f"  - Verfügbare eindeutige Türchen-Sounds: {len(KALENDER_SOUNDS)}")
 
 
 def zeige_kalender_gitter(
@@ -630,7 +675,7 @@ def oeffne_tuerchen(
             titel=titel,
             geoeffnet_anzahl=len(geoeffnet),
         )
-        spiele_glockensound(tag=tag)
+        spiele_glockensound(tag=tag, custom_sound=eintrag.get("sound"))
         print(f"\n🎬 Erstelle MP4 für Türchen {tag}...")
         erstelle_tuerchen_mp4(
             tag=tag,
@@ -656,16 +701,18 @@ def play_kalendar(
     testmodus = False
 
     print(zeige_countdown())
+    heute = date.today()
     for msg in (
-        zeig_countdown_nikolaus(),
-        zeig_countdown_stephanstag(),
-        zeig_countdown_neujahr(),
-        zeig_countdown_weihnachten(),
-        zeige_countdown_winteranfang(zeige_bild=True),
-        zeig_neujahrbild(NEUHJAHR)
+        zeig_countdown_nikolaus(heute),
+        zeig_countdown_stephanstag(heute),
+        zeig_countdown_neujahr(heute),
+        zeig_countdown_weihnachten(heute),
+        zeige_countdown_winteranfang(heute, zeige_bild=False),
     ):
         if msg:
             print(msg)
+    if heute.month == 1 and heute.day == 1:
+        zeig_neujahrbild(NEUHJAHR)
 
     while True:
         zeige_kalender_gitter(geoeffnet, testmodus=testmodus)

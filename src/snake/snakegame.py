@@ -104,7 +104,7 @@ LOST_IMAGE_PATH = _find_asset(
     ("*lost*.jpg", "*lost*.jpeg", "*lost*.png", "*gameover*.jpg", "*gameover*.png"),
 )
 
-LOGO_IMAGE_PATH = _find_asset("Snake.webp",("*Snake*.jpg*","*Snake.jpeg*","*Snake.png"))
+LOGO_IMAGE_PATH = _find_asset("Snake.webp", ("*Snake*.jpg", "*Snake*.jpeg", "*Snake*.png"))
 
 WIN_IMAGE_PATH = _find_asset(
     "Win2.jpg",
@@ -186,8 +186,8 @@ def load_sound_asset(path: Path):
         return path
 
 
-def play_sound_or_music(sound_obj, path: Path) -> None:
-    if not _ensure_mixer():
+def play_sound_or_music(sound_obj, path: Path, muted: bool = False) -> None:
+    if muted or not _ensure_mixer():
         return
     if isinstance(sound_obj, pygame.mixer.Sound):
         sound_obj.play()
@@ -254,7 +254,7 @@ def load_highscores() -> dict[str, int]:
         "classic_best": 0,
         "multiplayer_best": 0,
         "multiplayer3_best": 0,
-        "miltiplayer4_best":0,
+        "multiplayer4_best": 0,
     }
     if not HIGHSCORE_PATH.exists():
         return default_scores
@@ -436,6 +436,28 @@ def draw_food(screen, food: list[int] | None, blink_timer_ms: int):
         CELL_SIZE - 2 * pulse,
     )
     pygame.draw.rect(screen, RED, rect, border_radius=6)
+
+
+def draw_bonus_food(screen, bonus_food: dict | None, blink_timer_ms: int):
+    if not bonus_food:
+        return
+    pos = bonus_food["pos"]
+    pad = 1 if ((blink_timer_ms // 160) % 2 == 0) else 3
+    rect = pygame.Rect(pos[0] + pad, pos[1] + pad, CELL_SIZE - 2 * pad, CELL_SIZE - 2 * pad)
+    pygame.draw.rect(screen, YELLOW, rect, border_radius=7)
+    pygame.draw.rect(screen, WHITE, rect, width=1, border_radius=7)
+
+
+def create_bonus_food(players: list[dict], bounds, food, obstacles=None, powerup=None, attacker_segments=None, lava=None):
+    occupied = all_snake_cells(players, include_dead=False) + (obstacles or []) + (attacker_segments or []) + (lava or [])
+    if food is not None:
+        occupied.append(food)
+    if powerup is not None:
+        occupied.append(powerup["pos"])
+    free_cells = get_free_cells(bounds, occupied)
+    if not free_cells:
+        return None
+    return {"pos": random.choice(free_cells), "ttl_ms": 6000, "points": 3}
 
 
 def draw_powerup(screen, powerup: dict | None, blink_timer_ms: int):
@@ -707,38 +729,42 @@ def _make_player(
 
 
 def reset_game(mode: str = "classic"):
-    if mode in ("multiplayer", "multiplayer_3","multiplayer_4"):
+    if mode in ("multiplayer", "multiplayer_3", "multiplayer_4"):
         players = [
             _make_player(
                 "Spieler 1",
-                [[140, 140], [120, 140], [100, 140]],
+                [[140, 120], [120, 120], [100, 120]],
                 (CELL_SIZE, 0),
                 GREEN,
                 DARK_GREEN,
             ),
             _make_player(
                 "Spieler 2",
-                [[460, 140], [480, 140], [500, 140]],
+                [[460, 120], [480, 120], [500, 120]],
                 (-CELL_SIZE, 0),
                 P2_HEAD_COLOR,
                 P2_TAIL_COLOR,
             ),
         ]
-        if mode == "multiplayer_3":
+        if mode in ("multiplayer_3", "multiplayer_4"):
             players.append(
                 _make_player(
                     "Spieler 3",
-                    [[300, 280], [280, 280], [260, 280]],
+                    [[140, 280], [120, 280], [100, 280]],
                     (CELL_SIZE, 0),
                     P3_HEAD_COLOR,
                     P3_TAIL_COLOR,
                 )
             )
-
         if mode == "multiplayer_4":
             players.append(
-                _make_player("Spieler 4", [[300, 120], [280, 120], [260, 120]], (-CELL_SIZE, 0), P4_HEAD_COLOR,
-                             P4_TAIL_COLOR)
+                _make_player(
+                    "Spieler 4",
+                    [[460, 280], [480, 280], [500, 280]],
+                    (-CELL_SIZE, 0),
+                    P4_HEAD_COLOR,
+                    P4_TAIL_COLOR,
+                )
             )
     else:
         players = [
@@ -764,6 +790,7 @@ def reset_game(mode: str = "classic"):
         "mode": mode,
         "players": players,
         "food": food,
+        "bonus_food": None,
         "powerup": None,
         "obstacles": initial_obstacles,
         "attacker": None,
@@ -806,10 +833,11 @@ def _update_highscores_from_state(state: dict, highscores: dict[str, int]) -> No
         highscores["multiplayer3_best"] = best_player_score
         save_highscores(highscores)
     elif mode == "multiplayer_4" and best_player_score > highscores["multiplayer4_best"]:
-        highscores["multuplayer4_best"] = best_player_score
+        highscores["multiplayer4_best"] = best_player_score
+        save_highscores(highscores)
 
 
-def _trigger_game_over(state: dict, reason: str, highscores: dict[str, int], gameover_sound, win_sound=None) -> None:
+def _trigger_game_over(state: dict, reason: str, highscores: dict[str, int], gameover_sound, win_sound=None, muted: bool = False) -> None:
     if state["game_over"] is not None:
         return
     state["game_over"] = reason
@@ -825,13 +853,13 @@ def _trigger_game_over(state: dict, reason: str, highscores: dict[str, int], gam
     _update_highscores_from_state(state, highscores)
     if not state["end_sound_played"]:
         if state["is_win"] and win_sound is not None:
-            play_sound_or_music(win_sound, WIN_SOUND_PATH)
+            play_sound_or_music(win_sound, WIN_SOUND_PATH, muted=muted)
         else:
-            play_sound_or_music(gameover_sound, GAMEOVER_SOUND_PATH)
+            play_sound_or_music(gameover_sound, GAMEOVER_SOUND_PATH, muted=muted)
         state["end_sound_played"] = True
 
 
-def _step_gameplay(state: dict, dt_ms: int, highscores: dict[str, int], gameover_sound, win_sound=None) -> None:
+def _step_gameplay(state: dict, dt_ms: int, highscores: dict[str, int], gameover_sound, win_sound=None, muted: bool = False) -> None:
     if state["paused"] or state["game_over"] is not None:
         return
 
@@ -863,6 +891,8 @@ def _step_gameplay(state: dict, dt_ms: int, highscores: dict[str, int], gameover
         )
 
     bounds = get_play_bounds(total_score, state["elapsed_ms"], total_shrink_red)
+    state["obstacles"] = [obs for obs in state["obstacles"] if is_in_bounds(obs, bounds)]
+    state["lava"] = [cell for cell in state["lava"] if is_in_bounds(cell, bounds)]
 
     if state["lava_active"]:
         state["lava_spread_timer_ms"] += dt_ms
@@ -897,8 +927,13 @@ def _step_gameplay(state: dict, dt_ms: int, highscores: dict[str, int], gameover
 
     if state["powerup"] is not None:
         state["powerup"]["ttl_ms"] -= dt_ms
-        if state["powerup"]["ttl_ms"] <= 0:
+        if state["powerup"]["ttl_ms"] <= 0 or not is_in_bounds(state["powerup"]["pos"], bounds):
             state["powerup"] = None
+
+    if state.get("bonus_food") is not None:
+        state["bonus_food"]["ttl_ms"] -= dt_ms
+        if state["bonus_food"]["ttl_ms"] <= 0 or not is_in_bounds(state["bonus_food"]["pos"], bounds):
+            state["bonus_food"] = None
 
     attacker_segs = state["attacker"]["segments"] if state["attacker"] else None
     state["food"] = ensure_food_in_bounds(
@@ -913,7 +948,7 @@ def _step_gameplay(state: dict, dt_ms: int, highscores: dict[str, int], gameover
 
     alive_players = [p for p in players if p["alive"]]
     if not alive_players:
-        _trigger_game_over(state, "Alle Schlangen ausgeschieden", highscores, gameover_sound, win_sound)
+        _trigger_game_over(state, "Alle Schlangen ausgeschieden", highscores, gameover_sound, win_sound, muted=muted)
         return
 
     for p in alive_players:
@@ -997,8 +1032,24 @@ def _step_gameplay(state: dict, dt_ms: int, highscores: dict[str, int], gameover
                     attacker_segments=attacker_segs,
                     lava=state["lava"],
                 )
+
+            if state.get("bonus_food") is None and random.random() < 0.22:
+                state["bonus_food"] = create_bonus_food(
+                    players,
+                    bounds,
+                    state["food"],
+                    obstacles=state["obstacles"],
+                    powerup=state["powerup"],
+                    attacker_segments=attacker_segs,
+                    lava=state["lava"],
+                )
         else:
             p["segments"].pop()
+
+        if state.get("bonus_food") is not None and new_head == state["bonus_food"]["pos"]:
+            p["score"] += state["bonus_food"]["points"]
+            state["particles"].extend(spawn_particles(new_head, YELLOW, count=14))
+            state["bonus_food"] = None
 
         if state["powerup"] is not None and new_head == state["powerup"]["pos"]:
             kind = state["powerup"]["kind"]
@@ -1016,12 +1067,12 @@ def _step_gameplay(state: dict, dt_ms: int, highscores: dict[str, int], gameover
 
     remaining_alive = [p for p in players if p["alive"]]
     if not remaining_alive:
-        _trigger_game_over(state, "Gestorben!", highscores, gameover_sound, win_sound)
+        _trigger_game_over(state, "Gestorben!", highscores, gameover_sound, win_sound, muted=muted)
     elif len(players) > 1 and len(remaining_alive) <= 1:
-        _trigger_game_over(state, "Runde beendet", highscores, gameover_sound, win_sound)
+        _trigger_game_over(state, "Runde beendet", highscores, gameover_sound, win_sound, muted=muted)
 
 
-def draw_hud(screen, font, small_font, state: dict, highscores: dict[str, int]):
+def draw_hud(screen, font, small_font, state: dict, highscores: dict[str, int], current_fps: int = BASE_FPS, muted: bool = False):
     total_score, _, _, any_slowmo = _aggregate_progress(state["players"])
     mode = state["mode"]
     best_map = {
@@ -1030,28 +1081,35 @@ def draw_hud(screen, font, small_font, state: dict, highscores: dict[str, int]):
         "multiplayer": highscores["multiplayer_best"],
         "multiplayer_3": highscores["multiplayer3_best"],
         "multiplayer_4": highscores["multiplayer4_best"],
-
     }
     best_score = best_map.get(mode, 0)
     time_str = format_clock_duration(state["elapsed_ms"])
 
     hud_text = font.render(
-        f"Modus: {mode.upper()} | Punkte: {total_score} | Rekord: {best_score} | Zeit: {time_str}",
+        f"{mode.upper()} | Pkt: {total_score} | Best: {best_score} | {time_str} | {current_fps} FPS",
         True,
         WHITE,
     )
     screen.blit(hud_text, (10, 6))
 
     status_parts = []
+    if muted:
+        status_parts.append("MUTE")
     if any_slowmo:
-        status_parts.append("SLOW-MO")
+        slow_left = max((p["slowmo_timer_ms"] for p in state["players"] if p["alive"]), default=0) / 1000
+        status_parts.append(f"SLOW {slow_left:.1f}s")
+    max_ghost = max((p["ghost_timer_ms"] for p in state["players"] if p["alive"]), default=0)
+    if max_ghost > 0:
+        status_parts.append(f"GHOST {max_ghost / 1000:.1f}s")
+    if state.get("bonus_food"):
+        status_parts.append("GOLD +3!")
     if state["lava_active"]:
         status_parts.append("LAVA")
     if state["attacker"]:
         status_parts.append("ATTACKER")
     if status_parts:
         badge = small_font.render(" | ".join(status_parts), True, YELLOW)
-        screen.blit(badge, (WIDTH - badge.get_width() - 10, 8))
+        screen.blit(badge, (10, HEIGHT - 20))
 
     if len(state["players"]) > 1:
         y_off = 28
@@ -1066,7 +1124,7 @@ def draw_hud(screen, font, small_font, state: dict, highscores: dict[str, int]):
             y_off += 18
 
 
-def draw_game_state(screen, font, small_font, state: dict, dt_ms: int, highscores: dict[str, int], lost_frames, win_frames):
+def draw_game_state(screen, font, small_font, state: dict, dt_ms: int, highscores: dict[str, int], lost_frames, win_frames, current_fps: int = BASE_FPS, muted: bool = False):
     total_score, total_shrink_red, _, _ = _aggregate_progress(state["players"])
     bounds = get_play_bounds(total_score, state["elapsed_ms"], total_shrink_red)
 
@@ -1075,6 +1133,7 @@ def draw_game_state(screen, font, small_font, state: dict, dt_ms: int, highscore
     draw_lava(screen, state["lava"], state["blink_timer_ms"])
     draw_obstacles(screen, state["obstacles"])
     draw_food(screen, state["food"], state["blink_timer_ms"])
+    draw_bonus_food(screen, state.get("bonus_food"), state["blink_timer_ms"])
     draw_powerup(screen, state["powerup"], state["blink_timer_ms"])
     draw_attacker(screen, state["attacker"])
 
@@ -1092,7 +1151,7 @@ def draw_game_state(screen, font, small_font, state: dict, dt_ms: int, highscore
             )
 
     state["particles"] = update_and_draw_particles(screen, state["particles"], dt_ms)
-    draw_hud(screen, font, small_font, state, highscores)
+    draw_hud(screen, font, small_font, state, highscores, current_fps=current_fps, muted=muted)
 
     if state["paused"] and state["game_over"] is None:
         overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
@@ -1157,7 +1216,7 @@ def draw_menu(screen, title_font, font, small_font, highscores: dict[str, int], 
         y += 26
 
     hs_line = small_font.render(
-        f"Rekorde -> Classic: {highscores['classic_best']} | Endless: {highscores['endless_best']} | 2P: {highscores['multiplayer_best']} | 3P: {highscores['multiplayer3_best']}",
+        f"Rekorde -> C: {highscores['classic_best']} | E: {highscores['endless_best']} | 2P: {highscores['multiplayer_best']} | 3P: {highscores['multiplayer3_best']} | 4P: {highscores['multiplayer4_best']}",
         True,
         CYAN,
     )
@@ -1198,14 +1257,24 @@ def run_game():
     state = None
     menu_gif_idx = 0
     menu_gif_timer = 0
+    muted = False
+    current_fps = BASE_FPS
 
     running = True
     while running:
-        dt_ms = clock.tick(BASE_FPS)
+        if screen_mode == "playing" and state is not None:
+            total_score, _, _, any_slowmo = _aggregate_progress(state["players"])
+            current_fps = max(6, BASE_FPS - 4) if any_slowmo else min(MAX_FPS, BASE_FPS + (total_score // 2))
+        else:
+            current_fps = BASE_FPS
+        dt_ms = clock.tick(current_fps)
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
             elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_v:
+                    muted = not muted
+                    continue
                 if screen_mode == "menu":
                     mode_map = {
                         pygame.K_1: "classic",
@@ -1224,7 +1293,7 @@ def run_game():
                         state["paused"] = not state["paused"]
                     elif event.key == pygame.K_m:
                         screen_mode = "menu"
-                        play_sound_or_music(welcome_sound, WELCOME_SOUND_PATH)
+                        play_sound_or_music(welcome_sound, WELCOME_SOUND_PATH, muted=muted)
                     elif event.key == pygame.K_r and state["game_over"] is not None:
                         state = reset_game(state["mode"])
                     elif state["game_over"] is None and not state["paused"]:
@@ -1255,6 +1324,12 @@ def run_game():
                                     players[2]["direction"],
                                     P3_KEYS[event.key],
                                 )
+                            if len(players) >= 4 and event.key in P4_KEYS:
+                                queue_direction(
+                                    players[3]["direction_queue"],
+                                    players[3]["direction"],
+                                    P4_KEYS[event.key],
+                                )
 
         if screen_mode == "menu":
             menu_gif_idx, menu_gif_timer = draw_menu(
@@ -1269,9 +1344,7 @@ def run_game():
                 dt_ms,
             )
         elif screen_mode == "playing" and state is not None:
-            _, _, _, any_slowmo = _aggregate_progress(state["players"])
-            effective_dt = dt_ms // 2 if any_slowmo else dt_ms
-            _step_gameplay(state, effective_dt, highscores, gameover_sound, win_sound)
+            _step_gameplay(state, dt_ms, highscores, gameover_sound, win_sound, muted=muted)
             draw_game_state(
                 screen,
                 font,
@@ -1281,11 +1354,16 @@ def run_game():
                 highscores,
                 lost_frames,
                 win_frames,
+                current_fps=current_fps,
+                muted=muted,
             )
 
         pygame.display.flip()
 
     pygame.quit()
+
+
+play_snake = run_game
 
 
 if __name__ == "__main__":
