@@ -4,6 +4,7 @@ import struct
 import sys
 import wave
 from pathlib import Path
+
 import pygame
 
 WIDTH, HEIGHT = 900, 500

@@ -1,11 +1,12 @@
-from collections import deque
-from datetime import datetime
 import io
 import math
-from pathlib import Path
 import random
 import struct
 import wave
+from collections import deque
+from datetime import datetime
+from pathlib import Path
+
 import pygame
 
 try:

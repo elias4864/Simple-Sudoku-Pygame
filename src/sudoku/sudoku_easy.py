@@ -1,4 +1,5 @@
 from pathlib import Path
+
 import pygame
 
 from main import PROJECT_ROOT

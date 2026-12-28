@@ -1,6 +1,7 @@
 import json
-from pathlib import Path
 import random
+from pathlib import Path
+
 import pygame
 
 CARD_CATEGORIES = ["Hearts", "Diamonds", "Clubs", "Spades"]

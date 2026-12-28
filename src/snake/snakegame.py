@@ -1,11 +1,12 @@
-from datetime import datetime
 import json
-from pathlib import Path
 import random
-from PIL import Image, ImageSequence
-import pygame
+from datetime import datetime
+from pathlib import Path
 
-from black_jack.blackjack import _find_asset, DRAW_IMAGE_PATH
+import pygame
+from PIL import Image, ImageSequence
+
+from black_jack.blackjack import _find_asset
 
 WIDTH = 600
 HEIGHT = 400
