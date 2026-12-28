@@ -1,0 +1,16 @@
+scrape_configs:
+  - job_name: 'sitemap_monitor'
+    metrics_path: /probe
+    scrape_interval: 5m # Alle 5 Minuten prüfen reicht für eine Sitemap meist aus
+    params:
+      module: [http_sitemap]
+    static_configs:
+      - targets:
+          - https://arcadecode.arcadecode.workers.dev/sitemap.xml
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: host.docker.internal:9115 # Adresse deines Blackbox Exporters

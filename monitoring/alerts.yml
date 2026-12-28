@@ -1,0 +1,11 @@
+groups:
+  - name: sitemap_alerts
+    rules:
+      - alert: SitemapDownOrInvalid
+        expr: probe_success{job="sitemap_monitor"} == 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Sitemap nicht erreichbar oder ungültig!"
+          description: "Die Sitemap {{ $labels.instance }} liefert seit 10 Minuten einen Fehler oder kein gültiges XML zurück."
