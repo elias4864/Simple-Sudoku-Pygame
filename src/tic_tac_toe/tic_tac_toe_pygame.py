@@ -1,9 +1,9 @@
 
-from sys import path
 
-import pygame as pg
 import sys
 from random import randint
+
+import pygame as pg
 
 #Fenster Grösse in Pixeln
 WIN_SIZE = 456
@@ -93,7 +93,7 @@ class TicTacToe:
         if self.winner:
             pg.display.set_caption(f'Player"{self.winner}"wins! Press Enter to Restart')
         elif self.game_steps == 9:
-            pg.display.set_caption(f'Game Over! Press Enter to Restart')
+            pg.display.set_caption('Game Over! Press Enter to Restart')
 
     def draw(self):
         self.game.screen.blit(self.field_image, (0, 0))

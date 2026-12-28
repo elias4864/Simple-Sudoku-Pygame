@@ -1,10 +1,10 @@
 from __future__ import annotations
 
+import math
 from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum, IntEnum
 from itertools import chain, cycle
-import math
 from pathlib import Path
 from typing import Callable, List, Optional
 

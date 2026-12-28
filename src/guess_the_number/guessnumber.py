@@ -1,9 +1,8 @@
-from pathlib import Path
 import random
 import time
+from pathlib import Path
 
 import pygame
-
 
 MODULE_DIR = Path(__file__).resolve().parent
 BASE_DIR = MODULE_DIR

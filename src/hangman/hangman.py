@@ -2,9 +2,10 @@ import os
 import random
 from pathlib import Path
 from string import ascii_letters
+
 import pygame
 
-from black_jack.blackjack import IMAGES_DIR, SOUNDS_DIR, ASSET_DIR, BASE_DIR
+from black_jack.blackjack import ASSET_DIR, BASE_DIR, IMAGES_DIR, SOUNDS_DIR
 from guess_the_number.guessnumber import MODULE_DIR
 from jump_and_run.jumpandrun import _find_first_existing
 

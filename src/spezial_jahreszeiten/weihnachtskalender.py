@@ -1,13 +1,13 @@
-from datetime import date
 import json
 import math
-from pathlib import Path
 import random
+from datetime import date
+from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
 import numpy as np
 from moviepy.audio.io.AudioFileClip import AudioFileClip
 from moviepy.video.VideoClip import VideoClip
+from PIL import Image, ImageDraw, ImageFont
 
 from art_pictures_and_more.art import ASCII_MOTIVE, ASCII_SDCII
 

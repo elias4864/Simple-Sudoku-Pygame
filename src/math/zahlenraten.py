@@ -1,8 +1,8 @@
 import math
-from pathlib import Path
 import random
 import threading
 import time
+from pathlib import Path
 
 try:
     from PIL import Image, ImageSequence
@@ -122,6 +122,10 @@ MATH_IMAGE_PATH = _find_asset(
     "Mathtasks.webp",
     ("*math-tasks*.webp","*mathtasks*.png"),
 )
+DRAW_IMAGE_PATH = _find_asset(
+    "Draw.gif",
+    ("*draw*.gif", "*draw*.png"),
+)
 
 
 def _round_surface(surface, radius: int = 16):
@@ -134,7 +138,6 @@ def _round_surface(surface, radius: int = 16):
     return rounded
 
 
-import math
 
 
 def _berechne_loesung(zahl1, zahl2, operator):
@@ -444,7 +447,7 @@ def show_welcome_animation(
         except pygame.error:
             pass
 
-    math_frames = _load_animated_gif(MATH_IMAGE_PATH,size=size)
+    _load_animated_gif(MATH_IMAGE_PATH, size=size)
     frames = _load_animated_gif(WELCOME_PATH, size=size)
     if not frames:
         pygame.display.quit()

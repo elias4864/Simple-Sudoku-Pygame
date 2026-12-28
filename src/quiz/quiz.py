@@ -1,7 +1,8 @@
-from pathlib import Path
 import json
 import random
 import time
+from pathlib import Path
+
 import pygame
 
 from main import PROJECT_ROOT
