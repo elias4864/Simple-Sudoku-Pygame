@@ -23,6 +23,12 @@ def _reset_pygame() -> None:
         pass
 
 
+    """Methode für Turm-Based Game"""
+def _play_turmrebse() -> None:
+    game = _load_attr("turm_based_games.towerdefensegame", "TowerGame").create()
+    game.start_game()
+
+
 def _find_asset_path(*relative_candidates: str | Path) -> Path | None:
     """Sucht eine Datei über Projekt-Root, SRC_DIR und typische Asset-Ordner."""
     search_bases = [PROJECT_ROOT, SRC_DIR]
@@ -440,6 +446,13 @@ def main() -> None:
                 lambda: _load_attr("sudoku.sudoku_easy", "play_sudoku_board")(),
             ),
         ),
+
+        (
+            "Turmrebse",
+            lambda: _run_game("Turmrebse", _play_turmrebse),
+        ),
+
+
     ]
 
     bw_games = [
