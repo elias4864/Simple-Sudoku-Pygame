@@ -520,12 +520,13 @@ def jumpandrun():
         lava_y = float(HEIGHT)
         last_clock_tick_second = None
         coins = [
-            pygame.Rect(245, 330, 20, 20),  # über Plattform (180, 370, 150, 20)
-            pygame.Rect(465, 260, 20, 20),  # über Plattform (400, 300, 150, 20)
-            pygame.Rect(685, 190, 20, 20),  # über Plattform (630, 230, 130, 20)
-            pygame.Rect(825, 135, 20, 20),  # über Plattform (780, 175, 110, 20)
-            pygame.Rect(850, 80, 20, 20),  # über Plattform (820, 120, 80, 20)
+            pygame.Rect(115, 360, 20, 20),  # über Stufe 1
+            pygame.Rect(315, 284, 20, 20),  # über Stufe 3
+            pygame.Rect(425, 246, 20, 20),  # über Stufe 4
+            pygame.Rect(725, 134, 20, 20),  # über Stufe 7
+            pygame.Rect(845, 58, 20, 20),  # über Stufe 9
         ]
+
 
     reset_game()
 
@@ -535,15 +536,19 @@ def jumpandrun():
     on_ground = False
 
     platforms = [
-        pygame.Rect(0, 450, 900, 50),
-        pygame.Rect(180, 370, 150, 20),
-        pygame.Rect(400, 300, 150, 20),
-        pygame.Rect(630, 230, 130, 20),
-        pygame.Rect(780, 175, 110, 20),
-        pygame.Rect(820, 120, 80, 20),
+        pygame.Rect(0, 450, 900, 50),  # Boden
+        pygame.Rect(70, 400, 110, 20),  # Stufe 1
+        pygame.Rect(170, 362, 110, 20),  # Stufe 2
+        pygame.Rect(270, 324, 110, 20),  # Stufe 3
+        pygame.Rect(380, 286, 110, 20),  # Stufe 4
+        pygame.Rect(480, 248, 110, 20),  # Stufe 5
+        pygame.Rect(580, 210, 110, 20),  # Stufe 6
+        pygame.Rect(680, 174, 110, 20),  # Stufe 7
+        pygame.Rect(765, 136, 100, 20),  # Stufe 8
+        pygame.Rect(795, 98, 95, 20),  # Stufe 9 (Ziel-Plattform)
     ]
 
-    goal = pygame.Rect(850, 100, 40, 20)
+    goal = pygame.Rect(825, 78, 40, 20)
     running = True
     print_thanks = True
 
@@ -608,6 +613,7 @@ def jumpandrun():
                         velocity_y = 0.0
 
             if not on_ground and jump_frames:
+
                 jump_frame_elapsed_ms += dt
 
                 _, frame_duration = jump_frames[jump_frame_idx]
