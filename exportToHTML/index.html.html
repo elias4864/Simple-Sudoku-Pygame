@@ -1,0 +1,202 @@
+<html>
+<head>
+<title>index.html</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<style type="text/css">
+.s0 { color: #d5b778;}
+.s1 { color: #bcbec4;}
+.s2 { color: #bababa;}
+.s3 { color: #6aab73;}
+.s4 { color: #7a7e85;}
+.s5 { color: #56a8f5;}
+</style>
+</head>
+<body bgcolor="#191a1c">
+<table CELLSPACING=0 CELLPADDING=5 COLS=1 WIDTH="100%" BGCOLOR="#606060" >
+<tr><td><center>
+<font face="Arial, Helvetica" color="#000000">
+index.html</font>
+</center></td></tr></table>
+<pre><span class="s0">&lt;!doctype </span><span class="s2">html</span><span class="s0">&gt;</span>
+<span class="s0">&lt;html </span><span class="s2">lang</span><span class="s3">=&quot;de&quot;</span><span class="s0">&gt;</span>
+<span class="s0">&lt;head&gt;</span>
+  <span class="s0">&lt;meta </span><span class="s2">charset</span><span class="s3">=&quot;UTF-8&quot;</span><span class="s0">&gt;</span>
+  <span class="s0">&lt;meta </span><span class="s2">name</span><span class="s3">=&quot;viewport&quot; </span><span class="s2">content</span><span class="s3">=&quot;width=device-width, initial-scale=1.0&quot;</span><span class="s0">&gt;</span>
+  <span class="s0">&lt;meta </span><span class="s2">name</span><span class="s3">=&quot;theme-color&quot; </span><span class="s2">content</span><span class="s3">=&quot;#050505&quot;</span><span class="s0">&gt;</span>
+  <span class="s0">&lt;meta </span><span class="s2">name</span><span class="s3">=&quot;google-site-verification&quot; </span><span class="s2">content</span><span class="s3">=&quot;ZHnz1JOaDtWq6ZfFxbf6dslDh8CwY4KI8FdcqEDG-Dc&quot; </span><span class="s0">/&gt;</span>
+  <span class="s0">&lt;meta </span><span class="s2">name</span><span class="s3">=&quot;description&quot; </span><span class="s2">content</span><span class="s3">=&quot;ArcadeCode von Elias Kaiser &amp; Vincent Diergardt – Retro-Spiele im Browser spielen (Sudoku, Maze Hunter) und den Python/Pygame-Quellcode entdecken.&quot;</span><span class="s0">&gt;</span>
+  <span class="s0">&lt;meta </span><span class="s2">property</span><span class="s3">=&quot;og:title&quot; </span><span class="s2">content</span><span class="s3">=&quot;ArcadeCode | Browser- &amp; Python-Arcade-Spiele&quot;</span><span class="s0">&gt;</span>
+  <span class="s0">&lt;meta </span><span class="s2">property</span><span class="s3">=&quot;og:description&quot; </span><span class="s2">content</span><span class="s3">=&quot;Spiele Sudoku und Maze Hunter direkt im Browser oder lade den Python/Pygame-Quellcode herunter.&quot;</span><span class="s0">&gt;</span>
+  <span class="s0">&lt;meta </span><span class="s2">property</span><span class="s3">=&quot;og:type&quot; </span><span class="s2">content</span><span class="s3">=&quot;website&quot;</span><span class="s0">&gt;</span>
+
+  <span class="s0">&lt;title&gt;</span><span class="s1">Welcome Arcade</span><span class="s0">&lt;/title&gt;</span>
+  <span class="s0">&lt;link </span><span class="s2">rel</span><span class="s3">=&quot;preconnect&quot; </span><span class="s2">href</span><span class="s3">=&quot;https://fonts.googleapis.com&quot;</span><span class="s0">&gt;</span>
+  <span class="s0">&lt;link </span><span class="s2">rel</span><span class="s3">=&quot;preconnect&quot; </span><span class="s2">href</span><span class="s3">=&quot;https://fonts.gstatic.com&quot; </span><span class="s2">crossorigin</span><span class="s0">&gt;</span>
+  <span class="s0">&lt;link </span><span class="s2">href</span><span class="s3">=&quot;https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&amp;family=Press+Start+2P&amp;display=swap&quot; </span><span class="s2">rel</span><span class="s3">=&quot;stylesheet&quot;</span><span class="s0">&gt;</span>
+  <span class="s0">&lt;link </span><span class="s2">rel</span><span class="s3">=&quot;stylesheet&quot; </span><span class="s2">href</span><span class="s3">=&quot;./css/style.css&quot;</span><span class="s0">&gt;</span>
+<span class="s0">&lt;/head&gt;</span>
+<span class="s0">&lt;body&gt;</span>
+  <span class="s0">&lt;header </span><span class="s2">class</span><span class="s3">=&quot;topbar&quot;</span><span class="s0">&gt;</span>
+    <span class="s0">&lt;a </span><span class="s2">class</span><span class="s3">=&quot;brand-mini&quot; </span><span class="s2">href</span><span class="s3">=&quot;./index.html&quot; </span><span class="s2">aria-label</span><span class="s3">=&quot;ArcadeCode Startseite&quot;</span><span class="s0">&gt;</span>
+      <span class="s0">&lt;img </span><span class="s2">src</span><span class="s3">=&quot;./assets/arcadecode-logo.png&quot; </span><span class="s2">alt</span><span class="s3">=&quot;WELCOME ARCADE&quot;</span><span class="s0">&gt;</span>
+    <span class="s0">&lt;/a&gt;</span>
+    <span class="s0">&lt;button </span><span class="s2">class</span><span class="s3">=&quot;nav-toggle&quot; </span><span class="s2">type</span><span class="s3">=&quot;button&quot; </span><span class="s2">aria-expanded</span><span class="s3">=&quot;false&quot; </span><span class="s2">aria-controls</span><span class="s3">=&quot;main-nav&quot;</span><span class="s0">&gt;</span>
+      <span class="s0">&lt;span&gt;&lt;/span&gt;&lt;span&gt;&lt;/span&gt;&lt;span&gt;&lt;/span&gt;&lt;span </span><span class="s2">class</span><span class="s3">=&quot;sr-only&quot;</span><span class="s0">&gt;</span><span class="s1">Menü öffnen</span><span class="s0">&lt;/span&gt;</span>
+    <span class="s0">&lt;/button&gt;</span>
+    <span class="s0">&lt;nav </span><span class="s2">class</span><span class="s3">=&quot;nav&quot; </span><span class="s2">id</span><span class="s3">=&quot;main-nav&quot; </span><span class="s2">aria-label</span><span class="s3">=&quot;Hauptnavigation&quot;</span><span class="s0">&gt;</span>
+      <span class="s0">&lt;a </span><span class="s2">class</span><span class="s3">=&quot;nav-link active&quot; </span><span class="s2">href</span><span class="s3">=&quot;./index.html&quot;</span><span class="s0">&gt;&lt;pre </span><span class="s2">class</span><span class="s3">=&quot;ascii-frame nav-ascii-frame&quot; </span><span class="s2">aria-hidden</span><span class="s3">=&quot;true&quot;</span><span class="s0">&gt;&lt;/pre&gt;&lt;span </span><span class="s2">class</span><span class="s3">=&quot;nav-label&quot;</span><span class="s0">&gt;</span><span class="s1">Start</span><span class="s0">&lt;/span&gt;&lt;/a&gt;</span>
+      <span class="s0">&lt;a </span><span class="s2">class</span><span class="s3">=&quot;nav-link&quot; </span><span class="s2">href</span><span class="s3">=&quot;#games&quot;</span><span class="s0">&gt;&lt;pre </span><span class="s2">class</span><span class="s3">=&quot;ascii-frame nav-ascii-frame&quot; </span><span class="s2">aria-hidden</span><span class="s3">=&quot;true&quot;</span><span class="s0">&gt;&lt;/pre&gt;&lt;span </span><span class="s2">class</span><span class="s3">=&quot;nav-label&quot;</span><span class="s0">&gt;</span><span class="s1">Spiele</span><span class="s0">&lt;/span&gt;&lt;/a&gt;</span>
+      <span class="s0">&lt;a </span><span class="s2">class</span><span class="s3">=&quot;nav-link&quot; </span><span class="s2">href</span><span class="s3">=&quot;#download&quot;</span><span class="s0">&gt;&lt;pre </span><span class="s2">class</span><span class="s3">=&quot;ascii-frame nav-ascii-frame&quot; </span><span class="s2">aria-hidden</span><span class="s3">=&quot;true&quot;</span><span class="s0">&gt;&lt;/pre&gt;&lt;span </span><span class="s2">class</span><span class="s3">=&quot;nav-label&quot;</span><span class="s0">&gt;</span><span class="s1">Download</span><span class="s0">&lt;/span&gt;&lt;/a&gt;</span>
+      <span class="s0">&lt;a </span><span class="s2">class</span><span class="s3">=&quot;nav-link&quot; </span><span class="s2">href</span><span class="s3">=&quot;./pages/release.html&quot;</span><span class="s0">&gt;&lt;pre </span><span class="s2">class</span><span class="s3">=&quot;ascii-frame nav-ascii-frame&quot; </span><span class="s2">aria-hidden</span><span class="s3">=&quot;true&quot;</span><span class="s0">&gt;&lt;/pre&gt;&lt;span </span><span class="s2">class</span><span class="s3">=&quot;nav-label&quot;</span><span class="s0">&gt;</span><span class="s1">Release</span><span class="s0">&lt;/span&gt;&lt;/a&gt;</span>
+    <span class="s0">&lt;/nav&gt;</span>
+  <span class="s0">&lt;/header&gt;</span>
+
+  <span class="s0">&lt;main&gt;</span>
+    <span class="s0">&lt;section </span><span class="s2">class</span><span class="s3">=&quot;hero&quot; </span><span class="s2">aria-labelledby</span><span class="s3">=&quot;hero-title&quot;</span><span class="s0">&gt;</span>
+      <span class="s0">&lt;div </span><span class="s2">class</span><span class="s3">=&quot;hero-grid&quot; </span><span class="s2">aria-hidden</span><span class="s3">=&quot;true&quot;</span><span class="s0">&gt;</span>
+        <span class="s0">&lt;span&gt;&lt;/span&gt;&lt;span&gt;&lt;/span&gt;&lt;span&gt;&lt;/span&gt;&lt;span&gt;&lt;/span&gt;&lt;span&gt;&lt;/span&gt;</span>
+        <span class="s0">&lt;span&gt;&lt;/span&gt;&lt;span&gt;&lt;/span&gt;&lt;span&gt;&lt;/span&gt;&lt;span&gt;&lt;/span&gt;&lt;span&gt;&lt;/span&gt;</span>
+      <span class="s0">&lt;/div&gt;</span>
+      <span class="s0">&lt;h1 </span><span class="s2">class</span><span class="s3">=&quot;hero-title&quot; </span><span class="s2">id</span><span class="s3">=&quot;hero-title&quot;</span><span class="s0">&gt;</span>
+        <span class="s0">&lt;span&gt;</span><span class="s1">Welcome to</span><span class="s0">&lt;/span&gt;</span>
+        <span class="s0">&lt;span&gt;</span><span class="s1">Code Arcade</span><span class="s0">&lt;/span&gt;</span>
+      <span class="s0">&lt;/h1&gt;</span>
+      <span class="s0">&lt;a </span><span class="s2">class</span><span class="s3">=&quot;play-button&quot; </span><span class="s2">href</span><span class="s3">=&quot;#games&quot;</span><span class="s0">&gt;&lt;span&gt;</span><span class="s1">Spiel wählen</span><span class="s0">&lt;/span&gt;&lt;span </span><span class="s2">aria-hidden</span><span class="s3">=&quot;true&quot;</span><span class="s0">&gt;</span><span class="s1">▶</span><span class="s0">&lt;/span&gt;&lt;/a&gt;</span>
+    <span class="s0">&lt;/section&gt;</span>
+
+    <span class="s0">&lt;section </span><span class="s2">class</span><span class="s3">=&quot;games-section&quot; </span><span class="s2">id</span><span class="s3">=&quot;games&quot; </span><span class="s2">aria-labelledby</span><span class="s3">=&quot;games-title&quot;</span><span class="s0">&gt;</span>
+      <span class="s0">&lt;div </span><span class="s2">class</span><span class="s3">=&quot;section-heading&quot;</span><span class="s0">&gt;</span>
+        <span class="s0">&lt;div&gt;&lt;p </span><span class="s2">class</span><span class="s3">=&quot;section-kicker&quot;</span><span class="s0">&gt;</span><span class="s1">Auswahl</span><span class="s0">&lt;/p&gt;        &lt;h2 </span><span class="s2">id</span><span class="s3">=&quot;games-title&quot;</span><span class="s0">&gt;</span><span class="s1">Unsere Spiele</span><span class="s0">&lt;/h2&gt;&lt;/div&gt;</span>
+        <span class="s0">&lt;span </span><span class="s2">class</span><span class="s3">=&quot;game-count&quot;</span><span class="s0">&gt;</span><span class="s1">02 / 02</span><span class="s0">&lt;/span&gt;</span>
+      <span class="s0">&lt;/div&gt;</span>
+      <span class="s0">&lt;div </span><span class="s2">class</span><span class="s3">=&quot;game-grid&quot;</span><span class="s0">&gt;</span>
+
+        <span class="s0">&lt;article </span><span class="s2">class</span><span class="s3">=&quot;game-card featured&quot; </span><span class="s2">data-frame-title</span><span class="s3">=&quot;SUDOKU&quot;</span><span class="s0">&gt;</span>
+          <span class="s0">&lt;pre </span><span class="s2">class</span><span class="s3">=&quot;ascii-frame&quot; </span><span class="s2">aria-hidden</span><span class="s3">=&quot;true&quot;</span><span class="s0">&gt;&lt;/pre&gt;</span>
+          <span class="s0">&lt;div </span><span class="s2">class</span><span class="s3">=&quot;game-card-content&quot;</span><span class="s0">&gt;</span>
+            <span class="s0">&lt;div </span><span class="s2">class</span><span class="s3">=&quot;card-top&quot;</span><span class="s0">&gt;&lt;span&gt;</span><span class="s1">01</span><span class="s0">&lt;/span&gt;&lt;span </span><span class="s2">class</span><span class="s3">=&quot;status&quot;</span><span class="s0">&gt;</span><span class="s1">Bereit</span><span class="s0">&lt;/span&gt;&lt;/div&gt;</span>
+            <span class="s0">&lt;h2&gt;</span><span class="s1">Sudoku</span><span class="s0">&lt;/h2&gt;&lt;p&gt;</span><span class="s1">Logik, Zahlen und Konzentration.</span><span class="s0">&lt;/p&gt;</span>
+            <span class="s0">&lt;a </span><span class="s2">class</span><span class="s3">=&quot;game-card-play&quot; </span><span class="s2">href</span><span class="s3">=&quot;pages/sudoku.html&quot;</span><span class="s0">&gt;</span><span class="s1">Spielen</span><span class="s0">&lt;/a&gt;</span>
+          <span class="s0">&lt;/div&gt;</span>
+        <span class="s0">&lt;/article&gt;</span>
+        <span class="s4">&lt;!-- Noch nicht implementierte Browser-Spiele: 
+        &lt;article class=&quot;game-card&quot; data-frame-title=&quot;PONG&quot;&gt; 
+          &lt;pre class=&quot;ascii-frame&quot; aria-hidden=&quot;true&quot;&gt;&lt;/pre&gt; 
+          &lt;div class=&quot;game-card-content&quot;&gt; 
+            &lt;div class=&quot;card-top&quot;&gt;&lt;span&gt;02&lt;/span&gt;&lt;span class=&quot;status&quot;&gt;Bereit&lt;/span&gt;&lt;/div&gt; 
+            &lt;h2&gt;Pong&lt;/h2&gt;&lt;p&gt;Der Klassiker für schnelle Duelle.&lt;/p&gt; 
+            &lt;button type=&quot;button&quot; data-game=&quot;pong&quot;&gt;Spielen&lt;/button&gt; 
+          &lt;/div&gt; 
+        &lt;/article&gt; 
+        &lt;article class=&quot;game-card&quot; data-frame-title=&quot;SNAKE&quot;&gt; 
+          &lt;pre class=&quot;ascii-frame&quot; aria-hidden=&quot;true&quot;&gt;&lt;/pre&gt; 
+          &lt;div class=&quot;game-card-content&quot;&gt; 
+            &lt;div class=&quot;card-top&quot;&gt;&lt;span&gt;03&lt;/span&gt;&lt;span class=&quot;status&quot;&gt;Bereit&lt;/span&gt;&lt;/div&gt; 
+            &lt;h2&gt;Snake&lt;/h2&gt;&lt;p&gt;Sammle Punkte und werde nicht länger.&lt;/p&gt; 
+            &lt;button type=&quot;button&quot; data-game=&quot;snake&quot;&gt;Spielen&lt;/button&gt; 
+          &lt;/div&gt; 
+        &lt;/article&gt; 
+        --&gt;</span>
+        <span class="s0">&lt;article </span><span class="s2">class</span><span class="s3">=&quot;game-card&quot; </span><span class="s2">data-frame-title</span><span class="s3">=&quot;MAZE HUNTER&quot;</span><span class="s0">&gt;</span>
+          <span class="s0">&lt;pre </span><span class="s2">class</span><span class="s3">=&quot;ascii-frame&quot; </span><span class="s2">aria-hidden</span><span class="s3">=&quot;true&quot;</span><span class="s0">&gt;&lt;/pre&gt;</span>
+          <span class="s0">&lt;div </span><span class="s2">class</span><span class="s3">=&quot;game-card-content&quot;</span><span class="s0">&gt;</span>
+            <span class="s0">&lt;div </span><span class="s2">class</span><span class="s3">=&quot;card-top&quot;</span><span class="s0">&gt;&lt;span&gt;</span><span class="s1">02</span><span class="s0">&lt;/span&gt;&lt;span </span><span class="s2">class</span><span class="s3">=&quot;status&quot;</span><span class="s0">&gt;</span><span class="s1">Bereit</span><span class="s0">&lt;/span&gt;&lt;/div&gt;</span>
+            <span class="s0">&lt;h2&gt;</span><span class="s1">Maze Hunter</span><span class="s0">&lt;/h2&gt;&lt;p&gt;</span><span class="s1">Finde deinen Weg durch das Labyrinth.</span><span class="s0">&lt;/p&gt;</span>
+            <span class="s0">&lt;a </span><span class="s2">class</span><span class="s3">=&quot;game-card-play&quot; </span><span class="s2">href</span><span class="s3">=&quot;pages/maze.html&quot;</span><span class="s0">&gt;</span><span class="s1">Spielen</span><span class="s0">&lt;/a&gt;</span>
+          <span class="s0">&lt;/div&gt;</span>
+        <span class="s0">&lt;/article&gt;</span>
+        <span class="s4">&lt;!-- Noch nicht implementierte Browser-Spiele: 
+        &lt;article class=&quot;game-card&quot; data-frame-title=&quot;ZAHLENRATEN&quot;&gt; 
+          &lt;pre class=&quot;ascii-frame&quot; aria-hidden=&quot;true&quot;&gt;&lt;/pre&gt; 
+          &lt;div class=&quot;game-card-content&quot;&gt; 
+            &lt;div class=&quot;card-top&quot;&gt;&lt;span&gt;05&lt;/span&gt;&lt;span class=&quot;status&quot;&gt;Bereit&lt;/span&gt;&lt;/div&gt; 
+            &lt;h2&gt;Zahlenraten&lt;/h2&gt;&lt;p&gt;Errate die geheime Zahl mit möglichst wenigen Versuchen.&lt;/p&gt; 
+            &lt;button type=&quot;button&quot; data-game=&quot;guess-the-number&quot;&gt;Spielen&lt;/button&gt; 
+          &lt;/div&gt; 
+        &lt;/article&gt; 
+        &lt;article class=&quot;game-card&quot; data-frame-title=&quot;QUIZ&quot;&gt; 
+          &lt;pre class=&quot;ascii-frame&quot; aria-hidden=&quot;true&quot;&gt;&lt;/pre&gt; 
+          &lt;div class=&quot;game-card-content&quot;&gt; 
+            &lt;div class=&quot;card-top&quot;&gt;&lt;span&gt;06&lt;/span&gt;&lt;span class=&quot;status&quot;&gt;Bereit&lt;/span&gt;&lt;/div&gt; 
+            &lt;h2&gt;Quiz&lt;/h2&gt;&lt;p&gt;Teste dein Wissen mit kurzen Fragen.&lt;/p&gt; 
+            &lt;button type=&quot;button&quot; data-game=&quot;quiz&quot;&gt;Spielen&lt;/button&gt; 
+          &lt;/div&gt; 
+        &lt;/article&gt; 
+        &lt;article class=&quot;game-card&quot; data-frame-title=&quot;TIC TAC TOE&quot;&gt; 
+          &lt;pre class=&quot;ascii-frame&quot; aria-hidden=&quot;true&quot;&gt;&lt;/pre&gt; 
+          &lt;div class=&quot;game-card-content&quot;&gt; 
+            &lt;div class=&quot;card-top&quot;&gt;&lt;span&gt;07&lt;/span&gt;&lt;span class=&quot;status&quot;&gt;Bereit&lt;/span&gt;&lt;/div&gt; 
+            &lt;h2&gt;Tic-Tac-Toe&lt;/h2&gt;&lt;p&gt;Drei in einer Reihe gewinnt.&lt;/p&gt; 
+            &lt;button type=&quot;button&quot; data-game=&quot;tic-tac-toe&quot;&gt;Spielen&lt;/button&gt; 
+          &lt;/div&gt; 
+        &lt;/article&gt; 
+        &lt;article class=&quot;game-card&quot; data-frame-title=&quot;SCHERE STEIN PAPIER&quot;&gt; 
+          &lt;pre class=&quot;ascii-frame&quot; aria-hidden=&quot;true&quot;&gt;&lt;/pre&gt; 
+          &lt;div class=&quot;game-card-content&quot;&gt; 
+            &lt;div class=&quot;card-top&quot;&gt;&lt;span&gt;08&lt;/span&gt;&lt;span class=&quot;status&quot;&gt;Bereit&lt;/span&gt;&lt;/div&gt; 
+            &lt;h2&gt;Schere, Stein, Papier&lt;/h2&gt;&lt;p&gt;Wähle deinen Zug und tritt gegen den Computer an.&lt;/p&gt; 
+            &lt;button type=&quot;button&quot; data-game=&quot;rock-paper-scissors&quot;&gt;Spielen&lt;/button&gt; 
+          &lt;/div&gt; 
+        &lt;/article&gt; 
+        &lt;article class=&quot;game-card&quot; data-frame-title=&quot;BLACKJACK&quot;&gt; 
+          &lt;pre class=&quot;ascii-frame&quot; aria-hidden=&quot;true&quot;&gt;&lt;/pre&gt; 
+          &lt;div class=&quot;game-card-content&quot;&gt; 
+            &lt;div class=&quot;card-top&quot;&gt;&lt;span&gt;09&lt;/span&gt;&lt;span class=&quot;status&quot;&gt;Bereit&lt;/span&gt;&lt;/div&gt; 
+            &lt;h2&gt;Blackjack&lt;/h2&gt;&lt;p&gt;Nähere dich 21, ohne sie zu überschreiten.&lt;/p&gt; 
+            &lt;button type=&quot;button&quot; data-game=&quot;blackjack&quot;&gt;Spielen&lt;/button&gt; 
+          &lt;/div&gt; 
+        &lt;/article&gt; 
+        &lt;article class=&quot;game-card&quot; data-frame-title=&quot;ADVENTSKALENDER&quot;&gt; 
+          &lt;pre class=&quot;ascii-frame&quot; aria-hidden=&quot;true&quot;&gt;&lt;/pre&gt; 
+          &lt;div class=&quot;game-card-content&quot;&gt; 
+            &lt;div class=&quot;card-top&quot;&gt;&lt;span&gt;10&lt;/span&gt;&lt;span class=&quot;status&quot;&gt;Bereit&lt;/span&gt;&lt;/div&gt; 
+            &lt;h2&gt;Adventskalender&lt;/h2&gt;&lt;p&gt;Öffne die Weihnachtstürchen und entdecke jeden Tag neue  Überraschungen.&lt;/p&gt; 
+            &lt;button type=&quot;button&quot; data-game=&quot;advent-calendar&quot;&gt;Spielen&lt;/button&gt; 
+          &lt;/div&gt; 
+        &lt;/article&gt; 
+        --&gt;</span>
+      <span class="s0">&lt;/div&gt;</span>
+    <span class="s0">&lt;/section&gt;</span>
+
+    <span class="s0">&lt;section </span><span class="s2">class</span><span class="s3">=&quot;download-section&quot; </span><span class="s2">id</span><span class="s3">=&quot;download&quot; </span><span class="s2">aria-labelledby</span><span class="s3">=&quot;download-title&quot;</span><span class="s0">&gt;</span>
+      <span class="s0">&lt;div </span><span class="s2">class</span><span class="s3">=&quot;download-copy&quot;</span><span class="s0">&gt;</span>
+        <span class="s0">&lt;p </span><span class="s2">class</span><span class="s3">=&quot;section-kicker&quot;</span><span class="s0">&gt;</span><span class="s1">DOWNLOAD / SOURCE ZIP</span><span class="s0">&lt;/p&gt;</span>
+        <span class="s0">&lt;h2 </span><span class="s2">id</span><span class="s3">=&quot;download-title&quot;</span><span class="s0">&gt;</span><span class="s1">Lokal spielen</span><span class="s0">&lt;/h2&gt;</span>
+        <span class="s0">&lt;p&gt;</span><span class="s1">Lade den Projekt-Quellcode als ZIP herunter und richte die Spiele lokal mit Python ein.</span><span class="s0">&lt;/p&gt;</span>
+        <span class="s0">&lt;p </span><span class="s2">class</span><span class="s3">=&quot;download-note&quot;</span><span class="s0">&gt;</span><span class="s1">Enthält den Quellcode, keine fertige Windows-EXE. Python und Projekt-Abhängigkeiten müssen lokal eingerichtet sein.</span><span class="s0">&lt;/p&gt;</span>
+      <span class="s0">&lt;/div&gt;</span>
+      <span class="s0">&lt;a</span>
+        <span class="s2">class</span><span class="s3">=&quot;download-button&quot;</span>
+        <span class="s2">href</span><span class="s3">=&quot;https://github.com/elias4864/Simple-Sudoku-Pygame/archive/refs/heads/main.zip&quot;</span>
+        <span class="s2">aria-label</span><span class="s3">=&quot;ArcadeCode Quellcode als ZIP von GitHub herunterladen&quot;</span>
+      <span class="s0">&gt;</span>
+        <span class="s0">&lt;span </span><span class="s2">aria-hidden</span><span class="s3">=&quot;true&quot;</span><span class="s0">&gt;</span><span class="s5">&amp;gt;</span><span class="s1">_</span><span class="s0">&lt;/span&gt;</span>
+        <span class="s1">Quellcode als ZIP herunterladen</span>
+      <span class="s0">&lt;/a&gt;</span>
+    <span class="s0">&lt;/section&gt;</span>
+  <span class="s0">&lt;/main&gt;</span>
+
+<span class="s0">&lt;section </span><span class="s2">id</span><span class="s3">=&quot;game-view&quot; </span><span class="s2">class</span><span class="s3">=&quot;game-view&quot; </span><span class="s2">hidden</span><span class="s0">&gt;</span>
+  <span class="s0">&lt;div </span><span class="s2">class</span><span class="s3">=&quot;game-view-header&quot;</span><span class="s0">&gt;</span>
+    <span class="s0">&lt;h2 </span><span class="s2">id</span><span class="s3">=&quot;game-view-title&quot;</span><span class="s0">&gt;</span><span class="s1">Maze Hunter</span><span class="s0">&lt;/h2&gt;</span>
+    <span class="s0">&lt;button </span><span class="s2">type</span><span class="s3">=&quot;button&quot; </span><span class="s2">id</span><span class="s3">=&quot;close-game&quot;</span><span class="s0">&gt;</span><span class="s1">Zurück zur Auswahl</span><span class="s0">&lt;/button&gt;</span>
+  <span class="s0">&lt;/div&gt;</span>
+
+  <span class="s0">&lt;iframe</span>
+    <span class="s2">id</span><span class="s3">=&quot;game-frame&quot;</span>
+    <span class="s2">title</span><span class="s3">=&quot;Maze Hunter&quot;</span>
+    <span class="s2">src</span><span class="s3">=&quot;about:blank&quot;</span>
+    <span class="s2">width</span><span class="s3">=&quot;800&quot;</span>
+    <span class="s2">height</span><span class="s3">=&quot;640&quot;</span>
+    <span class="s2">allow</span><span class="s3">=&quot;fullscreen&quot;</span>
+  <span class="s0">&gt;&lt;/iframe&gt;</span>
+<span class="s0">&lt;/section&gt;</span>
+
+
+  <span class="s0">&lt;footer&gt;&lt;span&gt;&lt;a </span><span class="s2">href</span><span class="s3">=&quot;https://github.com/Vinci4600&quot;</span><span class="s0">&gt;</span><span class="s1">Vinci4600</span><span class="s0">&lt;/a&gt; </span><span class="s1">&amp; </span><span class="s0">&lt;a </span><span class="s2">href</span><span class="s3">=&quot;https://github.com/elias4864&quot;</span><span class="s0">&gt;</span><span class="s1">Elias4864</span><span class="s0">&lt;/a&gt;&lt;/span&gt;&lt;span&gt;</span><span class="s1">© 2026 made by OneShot</span><span class="s0">&lt;/span&gt;&lt;/footer&gt;</span>
+  <span class="s0">&lt;script </span><span class="s2">src</span><span class="s3">=&quot;./js/main.js&quot;</span><span class="s0">&gt;&lt;/script&gt;</span>
+<span class="s0">&lt;/body&gt;</span>
+<span class="s0">&lt;/html&gt;</span>
+</pre>
+</body>
+</html>
