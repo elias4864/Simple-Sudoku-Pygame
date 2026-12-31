@@ -30,11 +30,11 @@ STATS_FILE = DATA_DIR / "statistics.json"
 WIN_FILE = IMAGES_DIR / "Win2.gif"
 LOST_FILE = IMAGES_DIR / "Lost.jpg"
 ARCADE_FILE = IMAGES_DIR / "Arcade Quiz.webp"
-
-"""Durchsucht alle Ordner im Root-Directory."""
+GAME_OVER_FILE = IMAGES_DIR / "Game Over.gif"
 
 
 def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
+    """Durchsucht alle Ordner im Root-Directory."""
     search_roots = [
         PROJECT_ROOT / "assets" / "sounds",
         PROJECT_ROOT / "assets" / "images",
@@ -182,6 +182,36 @@ QUESTION_BANK = {
         ("Wie viele Beine hat eine Spinne?", ["6", "8", "10", "12"], "8", "Spinnen gehören zu den Spinnentieren und haben acht Beine."),
         ("Welches Gas nehmen Pflanzen bei der Fotosynthese auf?", ["Sauerstoff", "Stickstoff", "Kohlendioxid", "Helium"], "Kohlendioxid", "Pflanzen nehmen CO2 auf und geben Sauerstoff ab."),
     ],
+"Weltraum": [
+        ("Welcher Planet hat die meisten bekannten Monde im Sonnensystem?", ["Mars", "Saturn", "Venus", "Merkur"], "Saturn", "Saturn führt das Rennen bei den bekannten Monden regelmässig an."),
+        ("Wie heisst unsere Galaxie?", ["Andromeda", "Milchstrasse", "Triangulum", "Sombrero"], "Milchstrasse", "Unser Sonnensystem liegt in der Milchstrasse."),
+        ("Welcher Mensch betrat als Erster den Mond?", ["Buzz Aldrin", "Yuri Gagarin", "Neil Armstrong", "Michael Collins"], "Neil Armstrong", "Neil Armstrong betrat 1969 bei Apollo 11 den Mond."),
+    ],
+
+"Fussball": [
+        (
+            "Welcher Fussballspieler ist der Beste?",
+            ["Ronaldo", "Messi", "Mbappé", "Neymar"],
+            "Messi",
+            "Das ist natürlich Geschmackssache – hier als Beispiel gesetzt.",
+        ),
+        (
+            "Wie viele Spieler stehen pro Mannschaft auf dem Platz?",
+            ["9", "10", "11", "12"],
+            "11",
+            "Eine Mannschaft besteht aus zehn Feldspielern und einem Torwart.",
+        ),
+        (
+            "Wie lange dauert ein reguläres Fussballspiel ohne Nachspielzeit?",
+            ["60 Minuten", "80 Minuten", "90 Minuten", "100 Minuten"],
+            "90 Minuten",
+            "Zwei Halbzeiten zu je 45 Minuten.",
+        ),
+    ],
+
+
+
+
 }
 
 DIFFICULTIES = ["Easy", "Medium", "Hard", "Expert", "Random"]
@@ -213,6 +243,39 @@ def load_image_surface(paths, size=(220, 150)):
     return None
 
 
+def load_gif_frames(path: Path | None, size: tuple[int, int]) -> list[tuple[pygame.Surface, int]]:
+    if path is None or not path.exists():
+        return []
+
+    try:
+        from PIL import Image, ImageSequence
+
+        frames: list[tuple[pygame.Surface, int]] = []
+        with Image.open(path) as img:
+            frame_count = getattr(img, "n_frames", 1)
+            if frame_count > 1:
+                for frame in ImageSequence.Iterator(img):
+                    duration = max(30, int(frame.info.get("duration", 90)))
+                    rgba = frame.convert("RGBA")
+                    surf = pygame.image.frombuffer(rgba.tobytes(), rgba.size, "RGBA").copy()
+                    scaled = pygame.transform.smoothscale(surf, size)
+                    frames.append((scaled, duration))
+                if frames:
+                    return frames
+
+            rgba = img.convert("RGBA")
+            surf = pygame.image.frombuffer(rgba.tobytes(), rgba.size, "RGBA").copy()
+            return [(pygame.transform.smoothscale(surf, size), 1000)]
+    except Exception:
+        pass
+
+    try:
+        surf = pygame.image.load(str(path)).convert_alpha()
+        return [(pygame.transform.smoothscale(surf, size), 1000)]
+    except Exception:
+        return []
+
+
 def game(win_surface=None):
     if not pygame.get_init():
         pygame.init()
@@ -229,6 +292,8 @@ def game(win_surface=None):
 
     arcade_surface = load_image_surface((ARCADE_FILE,), size=(160, 64))
     win_img = load_image_surface((WIN_FILE, WIN_IMAGE_PATH), size=(220, 140))
+    win_frames = load_gif_frames(WIN_FILE, size=(220, 140))
+    gameover_frames = load_gif_frames(GAME_OVER_FILE, size=(220, 140))
     lost_img = load_image_surface((LOST_FILE,), size=(220, 140))
 
     highscores = load_json(HIGHSCORE_FILE, [])
@@ -263,6 +328,7 @@ def game(win_surface=None):
     joker_used = False
     hidden_answers = []
     end_sound_played = False
+    finished_at = 0.0
     running = True
 
     def draw_text(txt, x, y, color=WHITE, f=small):
@@ -283,8 +349,9 @@ def game(win_surface=None):
             draw_text(line, x, yy, color, f)
 
     def enter_finished_state():
-        nonlocal state, end_sound_played
+        nonlocal state, end_sound_played, finished_at
         state = "finished"
+        finished_at = time.time()
         end_sound_played = False
 
     def begin_round(chosen_mode=None):
@@ -553,11 +620,31 @@ def game(win_surface=None):
                 end_sound_played = True
 
             screen.fill(GREEN if won_round else RED)
-            draw_text("Du hast die RUNDE GEWONNEN" if won_round else "RUNDE BEENDET", 190, 60, GOLD, font)
-            end_img = win_img if won_round else lost_img
-            if end_img is not None:
-                rect = end_img.get_rect(center=(WIDTH // 2, 185))
-                screen.blit(end_img, rect)
+            title = "Du hast die RUNDE GEWONNEN" if won_round else "Die Runde wurde beendet"
+            title_surf = font.render(title, True, GOLD)
+            screen.blit(title_surf, title_surf.get_rect(center=(WIDTH // 2, 75)))
+
+            frames = win_frames if won_round else gameover_frames
+            if frames:
+                total_dur = sum(dur for _, dur in frames)
+                elapsed_gif = (now - finished_at) % total_dur
+                acc = 0.0
+                current_frame = frames[0][0]
+                for surf, dur in frames:
+                    acc += dur
+                    if elapsed_gif <= acc:
+                        current_frame = surf
+                        break
+                rect = current_frame.get_rect(center=(WIDTH // 2, 185))
+                screen.blit(current_frame, rect)
+            else:
+                end_img = win_img if won_round else lost_img
+                if end_img is not None:
+                    rect = end_img.get_rect(center=(WIDTH // 2, 185))
+                    screen.blit(end_img, rect)
+                else:
+                    draw_text(print(f"[Quiz] Kein Game-Over-GIF geladen: {GAME_OVER_FILE} (exists={GAME_OVER_FILE.exists()})"))
+
             draw_text(f"Endpunktzahl: {max(player_scores) if mode == 'Multiplayer' else score}", 210, 295, WHITE, font)
             draw_text(f"Richtige Antworten insgesamt: {stats.get('correct', 0)}", 130, 345, WHITE)
             if mode == "Survival":
