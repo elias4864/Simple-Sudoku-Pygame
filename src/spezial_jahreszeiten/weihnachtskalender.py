@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 import json
 import math
 from pathlib import Path
@@ -94,6 +94,36 @@ def erstelle_tuerchen_bild(
     print(f"🖼️ Bild für das {tag}. Türchen erstellt: {ziel}")
     return ziel
 
+
+
+
+
+def naechster_advent_info(heute: date | None = None) -> str:
+    stichtag = heute or date.today()
+    jahr = stichtag.year if stichtag.month == 12 else stichtag.year
+
+    def advents_fuer_jahr(zieljahr: int) -> list[date]:
+        heiligabend = date(zieljahr, 12, 24)
+        offset_zum_so = (heiligabend.weekday() + 1) % 7
+        vierter_advent = heiligabend - timedelta(days=offset_zum_so)
+        return [vierter_advent - timedelta(weeks=3 - i) for i in range(4)]
+
+    advents = advents_fuer_jahr(jahr)
+
+    for idx, tag in enumerate(advents, start=1):
+        if stichtag == tag:
+            return f"🕯️ Heute ist {idx}. Advent! ({'🕯️' * idx})"
+
+    for idx, tag in enumerate(advents, start=1):
+        if stichtag < tag:
+            rest = (tag - stichtag).days
+            tag_wort = "Tag" if rest == 1 else "Tage"
+            return f"🕯️ Noch {rest} {tag_wort} bis zum {idx}. Advent ({tag.strftime('%d.%m.')})."
+
+    # Nach dem 4. Advent: auf den 1. Advent des nächsten Jahres verweisen
+    naechster_erster = advents_fuer_jahr(jahr + 1)[0]
+    rest = (naechster_erster - stichtag).days
+    return f"🕯️ Alle Adventssonntage {jahr} sind vorbei – nächster 1. Advent am {naechster_erster.strftime('%d.%m.%Y')} (in {rest} Tagen)."
 
 def erstelle_alle_24_bilder(
     tueren_pfad: Path = DATEI,
@@ -708,6 +738,8 @@ def play_kalendar(
         zeig_countdown_neujahr(heute),
         zeig_countdown_weihnachten(heute),
         zeige_countdown_winteranfang(heute, zeige_bild=False),
+        naechster_advent_info(heute),
+
     ):
         if msg:
             print(msg)
