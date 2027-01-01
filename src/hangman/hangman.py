@@ -332,11 +332,18 @@ class Hangman:
         self._play_sound(self.false_answer_sound)
 
     def _gallow(self):
-        # Nur der eigentliche Galgen (ohne die überdeckenden Blöcke rechts)
-        pygame.draw.rect(self.screen, self.gallow_color, pygame.Rect(75, 280, 140, 12))
-        pygame.draw.rect(self.screen, self.gallow_color, pygame.Rect(135, 40, 12, 240))
-        pygame.draw.rect(self.screen, self.gallow_color, pygame.Rect(135, 40, 95, 12))
-        pygame.draw.rect(self.screen, self.gallow_color, pygame.Rect(220, 40, 10, 35))
+        # Bestehender Galgen
+        pygame.draw.rect(self.screen, self.gallow_color, pygame.Rect(75, 280, 140, 12))  # Standfuß
+        pygame.draw.rect(self.screen, self.gallow_color, pygame.Rect(135, 40, 12, 240))  # Senkrechter Pfosten
+        pygame.draw.rect(self.screen, self.gallow_color, pygame.Rect(135, 40, 95, 12))  # Oberer Querbalken
+        pygame.draw.rect(self.screen, self.gallow_color, pygame.Rect(220, 40, 10, 35))  # Seil
+
+        # 1. Stütze oben zwischen Pfosten und Querbalken
+        pygame.draw.line(self.screen, self.gallow_color, (141, 95), (185, 46), 10)
+        # 2. Stütze unten zwischen Standfuß und Pfosten
+        pygame.draw.line(self.screen, self.gallow_color, (95, 285), (141, 235), 10)
+        # 3. Stütze unten
+        pygame.draw.line(self.screen, self.gallow_color, (141, 360), (185, 46), 10)
 
     def _man_pieces(self):
         # 6 Stufen passend zu Fehlversuche (x/6)
@@ -353,17 +360,34 @@ class Hangman:
         if self.wrong_guess_count >= 6:  # Rechtes Bein
             pygame.draw.line(self.screen, self.body_color, (225, 185), (255, 235), 5)
 
-    def _draw_media(self, frames, state_attr: str, pos=(320, 160)):
+    def _draw_media(self, frames, idx_attr: str, time_attr: str, pos=(320, 160)):
         if not frames:
             return
-        idx, last_ms = getattr(self, state_attr)
+        idx = getattr(self, idx_attr)
+        last_ms = getattr(self, time_attr)
         now = pygame.time.get_ticks()
         _, duration = frames[idx]
         if len(frames) > 1 and now - last_ms >= duration:
             idx = (idx + 1) % len(frames)
             last_ms = now
-            setattr(self, state_attr, (idx, last_ms))
+            setattr(self, idx_attr, idx)
+            setattr(self, time_attr, last_ms)
         self.screen.blit(frames[idx][0], pos)
+
+    """Media when Player has Won the Game"""
+
+    def _draw_win_media(self):
+        self._draw_media(self.win_frames, "win_frame_idx", "win_last_switch_ms")
+
+    "Media when Player has Lost"
+
+    def _draw_lost_media(self):
+        self._draw_media(self.lost_frames, "lost_frame_idx", "lost_last_switch_ms")
+
+    "When is Draw"
+
+    def _draw_draw_media(self):
+        self._draw_media(self.draw_frames, "draw_frame_idx", "draw_last_switch_ms")
 
     def _draw_status_and_messages(self):
         word_surface = self.font.render(f"Wort: {' '.join(self.guessed_word)}", True, (0, 0, 138))
