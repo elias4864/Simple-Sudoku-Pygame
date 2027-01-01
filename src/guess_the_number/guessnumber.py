@@ -13,28 +13,23 @@ IMAGES_DIR = ASSET_DIR / "images"
 SOUNDS_DIR = ASSET_DIR / "sounds"
 
 RUNDEN = 10
-ZEITLIMIT_SEK = 30
-
-# Obergrenzen und Steigerung pro Runde für schwierigere Zufallszahlen
-ZAHL_BEREICHE: dict[str, tuple[int, int]] = {
-    "+": (10, 99),
-    "-": (10, 99),
-    "*": (3, 15),
-    "//": (10, 120),
-    "%": (10, 99),
-    "**": (2, 7),
-}
+ZEITLIMIT_SEK = 100
 
 
 def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
+    """Durchsucht alle Ordner im Root-Directory."""
     search_roots = [
         IMAGES_DIR,
         SOUNDS_DIR,
         ASSET_DIR,
+        PROJECT_ROOT / "assets" / "sounds",
+        PROJECT_ROOT / "assets" / "images",
+        PROJECT_ROOT / "assets",
         BASE_DIR,
         BASE_DIR / "assets",
         BASE_DIR / "sounds",
         BASE_DIR / "images",
+        BASE_DIR / "audio",
         BASE_DIR.parent,
     ]
     seen_roots: list[Path] = []
@@ -54,7 +49,75 @@ def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
     return IMAGES_DIR / filename
 
 
-WIN_IMAGE_PATH = _find_asset("Win2.gif", ("*win*.gif", "*win*.gif", "*win*.gif"))
+LOGO_IMAGE_PATH = _find_asset(
+    "Zahlenraten.webp",
+    ("*zahlenraten*.png", "*zahlen*.jpeg", "*zahlen*.webp"),
+)
+
+
+def load_logo_image(size: tuple[int, int] | None = None) -> pygame.Surface | None:
+    """Lädt das Logo sicher (inkl. PIL-Fallback für WebP) und skaliert es optional."""
+    if not LOGO_IMAGE_PATH.exists():
+        print(f"Hinweis: Logo nicht gefunden unter {LOGO_IMAGE_PATH}")
+        return None
+    try:
+        surface = pygame.image.load(str(LOGO_IMAGE_PATH)).convert_alpha()
+    except pygame.error as err:
+        try:
+            from PIL import Image
+
+            with Image.open(LOGO_IMAGE_PATH) as pil_img:
+                rgba = pil_img.convert("RGBA")
+                surface = pygame.image.frombuffer(
+                    rgba.tobytes(), rgba.size, "RGBA"
+                ).copy()
+        except Exception as pil_err:
+            print(f"Fehler beim Laden des Logos {LOGO_IMAGE_PATH}: {err} / {pil_err}")
+            return None
+
+    if size is not None:
+        surface = pygame.transform.smoothscale(surface, size)
+    return surface
+
+
+def _draw_title_with_logo(
+    screen: pygame.Surface,
+    title: str,
+    font_title: pygame.font.Font,
+    center_y: int = 44,
+    logo_size: tuple[int, int] = (46, 46),
+    gap: int = 12,
+) -> None:
+    """Zeichnet den Titel zentriert und das Logo direkt links daneben im Titelbereich."""
+    title_surf = font_title.render(title, True, (255, 220, 80))
+    logo_surf = load_logo_image(logo_size)
+
+    if logo_surf is None:
+        screen.blit(title_surf, title_surf.get_rect(center=(screen.get_width() // 2, center_y)))
+        return
+
+    total_w = logo_surf.get_width() + gap + title_surf.get_width()
+    start_x = (screen.get_width() - total_w) // 2
+
+    logo_rect = logo_surf.get_rect(midleft=(start_x, center_y))
+    title_rect = title_surf.get_rect(midleft=(logo_rect.right + gap, center_y))
+
+    screen.blit(logo_surf, logo_rect)
+    screen.blit(title_surf, title_rect)
+
+
+# Obergrenzen und Steigerung pro Runde für schwierigere Zufallszahlen
+ZAHL_BEREICHE: dict[str, tuple[int, int]] = {
+    "+": (10, 99),
+    "-": (10, 99),
+    "*": (3, 15),
+    "//": (10, 120),
+    "%": (10, 99),
+    "**": (2, 7),
+}
+
+
+WIN_IMAGE_PATH = _find_asset("Win2.gif", ("*win*.gif",))
 LOST_IMAGE_PATH = _find_asset(
     "Lost.jpg",
     ("*lost*.jpg", "*lost*.jpeg", "*lost*.png", "*gameover*.jpg", "*gameover*.png"),
@@ -71,15 +134,13 @@ WELCOME_PATH = _find_asset(
     "Welcome.gif",
     ("*welcome*.gif", "*welcome*.jpg", "*welcome*.jpeg", "*welcome*.png", "*start*.gif", "*start*.png"),
 )
-
 GAME_OVER_PATH = _find_asset(
     "Game Over.gif",
     ("*gameover*.gif", "*game-over*.gif", "*game_over*.gif", "*game over*.gif"),
-
 )
-HURRY_PATH =  _find_asset(
+HURRY_PATH = _find_asset(
     "Hurry.gif",
-    ("*hurry*.gif", "*hurry*.jpg", "*hurry*.jpeg", "*hurry*.png", "*hurry.gif", "*hurry*.png"),
+    ("*hurry*.gif", "*hurry*.jpg", "*hurry*.jpeg", "*hurry*.png"),
 )
 
 
@@ -95,14 +156,6 @@ def find_gameover_sound() -> Path:
         "koiroylers-game-over-voice-355993.mp3",
         ("*game-over*.mp3", "*gameover*.mp3", "*game_over*.mp3", "*gameover*.wav"),
     )
-
-
-
-
-
-
-
-
 
 
 def find_welcome_sound() -> Path:
@@ -286,12 +339,13 @@ def _show_outcome_media(
     static_path: Path | None = None,
     duration_ms: int = 3200,
 ):
-    """Öffnet ein kleines Pygame-Fenster und zeigt ein animiertes GIF oder ein statisches Bild."""
+    """Öffnet ein kleines Pygame-Fenster und zeigt Logo im Titel sowie GIF/Bild."""
     pygame.init()
-    screen = pygame.display.set_mode((520, 420))
+    win_size = (520, 420)
+    screen = pygame.display.set_mode(win_size)
     pygame.display.set_caption(title)
     clock = pygame.time.Clock()
-    font_title = pygame.font.Font(None, 38)
+    font_title = pygame.font.Font(None, 34)
     font_sub = pygame.font.Font(None, 26)
 
     gif_frames = _load_gif_frames(gif_path, 360, 240) if gif_path else None
@@ -320,9 +374,7 @@ def _show_outcome_media(
                 break
 
         screen.fill((20, 24, 34))
-
-        title_surf = font_title.render(title, True, (255, 220, 80))
-        screen.blit(title_surf, title_surf.get_rect(center=(260, 42)))
+        _draw_title_with_logo(screen, title, font_title, center_y=44)
 
         if gif_frames:
             frame_timer_ms += dt_ms
@@ -331,21 +383,22 @@ def _show_outcome_media(
                 frame_timer_ms = 0
                 frame_idx = (frame_idx + 1) % len(gif_frames)
             surf, _ = gif_frames[frame_idx]
-            screen.blit(surf, surf.get_rect(center=(260, 200)))
+            screen.blit(surf, surf.get_rect(center=(260, 205)))
         elif static_img is not None:
-            screen.blit(static_img, static_img.get_rect(center=(260, 200)))
+            screen.blit(static_img, static_img.get_rect(center=(260, 205)))
 
         sub_surf = font_sub.render(subtitle, True, (240, 240, 245))
-        screen.blit(sub_surf, sub_surf.get_rect(center=(260, 365)))
+        screen.blit(sub_surf, sub_surf.get_rect(center=(260, 368)))
 
         pygame.display.flip()
 
     pygame.display.quit()
 
 
+"""Kleinste Zahl, Maximale Anzahl Versuche"""
 def show_welcome_screen(
     min_zahl: int = 1,
-    max_zahl: int = 10,
+    max_zahl: int = 50,
     max_versuche: int = 7,
     duration_ms: int = 3200,
 ):
@@ -355,7 +408,7 @@ def show_welcome_screen(
 
     is_gif = WELCOME_PATH.suffix.lower() == ".gif"
     _show_outcome_media(
-        title="Willkommen beim Zahlenraten-Spiel!",
+        title="Willkommen beim Zahlenraten!",
         subtitle=f"Zahl zwischen {min_zahl} und {max_zahl} | {max_versuche} Versuche",
         gif_path=WELCOME_PATH if is_gif else None,
         static_path=None if is_gif else WELCOME_PATH,
@@ -365,17 +418,18 @@ def show_welcome_screen(
 
 def show_welcome_animation(
     max_duration_sec: float = 4.0,
-    size: tuple[int, int] = (520, 320),
+    size: tuple[int, int] = (520, 360),
     fps: int = 60,
 ) -> None:
-    """Zeigt das Welcome-GIF über ein pygame.time.Clock-gesteuertes Fenster an."""
+    """Zeigt Logo im Titel und das Welcome-GIF darunter über pygame.time.Clock."""
     welcome_sound = _load_sound_safely(WELCOME_SOUND_PATH, "WELCOME")
     _play_sound_safely(welcome_sound, "WELCOME")
 
     pygame.init()
     screen = pygame.display.set_mode(size)
-    pygame.display.set_caption("Willkommen beim Mathe-Rätsel")
-    frames = _load_gif_frames(WELCOME_PATH, size[0], size[1])
+    pygame.display.set_caption("Willkommen beim off Mathe-Rätsel")
+    font_title = pygame.font.Font(None, 34)
+    frames = _load_gif_frames(WELCOME_PATH, size[0] - 40, size[1] - 90)
     if not frames:
         pygame.display.quit()
         return
@@ -402,7 +456,9 @@ def show_welcome_animation(
             frame_index = (frame_index + 1) % len(frames)
 
         screen.fill((24, 28, 36))
-        screen.blit(frames[frame_index][0], (0, 0))
+        _draw_title_with_logo(screen, "Mathe-Rätsel", font_title, center_y=36)
+        frame_surf = frames[frame_index][0]
+        screen.blit(frame_surf, frame_surf.get_rect(center=(size[0] // 2, 215)))
         pygame.display.flip()
 
         if elapsed_total_ms >= max_duration_ms:
@@ -413,7 +469,7 @@ def show_welcome_animation(
 
 def play_guess_the_number(
     min_zahl: int = 1,
-    max_zahl: int = 10,
+    max_zahl: int = 50,
     max_versuche: int = 7,
 ) -> int:
     """Startet das Zahlenraten-Spiel, spielt End-Sounds ab und gibt Punkte zurück."""
@@ -482,11 +538,12 @@ def play_guess_the_number(
                 static_path=None,
                 duration_ms=3200,
             )
-        if versuche ==5:
-            print(f"Beeile dich du hat nur noch{versuche}übrig")
+        if versuche == 5:
+            uebrig = max_versuche - versuche
+            print(f"Beeile dich, du hast nur noch {uebrig} übrig")
             _show_outcome_media(
                 title="Streng dich an!",
-                subtitle="Du hast bereits 4 Versuche verbraucht. ",
+                subtitle=f"Du hast bereits {versuche} Versuche verbraucht.",
                 gif_path=HURRY_PATH,
                 duration_ms=5000,
             )
@@ -504,6 +561,12 @@ def play_guess_the_number(
         return 0
 
     return 0
+
+
+def guess_the_number() -> int:
+    """Alias-Funktion, falls ein Launcher nach guess_the_number() (1–50) sucht."""
+    return play_guess_the_number(min_zahl=1, max_zahl=50, max_versuche=7)
+
 
 
 def zahlenraten(punkte: int = 0, zeitlimit_sek: float = ZEITLIMIT_SEK) -> int:
@@ -557,7 +620,6 @@ def zahlenraten(punkte: int = 0, zeitlimit_sek: float = ZEITLIMIT_SEK) -> int:
         _play_sound_safely(win_sound, "WIN")
     elif punkte == 0:
         _play_sound_safely(gameover_sound, "GAMEOVER")
-        GAME_OVER_PATH
     else:
         _play_sound_safely(draw_sound, "DRAW")
     return punkte
@@ -581,9 +643,6 @@ def show_thanks_and_draw_demo():
     )
 
 
-def guess_the_number() -> int:
-    """Alias-Funktion, falls ein Launcher nach guess_the_number() sucht."""
-    return play_guess_the_number()
 
 
 if __name__ == "__main__":
