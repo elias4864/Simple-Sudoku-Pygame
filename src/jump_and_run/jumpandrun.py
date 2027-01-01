@@ -94,10 +94,6 @@ LOST_IMAGE_PATH = _find_first_existing([
     _find_asset("Game Over.gif", ("*game over*.gif", "*gameover*.gif", "*gameover*.jpg", "*gameover*.png"), IMAGES_DIR),
 ])
 
-PLAYING_IMAGE_PATH = _find_first_existing([
-    _find_asset("Playing.webp", ("*playing*.webp", "*playing*.jpg", "*playing*.png", "*bg*.webp", "*bg*.jpg"), IMAGES_DIR),
-])
-
 DRAW_IMAGE_PATH = _find_first_existing([
     _find_asset("Draw.gif", ("*draw*.gif", "*draw*.jpg", "*draw*.png", "*tie*.gif", "*tie*.jpg", "*tie*.png"), IMAGES_DIR),
 ])
@@ -124,12 +120,12 @@ CLOCK_CLICK_SOUND_PATH = _find_asset(
     default_dir=SOUNDS_DIR,
 )
 
-
 ARCADE_SOUND_PATH = _find_asset(
     "vadim_makes_sound-retro-arcade-player-jump-622945.mp3",
     ("*arcade*jump*.mp3", "*retro*jump*.mp3", "*retro*.mp3", "*arcade*.mp3"),
     default_dir=SOUNDS_DIR,
 )
+
 
 def _ensure_mixer() -> bool:
     if pygame.mixer.get_init() is not None:
@@ -431,6 +427,7 @@ def _load_animated_frames(
     )
     return [(img, 100)] if img is not None else None
 
+
 def show_welcome_screen(welcome_frames, welcome_sound) -> bool:
     _play_sound_safely(welcome_sound, "Welcome", fallback_freq=587.33)
     if not welcome_frames:
@@ -471,7 +468,7 @@ def show_welcome_screen(welcome_frames, welcome_sound) -> bool:
 
 
 def jumpandrun():
-    global screen, clock, font, small_font, jump_surf
+    global screen, clock, font, small_font
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Jump and Run")
@@ -485,24 +482,8 @@ def jumpandrun():
     welcome_fallback = _make_fallback_surface(WIDTH, HEIGHT, bg_color=BLUE, label="Jump & Run")
     win_fallback = _make_fallback_surface(220, 140, bg_color=GREEN, label="You Win!")
     lost_fallback = _make_fallback_surface(220, 140, bg_color=(160, 45, 45), label="Game Over")
-    bg_fallback = _make_fallback_surface(WIDTH, HEIGHT, bg_color=SKY, label="")
 
-    welcome_frames = _load_gif_frames(WELCOME_PATH, WIDTH, HEIGHT, fallback_surface=welcome_fallback)
-    playing_bg_frames = _load_animated_frames(
-        PLAYING_IMAGE_PATH,
-        WIDTH,
-        HEIGHT,
-        fallback_surface=bg_fallback,
-    )
-    bg_frame_idx = 0
-    bg_frame_elapsed_ms = 0
-    playing_bg = load_image_safely(
-        PLAYING_IMAGE_PATH,
-        scale_size=(WIDTH, HEIGHT),
-        convert_alpha=False,
-        fallback_surface=bg_fallback,
-    )
-
+    welcome_frames = _load_animated_frames(WELCOME_PATH, WIDTH, HEIGHT, fallback_surface=welcome_fallback)
 
     win_img = load_image_safely(
         WIN_IMAGE_PATH,
@@ -578,6 +559,19 @@ def jumpandrun():
             pygame.Rect(425, 246, 20, 20),
             pygame.Rect(725, 134, 20, 20),
             pygame.Rect(845, 58, 20, 20),
+            # Zweite Treppe
+            pygame.Rect(685, 360, 20, 20),
+            pygame.Rect(485, 284, 20, 20),
+            pygame.Rect(285, 208, 20, 20),
+            # Dritte Treppe
+            pygame.Rect(80, 140, 20, 20),
+            pygame.Rect(160, 102, 20, 20),
+            pygame.Rect(260, 64, 20, 20),
+            # Vierte Treppe
+            pygame.Rect(380, 178, 20, 20),
+            pygame.Rect(480, 140, 20, 20),
+            pygame.Rect(580, 102, 20, 20),
+            pygame.Rect(680, 64, 20, 20),
         ]
 
     reset_game()
@@ -589,6 +583,7 @@ def jumpandrun():
 
     platforms = [
         pygame.Rect(0, 450, 900, 50),
+        # Erste Treppe (links unten nach rechts oben)
         pygame.Rect(70, 400, 110, 20),
         pygame.Rect(170, 362, 110, 20),
         pygame.Rect(270, 324, 110, 20),
@@ -598,6 +593,22 @@ def jumpandrun():
         pygame.Rect(680, 174, 110, 20),
         pygame.Rect(765, 136, 100, 20),
         pygame.Rect(795, 98, 95, 20),
+        # Zweite Treppe (rechts unten nach links oben)
+        pygame.Rect(640, 400, 110, 20),
+        pygame.Rect(540, 362, 110, 20),
+        pygame.Rect(440, 324, 110, 20),
+        pygame.Rect(340, 286, 110, 20),
+        pygame.Rect(240, 248, 110, 20),
+        pygame.Rect(140, 210, 110, 20),
+        # Dritte Treppe (links Mitte weiter hoch als Extra-Weg mit Bonus-Münzen)
+        pygame.Rect(40, 172, 100, 20),
+        pygame.Rect(120, 134, 100, 20),
+        pygame.Rect(220, 96, 100, 20),
+        # Vierte Treppe (Mitte oben nach rechts oben)
+        pygame.Rect(340, 210, 100, 20),
+        pygame.Rect(440, 172, 100, 20),
+        pygame.Rect(540, 134, 100, 20),
+        pygame.Rect(640, 96, 100, 20),
     ]
 
     goal = pygame.Rect(825, 78, 40, 20)
@@ -624,8 +635,8 @@ def jumpandrun():
                     if on_ground and not game_won and not game_lost:
                         velocity_y = jump_strength
                         on_ground = False
-
                         _play_sound_safely(jump_sound, "Jump", fallback_freq=660.0, quiet=True)
+
         keys = pygame.key.get_pressed()
 
         if not game_won and not game_lost:
@@ -638,7 +649,6 @@ def jumpandrun():
                 if remaining_sec > 0 and remaining_sec != last_clock_tick_second:
                     last_clock_tick_second = remaining_sec
                     _play_sound_safely(clock_click_sound, "Clock Click", fallback_freq=1350.0, quiet=True)
-
 
             move_dx = 0.0
             if keys[pygame.K_LEFT] or keys[pygame.K_a]:
@@ -663,7 +673,7 @@ def jumpandrun():
                     elif velocity_y < 0:
                         player.top = platform.bottom
                         velocity_y = 0.0
-            pygame.draw.rect(screen, BLUE, player)
+
             if not on_ground and jump_frames:
                 jump_frame_elapsed_ms += dt
                 _, frame_duration = jump_frames[jump_frame_idx]
@@ -690,45 +700,35 @@ def jumpandrun():
             if player.top > HEIGHT:
                 game_lost = True
 
-                # 1. Hintergrund während des Spiels
-            if playing_bg_frames:
-                if not game_won and not game_lost and len(playing_bg_frames) > 1:
-                    bg_frame_elapsed_ms += dt
-                    _, bg_duration = playing_bg_frames[bg_frame_idx]
-                    if bg_frame_elapsed_ms >= bg_duration:
-                        bg_frame_elapsed_ms = 0
-                        bg_frame_idx = (bg_frame_idx + 1) % len(playing_bg_frames)
-                bg_surf, _ = playing_bg_frames[bg_frame_idx]
-                screen.blit(bg_surf, (0, 0))
-            else:
-                screen.fill(SKY)
-                pygame.draw.circle(screen, WHITE, (150, 80), 25)
-                pygame.draw.circle(screen, WHITE, (180, 80), 35)
-                pygame.draw.circle(screen, WHITE, (215, 80), 25)
+        # 1. Hintergrund
+        screen.fill(SKY)
+        pygame.draw.circle(screen, WHITE, (150, 80), 25)
+        pygame.draw.circle(screen, WHITE, (180, 80), 35)
+        pygame.draw.circle(screen, WHITE, (215, 80), 25)
 
-                # 2. Welt zeichnen
-            for platform in platforms:
-                pygame.draw.rect(screen, DARK_GREEN, platform)
-                pygame.draw.rect(screen, GREEN, (platform.x, platform.y, platform.width, 7))
+        # 2. Welt zeichnen
+        for platform in platforms:
+            pygame.draw.rect(screen, DARK_GREEN, platform)
+            pygame.draw.rect(screen, GREEN, (platform.x, platform.y, platform.width, 7))
 
-            for coin in coins:
-                pygame.draw.ellipse(screen, YELLOW, coin)
+        for coin in coins:
+            pygame.draw.ellipse(screen, YELLOW, coin)
 
-            pygame.draw.rect(screen, BLACK, (goal.x, goal.y, 5, goal.height))
-            pygame.draw.polygon(
-                screen,
-                (220, 40, 40),
-                [
-                    (goal.x + 5, goal.y),
-                    (goal.x + 35, goal.y + 12),
-                    (goal.x + 5, goal.y + 24),
-                ],
-            )
+        pygame.draw.rect(screen, BLACK, (goal.x, goal.y, 5, goal.height))
+        pygame.draw.polygon(
+            screen,
+            (220, 40, 40),
+            [
+                (goal.x + 5, goal.y),
+                (goal.x + 35, goal.y + 12),
+                (goal.x + 5, goal.y + 24),
+            ],
+        )
 
+        if not on_ground and jump_frames:
             pygame.draw.rect(screen, BLUE, player)
-            if not on_ground and jump_frames:
-                jump_surf, _ = jump_frames[jump_frame_idx]
-                screen.blit(jump_surf, player.topleft)
+            current_jump_surf, _ = jump_frames[jump_frame_idx]
+            screen.blit(current_jump_surf, player.topleft)
         else:
             pygame.draw.rect(screen, BLUE, player)
 
@@ -736,8 +736,6 @@ def jumpandrun():
             lava_top = int(lava_y)
             pygame.draw.rect(screen, LAVA_RED, (0, lava_top, WIDTH, HEIGHT - lava_top))
             pygame.draw.rect(screen, LAVA_ORANGE, (0, lava_top, WIDTH, 8))
-
-
 
         # 3. HUD
         text = font.render(f"Coins: {score}", True, BLACK)
@@ -753,44 +751,31 @@ def jumpandrun():
         timer_text = font.render(timer_label, True, timer_color)
         screen.blit(timer_text, (WIDTH - timer_text.get_width() - 20, 20))
 
-        # 4. Endbildschirm (über das Spiel gelegt)
-        if game_won:
-            if not won_sound_played:
-                _play_sound_safely(win_sound, "Win", fallback_freq=783.99)
-                won_sound_played = True
-            message = font.render("You win! Press 'R' to Restart or ESC to quit.", True, BLACK)
+        # 4. Endbildschirm
+        if game_won or game_lost:
             overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-            overlay.fill((0, 0, 0, 110))
+            overlay.fill((0, 0, 0, 145))
             screen.blit(overlay, (0, 0))
-            screen.blit(message, (WIDTH // 2 - message.get_width() // 2, 50))
-            if win_img is not None:
-                screen.blit(win_img, (WIDTH // 2 - win_img.get_width() // 2, 95))
-            thanks = small_font.render("Thanks for Playing Jump and Run", True, WHITE)
-            thanks_bg = pygame.Surface((thanks.get_width() + 16, thanks.get_height() + 8), pygame.SRCALPHA)
-            thanks_bg.fill((0, 0, 0, 160))
-            tx = WIDTH // 2 - thanks.get_width() // 2
-            ty = 245
-            screen.blit(thanks_bg, (tx - 8, ty - 4))
-            screen.blit(thanks, (tx, ty))
-            if print_thanks:
-                print("Thanks for Playing Jump and Run")
-                print_thanks = False
 
-        elif game_lost:
-            if not lost_sound_played:
-                _play_sound_safely(gameover_sound, "Game Over", fallback_freq=220.0)
-                lost_sound_played = True
-            message = font.render("You Lose! Press 'R' to Restart or ESC to quit.", True, BLACK)
-            screen.blit(message, (WIDTH // 2 - message.get_width() // 2, 50))
-            if lost_img is not None:
-                screen.blit(lost_img, (WIDTH // 2 - lost_img.get_width() // 2, 95))
-            thanks = small_font.render("Thanks for Playing Jump and Run", True, WHITE)
-            thanks_bg = pygame.Surface((thanks.get_width() + 16, thanks.get_height() + 8), pygame.SRCALPHA)
-            thanks_bg.fill((0, 0, 0, 160))
-            tx = WIDTH // 2 - thanks.get_width() // 2
-            ty = 250
-            screen.blit(thanks_bg, (tx - 8, ty - 4))
-            screen.blit(thanks, (tx, ty))
+            if game_won:
+                if not won_sound_played:
+                    _play_sound_safely(win_sound, "Win", fallback_freq=783.99)
+                    won_sound_played = True
+                end_text = "You win! Press 'R' to Restart or ESC to quit."
+                end_img = win_img
+            else:
+                if not lost_sound_played:
+                    _play_sound_safely(gameover_sound, "Game Over", fallback_freq=220.0)
+                    lost_sound_played = True
+                end_text = "You Lose! Press 'R' to Restart or ESC to quit."
+                end_img = lost_img
+
+            message = font.render(end_text, True, WHITE)
+            screen.blit(message, (WIDTH // 2 - message.get_width() // 2, 42))
+
+            if end_img is not None:
+                screen.blit(end_img, (WIDTH // 2 - end_img.get_width() - 15, 95))
+
             if print_thanks:
                 print("Thanks for Playing Jump and Run")
                 print_thanks = False

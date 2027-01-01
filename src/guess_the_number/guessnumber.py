@@ -1,3 +1,5 @@
+from fnmatch import fnmatch
+import json
 from pathlib import Path
 import random
 import time
@@ -11,102 +13,18 @@ PROJECT_ROOT = BASE_DIR.parent.parent
 ASSET_DIR = PROJECT_ROOT / "assets"
 IMAGES_DIR = ASSET_DIR / "images"
 SOUNDS_DIR = ASSET_DIR / "sounds"
+HIGHSCORE_PATH = MODULE_DIR / "guess_highscore.json"
 
 RUNDEN = 10
-ZEITLIMIT_SEK = 100
+ZEITLIMIT_SEK = 30
 
+DIFFICULTIES: dict[str, dict] = {
+    "1": {"name": "Leicht", "min": 1, "max": 10, "attempts": 5, "mult": 1.0},
+    "2": {"name": "Mittel", "min": 1, "max": 50, "attempts": 6, "mult": 1.5},
+    "3": {"name": "Schwer", "min": 1, "max": 100, "attempts": 7, "mult": 2.0},
+    "4": {"name": "Extrem", "min": 1, "max": 1000, "attempts": 10, "mult": 3.0},
+}
 
-def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
-    """Durchsucht alle Ordner im Root-Directory."""
-    search_roots = [
-        IMAGES_DIR,
-        SOUNDS_DIR,
-        ASSET_DIR,
-        PROJECT_ROOT / "assets" / "sounds",
-        PROJECT_ROOT / "assets" / "images",
-        PROJECT_ROOT / "assets",
-        BASE_DIR,
-        BASE_DIR / "assets",
-        BASE_DIR / "sounds",
-        BASE_DIR / "images",
-        BASE_DIR / "audio",
-        BASE_DIR.parent,
-    ]
-    seen_roots: list[Path] = []
-    for root in search_roots:
-        resolved = root.resolve()
-        if resolved not in seen_roots and resolved.exists():
-            seen_roots.append(resolved)
-
-    for root in seen_roots:
-        direct = root / filename
-        if direct.exists():
-            return direct
-        for pattern in patterns:
-            matches = list(root.rglob(pattern))
-            if matches:
-                return matches[0]
-    return IMAGES_DIR / filename
-
-
-LOGO_IMAGE_PATH = _find_asset(
-    "Zahlenraten.webp",
-    ("*zahlenraten*.png", "*zahlen*.jpeg", "*zahlen*.webp"),
-)
-
-
-def load_logo_image(size: tuple[int, int] | None = None) -> pygame.Surface | None:
-    """Lädt das Logo sicher (inkl. PIL-Fallback für WebP) und skaliert es optional."""
-    if not LOGO_IMAGE_PATH.exists():
-        print(f"Hinweis: Logo nicht gefunden unter {LOGO_IMAGE_PATH}")
-        return None
-    try:
-        surface = pygame.image.load(str(LOGO_IMAGE_PATH)).convert_alpha()
-    except pygame.error as err:
-        try:
-            from PIL import Image
-
-            with Image.open(LOGO_IMAGE_PATH) as pil_img:
-                rgba = pil_img.convert("RGBA")
-                surface = pygame.image.frombuffer(
-                    rgba.tobytes(), rgba.size, "RGBA"
-                ).copy()
-        except Exception as pil_err:
-            print(f"Fehler beim Laden des Logos {LOGO_IMAGE_PATH}: {err} / {pil_err}")
-            return None
-
-    if size is not None:
-        surface = pygame.transform.smoothscale(surface, size)
-    return surface
-
-
-def _draw_title_with_logo(
-    screen: pygame.Surface,
-    title: str,
-    font_title: pygame.font.Font,
-    center_y: int = 44,
-    logo_size: tuple[int, int] = (46, 46),
-    gap: int = 12,
-) -> None:
-    """Zeichnet den Titel zentriert und das Logo direkt links daneben im Titelbereich."""
-    title_surf = font_title.render(title, True, (255, 220, 80))
-    logo_surf = load_logo_image(logo_size)
-
-    if logo_surf is None:
-        screen.blit(title_surf, title_surf.get_rect(center=(screen.get_width() // 2, center_y)))
-        return
-
-    total_w = logo_surf.get_width() + gap + title_surf.get_width()
-    start_x = (screen.get_width() - total_w) // 2
-
-    logo_rect = logo_surf.get_rect(midleft=(start_x, center_y))
-    title_rect = title_surf.get_rect(midleft=(logo_rect.right + gap, center_y))
-
-    screen.blit(logo_surf, logo_rect)
-    screen.blit(title_surf, title_rect)
-
-
-# Obergrenzen und Steigerung pro Runde für schwierigere Zufallszahlen
 ZAHL_BEREICHE: dict[str, tuple[int, int]] = {
     "+": (10, 99),
     "-": (10, 99),
@@ -116,15 +34,73 @@ ZAHL_BEREICHE: dict[str, tuple[int, int]] = {
     "**": (2, 7),
 }
 
+_ASSET_CACHE: list[Path] | None = None
 
-WIN_IMAGE_PATH = _find_asset("Win2.gif", ("*win*.gif",))
+
+def _get_asset_files() -> list[Path]:
+    """Indiziert alle Asset-Dateien einmalig für schnelle Suche."""
+    global _ASSET_CACHE
+    if _ASSET_CACHE is not None:
+        return _ASSET_CACHE
+
+    search_roots = [
+        IMAGES_DIR,
+        SOUNDS_DIR,
+        ASSET_DIR,
+        BASE_DIR,
+        BASE_DIR / "assets",
+        BASE_DIR / "sounds",
+        BASE_DIR / "images",
+        BASE_DIR.parent,
+    ]
+    seen_roots: list[Path] = []
+    files: list[Path] = []
+    seen_files: set[Path] = set()
+
+    for root in search_roots:
+        resolved = root.resolve()
+        if resolved not in seen_roots and resolved.exists():
+            seen_roots.append(resolved)
+            for item in resolved.rglob("*"):
+                if item.is_file() and item not in seen_files:
+                    seen_files.add(item)
+                    files.append(item)
+
+    _ASSET_CACHE = files
+    return _ASSET_CACHE
+
+
+def _find_asset(filename: str, patterns: tuple[str, ...]) -> Path:
+    all_files = _get_asset_files()
+    target_lower = filename.lower()
+    for f in all_files:
+        if f.name.lower() == target_lower:
+            return f
+
+    for pattern in patterns:
+        pat_lower = pattern.lower()
+        for f in all_files:
+            if fnmatch(f.name.lower(), pat_lower):
+                return f
+
+    return IMAGES_DIR / filename
+
+
+def _find_first_existing(candidates: list[Path]) -> Path | None:
+    for path in candidates:
+        if path is not None and path.exists():
+            return path
+    return None
+
+
+WIN_IMAGE_PATH = _find_asset("Win2.gif", ("*win2*.gif", "*win*.gif", "*win*.jpg"))
 LOST_IMAGE_PATH = _find_asset(
     "Lost.jpg",
     ("*lost*.jpg", "*lost*.jpeg", "*lost*.png", "*gameover*.jpg", "*gameover*.png"),
 )
 THANKS_IMAGE_PATH = _find_asset(
     "Thanking.gif",
-    ("*thanking*.gif", "*thanking*.jpg", "*thanking*.png"),
+    ("*thanking*.gif", "*thanks*.gif", "*thanks*.jpg", "*thanks*.png"),
 )
 DRAW_IMAGE_PATH = _find_asset(
     "Draw.gif",
@@ -194,6 +170,87 @@ DRAW_SOUND_PATH = find_draw_sound()
 GAMEOVER_SOUND_PATH = find_gameover_sound()
 
 
+# ==============================================================================
+# HIGHSCORES & STATISTIKEN
+# ==============================================================================
+def load_highscores() -> dict[str, int]:
+    defaults = {
+        "best_score": 0,
+        "games_played": 0,
+        "wins": 0,
+        "current_streak": 0,
+        "best_streak": 0,
+        "best_math_score": 0,
+    }
+    if not HIGHSCORE_PATH.exists():
+        return defaults
+    try:
+        data = json.loads(HIGHSCORE_PATH.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return {k: int(data.get(k, v)) for k, v in defaults.items()}
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        pass
+    return defaults
+
+
+def save_highscores(stats: dict[str, int]) -> None:
+    try:
+        HIGHSCORE_PATH.write_text(json.dumps(stats, indent=2), encoding="utf-8")
+    except OSError as err:
+        print(f"Hinweis: Highscore konnte nicht gespeichert werden ({err}).")
+
+
+def record_guess_result(stats: dict[str, int], won: bool, score: int) -> None:
+    stats["games_played"] += 1
+    if won:
+        stats["wins"] += 1
+        stats["current_streak"] += 1
+        stats["best_streak"] = max(stats["best_streak"], stats["current_streak"])
+        stats["best_score"] = max(stats["best_score"], score)
+    else:
+        stats["current_streak"] = 0
+    save_highscores(stats)
+
+
+# ==============================================================================
+# LOGIK: TEMPERATUR-HINWEISE, TIPPS & MATHE-AUFGABEN
+# ==============================================================================
+def get_temperature_hint(guess: int, secret: int, prev_diff: int | None = None) -> str:
+    """Gibt einen anschaulichen Heiß/Kalt-Hinweis (und Vergleich zum letzten Tipp)."""
+    diff = abs(guess - secret)
+    if diff <= 3:
+        temp = "🔥 Kochend heiß!"
+    elif diff <= 10:
+        temp = "♨️ Warm!"
+    elif diff <= 25:
+        temp = "🌤️ Lauwarm."
+    else:
+        temp = "❄️ Eiskalt!"
+
+    if prev_diff is not None and prev_diff != diff:
+        trend = " (Wärmer als vorher!)" if diff < prev_diff else " (Kälter als vorher!)"
+        return temp + trend
+    return temp
+
+
+def generate_clue(secret: int, min_zahl: int, max_zahl: int, hint_index: int) -> str:
+    """Erzeugt hilfreiche mathematische Hinweise für die gesuchte Zahl."""
+    if hint_index == 0:
+        paritaet = "gerade" if secret % 2 == 0 else "ungerade"
+        mitte = (min_zahl + max_zahl) // 2
+        lage = f"größer als {mitte}" if secret > mitte else f"kleiner oder gleich {mitte}"
+        return f"Die Zahl ist {paritaet} und {lage}."
+
+    span = max(4, (max_zahl - min_zahl) // 5)
+    low = max(min_zahl, secret - random.randint(1, span // 2))
+    high = min(max_zahl, low + span)
+    if secret % 5 == 0:
+        return f"Die Zahl ist durch 5 teilbar und liegt zwischen {low} und {high}."
+    if secret % 3 == 0:
+        return f"Die Zahl ist durch 3 teilbar und liegt zwischen {low} und {high}."
+    return f"Die Zahl liegt im Bereich [{low} .. {high}]."
+
+
 def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
     """Berechnet das Ergebnis für zwei Zahlen und einen Operator."""
     if operator == "+":
@@ -202,13 +259,9 @@ def _berechne_loesung(zahl1: int, zahl2: int, operator: str) -> int:
         return zahl1 - zahl2
     if operator == "*":
         return zahl1 * zahl2
-    if operator == "/":
+    if operator in ("/", "//"):
         if zahl2 == 0:
             raise ZeroDivisionError("Division durch 0 ist nicht erlaubt.")
-        return zahl1 // zahl2
-    if operator == "//":
-        if zahl2 == 0:
-            raise ZeroDivisionError("Ganzzahlige Division durch 0 ist nicht erlaubt.")
         return zahl1 // zahl2
     if operator == "%":
         if zahl2 == 0:
@@ -242,16 +295,17 @@ def _erzeuge_aufgabe(runde: int, faktor: float, operatoren: list[str]) -> tuple[
     return f"{zahl1} {op} {zahl2}", _berechne_loesung(zahl1, zahl2, op)
 
 
+# ==============================================================================
+# MEDIEN & AUDIO
+# ==============================================================================
 def _load_gif_frames(
     image_path: Path, width: int, height: int
 ) -> list[tuple[pygame.Surface, int]] | None:
     if not image_path.exists():
-        print(f"Hinweis: GIF-Datei nicht gefunden unter {image_path}")
         return None
     try:
         from PIL import Image, ImageSequence
     except ImportError:
-        print("Hinweis: Pillow (PIL) nicht installiert – GIF-Frames können nicht geladen werden.")
         return None
 
     frames: list[tuple[pygame.Surface, int]] = []
@@ -269,14 +323,11 @@ def _load_gif_frames(
         print(f"Fehler beim Laden des GIFs {image_path}: {err}")
         return None
 
-    if frames:
-        print(f"Erfolg: GIF geladen ({len(frames)} Frames) -> {image_path}")
     return frames if frames else None
 
 
 def _load_static_image(image_path: Path, width: int, height: int) -> pygame.Surface | None:
     if not image_path.exists():
-        print(f"Hinweis: Bilddatei nicht gefunden unter {image_path}")
         return None
     try:
         surf = pygame.image.load(str(image_path)).convert_alpha()
@@ -293,23 +344,16 @@ def _ensure_mixer() -> bool:
         pygame.mixer.pre_init(frequency=44100, size=-16, channels=2, buffer=512)
         pygame.mixer.init()
         return True
-    except pygame.error as err:
-        print(f"Fehler beim Initialisieren des Mixers: {err}")
+    except pygame.error:
         return False
 
 
 def _load_sound_safely(path: Path, label: str = ""):
-    if not path.exists():
-        print(f"Hinweis: Sound ({label}) nicht gefunden unter {path}")
-        return None
-    if not _ensure_mixer():
+    if not path.exists() or not _ensure_mixer():
         return None
     try:
-        sound = pygame.mixer.Sound(str(path))
-        print(f"Erfolg: Sound ({label}) geladen -> {path}")
-        return sound
-    except pygame.error as err:
-        print(f"Hinweis: Sound-Objekt für {path} fehlgeschlagen ({err}), nutze Path-Fallback.")
+        return pygame.mixer.Sound(str(path))
+    except pygame.error:
         return path
 
 
@@ -318,14 +362,11 @@ def _play_sound_safely(sound_or_path, label: str = "", wait_seconds: float = 0.0
         return
     if isinstance(sound_or_path, pygame.mixer.Sound):
         sound_or_path.play()
-        print(f"Erfolg: Sound ({label}) abgespielt.")
     elif isinstance(sound_or_path, Path) and sound_or_path.exists():
         try:
             pygame.mixer.music.load(str(sound_or_path))
             pygame.mixer.music.play()
-            print(f"Erfolg: Musik-Fallback ({label}) abgespielt -> {sound_or_path}")
-        except pygame.error as err:
-            print(f"Fehler beim Abspielen von {sound_or_path} ({label}): {err}")
+        except pygame.error:
             return
 
     if wait_seconds > 0:
@@ -339,13 +380,12 @@ def _show_outcome_media(
     static_path: Path | None = None,
     duration_ms: int = 3200,
 ):
-    """Öffnet ein kleines Pygame-Fenster und zeigt Logo im Titel sowie GIF/Bild."""
+    """Zeigt ein animiertes GIF oder Bild im Pygame-Fenster an."""
     pygame.init()
-    win_size = (520, 420)
-    screen = pygame.display.set_mode(win_size)
+    screen = pygame.display.set_mode((520, 420))
     pygame.display.set_caption(title)
     clock = pygame.time.Clock()
-    font_title = pygame.font.Font(None, 34)
+    font_title = pygame.font.Font(None, 38)
     font_sub = pygame.font.Font(None, 26)
 
     gif_frames = _load_gif_frames(gif_path, 360, 240) if gif_path else None
@@ -374,7 +414,8 @@ def _show_outcome_media(
                 break
 
         screen.fill((20, 24, 34))
-        _draw_title_with_logo(screen, title, font_title, center_y=44)
+        title_surf = font_title.render(title, True, (255, 220, 80))
+        screen.blit(title_surf, title_surf.get_rect(center=(260, 42)))
 
         if gif_frames:
             frame_timer_ms += dt_ms
@@ -383,26 +424,24 @@ def _show_outcome_media(
                 frame_timer_ms = 0
                 frame_idx = (frame_idx + 1) % len(gif_frames)
             surf, _ = gif_frames[frame_idx]
-            screen.blit(surf, surf.get_rect(center=(260, 205)))
+            screen.blit(surf, surf.get_rect(center=(260, 200)))
         elif static_img is not None:
-            screen.blit(static_img, static_img.get_rect(center=(260, 205)))
+            screen.blit(static_img, static_img.get_rect(center=(260, 200)))
 
         sub_surf = font_sub.render(subtitle, True, (240, 240, 245))
-        screen.blit(sub_surf, sub_surf.get_rect(center=(260, 368)))
-
+        screen.blit(sub_surf, sub_surf.get_rect(center=(260, 365)))
         pygame.display.flip()
 
     pygame.display.quit()
 
 
-"""Kleinste Zahl, Maximale Anzahl Versuche"""
 def show_welcome_screen(
     min_zahl: int = 1,
-    max_zahl: int = 50,
+    max_zahl: int = 10,
     max_versuche: int = 7,
-    duration_ms: int = 3200,
+    duration_ms: int = 2800,
 ):
-    """Spielt den Welcome-Sound ab und zeigt die Begrüssungsanimation bzw. das Begrüssungsbild."""
+    """Spielt den Welcome-Sound ab und zeigt die Begrüßungsanimation."""
     welcome_sound = _load_sound_safely(WELCOME_SOUND_PATH, "WELCOME")
     _play_sound_safely(welcome_sound, "WELCOME")
 
@@ -417,19 +456,18 @@ def show_welcome_screen(
 
 
 def show_welcome_animation(
-    max_duration_sec: float = 4.0,
-    size: tuple[int, int] = (520, 360),
+    max_duration_sec: float = 3.0,
+    size: tuple[int, int] = (520, 320),
     fps: int = 60,
 ) -> None:
-    """Zeigt Logo im Titel und das Welcome-GIF darunter über pygame.time.Clock."""
+    """Zeigt das Welcome-GIF über ein Clock-gesteuertes Fenster an."""
     welcome_sound = _load_sound_safely(WELCOME_SOUND_PATH, "WELCOME")
     _play_sound_safely(welcome_sound, "WELCOME")
 
     pygame.init()
     screen = pygame.display.set_mode(size)
-    pygame.display.set_caption("Willkommen beim off Mathe-Rätsel")
-    font_title = pygame.font.Font(None, 34)
-    frames = _load_gif_frames(WELCOME_PATH, size[0] - 40, size[1] - 90)
+    pygame.display.set_caption("Willkommen beim Mathe-Rätsel")
+    frames = _load_gif_frames(WELCOME_PATH, size[0], size[1])
     if not frames:
         pygame.display.quit()
         return
@@ -456,9 +494,7 @@ def show_welcome_animation(
             frame_index = (frame_index + 1) % len(frames)
 
         screen.fill((24, 28, 36))
-        _draw_title_with_logo(screen, "Mathe-Rätsel", font_title, center_y=36)
-        frame_surf = frames[frame_index][0]
-        screen.blit(frame_surf, frame_surf.get_rect(center=(size[0] // 2, 215)))
+        screen.blit(frames[frame_index][0], (0, 0))
         pygame.display.flip()
 
         if elapsed_total_ms >= max_duration_ms:
@@ -467,12 +503,45 @@ def show_welcome_animation(
     pygame.display.quit()
 
 
+# ==============================================================================
+# SPIELMODI
+# ==============================================================================
+def play_reverse_mode(min_zahl: int = 1, max_zahl: int = 100) -> int:
+    """Reverse-Modus: Du denkst dir eine Zahl aus, die KI rät sie per binärer Suche."""
+    print(f"\n=== Reverse-Modus: KI rät deine Zahl ({min_zahl}–{max_zahl}) ===")
+    print("Denke dir eine Zahl aus und antworte mit:")
+    print("  [h] höher  |  [t] tiefer  |  [r] richtig\n")
+
+    low, high = min_zahl, max_zahl
+    steps = 0
+
+    while low <= high:
+        steps += 1
+        guess = (low + high) // 2
+        ans = input(f"KI-Tipp #{steps}: Ist es {guess}? [h/t/r]: ").strip().lower()
+        if ans in ("r", "richtig", "y", "ja"):
+            print(f"🤖 Geschafft! Ich habe deine Zahl {guess} in {steps} Schritten erraten!\n")
+            return steps
+        if ans in ("h", "hoeher", "höher"):
+            low = guess + 1
+        elif ans in ("t", "tiefer", "n", "niedriger"):
+            high = guess - 1
+        else:
+            print("Bitte 'h' (höher), 't' (tiefer) oder 'r' (richtig) eingeben.")
+            steps -= 1
+
+    print("🤔 Deine Angaben widersprechen sich – keine Zahl im Bereich übrig!\n")
+    return 0
+
+
 def play_guess_the_number(
     min_zahl: int = 1,
     max_zahl: int = 50,
-    max_versuche: int = 7,
+    max_versuche: int = 6,
+    multiplikator: float = 1.5,
 ) -> int:
-    """Startet das Zahlenraten-Spiel, spielt End-Sounds ab und gibt Punkte zurück."""
+    """Startet das Zahlenraten-Spiel mit Heiß/Kalt-Hinweisen, Tipps und Highscore."""
+    stats = load_highscores()
     show_welcome_screen(
         min_zahl=min_zahl,
         max_zahl=max_zahl,
@@ -481,25 +550,36 @@ def play_guess_the_number(
 
     geheimzahl = random.randint(min_zahl, max_zahl)
     versuche = 0
+    tipps_genutzt = 0
+    prev_diff: int | None = None
+    start_time = time.perf_counter()
 
     win_sound = _load_sound_safely(WIN_SOUND_PATH, "WIN")
     gameover_sound = _load_sound_safely(GAMEOVER_SOUND_PATH, "GAMEOVER")
     draw_sound = _load_sound_safely(DRAW_SOUND_PATH, "DRAW")
 
-    print("\nWelcome to the Guess the Number Game")
+    print("\n=== Guess the Number ===")
     print(f"Ich habe mir eine Zahl zwischen {min_zahl} und {max_zahl} ausgedacht.")
-    print(f"Du hast {max_versuche} Versuche.\n")
+    print(f"Du hast {max_versuche} Versuche. Eingabe 'tipp' für Hinweis (max. 2).\n")
 
     while versuche < max_versuche:
         verbleibend = max_versuche - versuche
         eingabe = input(
-            f"Versuch {versuche + 1}/{max_versuche} ({verbleibend} übrig) – Deine Zahl: "
-        ).strip()
+            f"Versuch {versuche + 1}/{max_versuche} ({verbleibend} übrig) – Zahl oder 'tipp': "
+        ).strip().lower()
+
+        if eingabe in ("tipp", "hint", "h"):
+            if tipps_genutzt >= 2:
+                print("Du hast bereits alle 2 Hinweise genutzt!\n")
+            else:
+                print(f"💡 Hinweis: {generate_clue(geheimzahl, min_zahl, max_zahl, tipps_genutzt)}\n")
+                tipps_genutzt += 1
+            continue
 
         try:
             tipp = int(eingabe)
         except ValueError:
-            print("Bitte eine gültige Ganzzahl eingeben (z. B. 42).\n")
+            print("Bitte eine gültige Ganzzahl eingeben (oder 'tipp').\n")
             continue
 
         if tipp < min_zahl or tipp > max_zahl:
@@ -507,122 +587,63 @@ def play_guess_the_number(
             continue
 
         versuche += 1
+        verbleibend_danach = max_versuche - versuche
 
-        if tipp < geheimzahl:
-            print("Zu niedrig! Versuche eine grössere Zahl.\n")
-        elif tipp > geheimzahl:
-            print("Zu hoch! Versuche eine kleinere Zahl.\n")
-        else:
-            punkte = (max_versuche - versuche + 1) * 10
+        if tipp == geheimzahl:
+            dauer_sek = time.perf_counter() - start_time
+            basis_punkte = (max_versuche - versuche + 1) * 15
+            zeit_bonus = max(0, int(20 - dauer_sek))
+            abzug = tipps_genutzt * 10
+            punkte = max(10, int((basis_punkte + zeit_bonus - abzug) * multiplikator))
+
+            record_guess_result(stats, won=True, score=punkte)
             print(
-                f"Richtig! Die Zahl war {geheimzahl}. "
-                f"Du hast sie in {versuche} Versuch(en) erraten (+{punkte} Punkte)!\n"
+                f"🎉 Richtig! Die Zahl war {geheimzahl} ({versuche} Versuch(e), {dauer_sek:.1f}s).\n"
+                f"   Punkte: +{punkte} | Rekord: {stats['best_score']} | Serie: {stats['current_streak']}\n"
             )
             _play_sound_safely(win_sound, "WIN")
             _show_outcome_media(
                 title="Gewonnen!",
-                subtitle=f"Zahl {geheimzahl} in {versuche} Versuch(en) erraten (+{punkte} Pkt)",
-                gif_path=None,
-                static_path=WIN_IMAGE_PATH,
-                duration_ms=3200,
+                subtitle=f"Zahl {geheimzahl} in {versuche} Versuch(en) (+{punkte} Pkt)",
+                gif_path=WIN_IMAGE_PATH if WIN_IMAGE_PATH.suffix.lower() == ".gif" else None,
+                static_path=None if WIN_IMAGE_PATH.suffix.lower() == ".gif" else WIN_IMAGE_PATH,
+                duration_ms=3000,
+            )
+            _show_outcome_media(
+                title="Danke fürs Spielen!",
+                subtitle=f"Highscore: {stats['best_score']} | Serie: {stats['current_streak']}",
+                gif_path=THANKS_IMAGE_PATH if THANKS_IMAGE_PATH.suffix.lower() == ".gif" else None,
+                static_path=None if THANKS_IMAGE_PATH.suffix.lower() == ".gif" else THANKS_IMAGE_PATH,
+                duration_ms=2200,
             )
             return punkte
 
-        if versuche == 4:
-            print(f"Gleichstand (Draw)! Du hast bereits {versuche} Versuche verbraucht.\n")
+        richtung = "Zu niedrig! Höher." if tipp < geheimzahl else "Zu hoch! Tiefer."
+        temp_hint = get_temperature_hint(tipp, geheimzahl, prev_diff=prev_diff)
+        prev_diff = abs(tipp - geheimzahl)
+        print(f"{richtung} {temp_hint}\n")
+
+        if verbleibend_danach == 2 and max_versuche >= 5:
             _play_sound_safely(draw_sound, "DRAW")
             _show_outcome_media(
-                title="Gleichstand (Draw)!",
-                subtitle=f"Du hast bereits {versuche} Versuche verbraucht.",
-                gif_path=DRAW_IMAGE_PATH,
-                static_path=None,
-                duration_ms=3200,
-            )
-        if versuche == 5:
-            uebrig = max_versuche - versuche
-            print(f"Beeile dich, du hast nur noch {uebrig} übrig")
-            _show_outcome_media(
-                title="Streng dich an!",
-                subtitle=f"Du hast bereits {versuche} Versuche verbraucht.",
-                gif_path=HURRY_PATH,
-                duration_ms=5000,
+                title="Endspurt!",
+                subtitle=f"Nur noch {verbleibend_danach} Versuche übrig!",
+                gif_path=HURRY_PATH if HURRY_PATH.exists() else DRAW_IMAGE_PATH,
+                duration_ms=2400,
             )
 
-    if versuche == max_versuche:
-        print(f"Leider keine Versuche mehr! Die gesuchte Zahl war {geheimzahl}.\n")
-        _play_sound_safely(gameover_sound, "GAMEOVER")
-        _show_outcome_media(
-            title="Game Over!",
-            subtitle=f"Die gesuchte Zahl wäre {geheimzahl} gewesen.",
-            gif_path=GAME_OVER_PATH,
-            static_path=LOST_IMAGE_PATH,
-            duration_ms=3200,
-        )
-        return 0
-
+    record_guess_result(stats, won=False, score=0)
+    print(f"Leider keine Versuche mehr! Die gesuchte Zahl war {geheimzahl}.\n")
+    _play_sound_safely(gameover_sound, "GAMEOVER")
+    _show_outcome_media(
+        title="Game Over!",
+        subtitle=f"Die gesuchte Zahl wäre {geheimzahl} gewesen.",
+        gif_path=GAME_OVER_PATH,
+        static_path=LOST_IMAGE_PATH,
+        duration_ms=3000,
+    )
     return 0
 
-
-def guess_the_number() -> int:
-    """Alias-Funktion, falls ein Launcher nach guess_the_number() (1–50) sucht."""
-    return play_guess_the_number(min_zahl=1, max_zahl=50, max_versuche=7)
-
-
-
-def zahlenraten(punkte: int = 0, zeitlimit_sek: float = ZEITLIMIT_SEK) -> int:
-    print("Willkommen beim offiziellen Mathe-Rätsel (Schwierigkeitsstufe: Schwer)!\n")
-    show_welcome_animation()
-
-    win_sound = _load_sound_safely(WIN_SOUND_PATH, "WIN")
-    gameover_sound = _load_sound_safely(GAMEOVER_SOUND_PATH, "GAMEOVER")
-    draw_sound = _load_sound_safely(DRAW_SOUND_PATH, "DRAW")
-
-    gesamtstart = time.perf_counter()
-    operatoren = list(ZAHL_BEREICHE.keys())
-    faktor = 1.0
-
-    for i in range(RUNDEN):
-        frage, loesung = _erzeuge_aufgabe(i, faktor, operatoren)
-        limit_fuer_runde = max(6.0, zeitlimit_sek - i * 1.0)
-
-        aufgaben_start = time.perf_counter()
-        while True:
-            eingabe = input(
-                f"Aufgabe {i + 1}/{RUNDEN} (Limit: {limit_fuer_runde:.0f}s): Was ist {frage}? "
-            ).strip()
-            try:
-                antwort = int(eingabe)
-                break
-            except ValueError:
-                print("Bitte eine gültige Ganzzahl eingeben.")
-
-        aufgaben_sek = time.perf_counter() - aufgaben_start
-        zu_langsam = aufgaben_sek > limit_fuer_runde
-
-        if antwort == loesung and not zu_langsam:
-            print(f"Richtig & rechtzeitig! ({aufgaben_sek:.1f} s)\n")
-            punkte += 1
-            faktor = min(2.2, faktor + (0.2 if aufgaben_sek < limit_fuer_runde * 0.6 else 0.1))
-        elif antwort == loesung and zu_langsam:
-            print(
-                f"Richtig gerechnet, aber zu langsam ({aufgaben_sek:.1f} s > {limit_fuer_runde:.0f} s) – 0 Punkte!\n"
-            )
-            faktor = max(0.85, faktor - 0.05)
-        else:
-            print(f"Falsch! Richtige Antwort: {loesung} ({aufgaben_sek:.1f} s)\n")
-            faktor = max(0.85, faktor - 0.15)
-
-    gesamtzeit_sek = time.perf_counter() - gesamtstart
-    print(
-        f"Fertig! Du hast {punkte} von {RUNDEN} Punkten in {gesamtzeit_sek:.1f} Sekunden erreicht."
-    )
-    if punkte >= RUNDEN:
-        _play_sound_safely(win_sound, "WIN")
-    elif punkte == 0:
-        _play_sound_safely(gameover_sound, "GAMEOVER")
-    else:
-        _play_sound_safely(draw_sound, "DRAW")
-    return punkte
 
 
 def show_thanks_and_draw_demo():
@@ -645,5 +666,41 @@ def show_thanks_and_draw_demo():
 
 
 
+def guess_the_number() -> int:
+    """Hauptmenü für Guess the Number (Schwierigkeiten, Reverse-Modus & Mathe-Rätsel)."""
+    stats = load_highscores()
+    print("\n=== GUESS THE NUMBER ===")
+    print(
+        f"Rekord: {stats['best_score']} Pkt | Siege: {stats['wins']}/{stats['games_played']} | "
+        f"Beste Serie: {stats['best_streak']}"
+    )
+    print("\nModus bitte  auswählen:")
+    for key, cfg in DIFFICULTIES.items():
+        print(
+            f"  [{key}] {cfg['name']}: {cfg['min']}–{cfg['max']} "
+            f"({cfg['attempts']} Versuche, {cfg['mult']}x Punkte)"
+        )
+    print("  [R] Reverse-Modus (KI rät deine Zahl 1–100)")
+    print("  [M] Mathe-Rätsel (10 Aufgaben gegen die Zeit)")
+
+    while True:
+        choice = input("Auswahl (1-4, R, M oder Enter für Mittel): ").strip().lower()
+        if choice == "":
+            choice = "2"
+        if choice in DIFFICULTIES:
+            cfg = DIFFICULTIES[choice]
+            return play_guess_the_number(
+                min_zahl=cfg["min"],
+                max_zahl=cfg["max"],
+                max_versuche=cfg["attempts"],
+                multiplikator=cfg["mult"],
+            )
+        if choice == "r":
+            return play_reverse_mode(1, 100)
+        if choice == "m":
+            return zahlenraten()
+        print("Ungültige Auswahl. Bitte 1–4, R oder M eingeben.")
+
+
 if __name__ == "__main__":
-    zahlenraten()
+    guess_the_number()
